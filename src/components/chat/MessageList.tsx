@@ -5,9 +5,11 @@ import { formatDateDivider } from "@/lib/utils";
 import { MessageItem, UserSummary } from "@/types";
 import { MessageBubble } from "./MessageBubble";
 import { ArrowDown, MessageSquare } from "lucide-react";
+import { MessageListSkeleton } from "@/components/ui/Skeleton";
 
 interface MessageListProps {
   messages: MessageItem[];
+  isLoading?: boolean;
   currentUser: UserSummary;
   isGroup: boolean;
   onReply: (message: MessageItem) => void;
@@ -22,6 +24,7 @@ interface MessageListProps {
 
 export function MessageList({
   messages,
+  isLoading = false,
   currentUser,
   isGroup,
   onReply,
@@ -71,7 +74,9 @@ export function MessageList({
         onScroll={handleScroll}
         className="h-full overflow-y-auto px-1.5 sm:px-3 py-2 select-none"
       >
-        {messages.length === 0 ? (
+        {isLoading && messages.length === 0 ? (
+          <MessageListSkeleton />
+        ) : messages.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center text-center p-6 text-slate-500">
             <div className="w-12 h-12 rounded-2xl bg-indigo-500/10 text-indigo-400 flex items-center justify-center mb-3">
               <MessageSquare className="w-6 h-6" />

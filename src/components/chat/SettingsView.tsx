@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { useSession } from "next-auth/react";
 import { useTheme } from "@/components/providers/ThemeProvider";
 import { fastLogout } from "@/lib/logout";
+import { SettingsSkeleton } from "@/components/ui/Skeleton";
 import {
   User,
   Moon,
@@ -35,6 +36,7 @@ export function SettingsView() {
   });
 
   const [isLoading, setIsLoading] = useState(false);
+  const [isFetchingProfile, setIsFetchingProfile] = useState(true);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [showDeleteAccountModal, setShowDeleteAccountModal] = useState(false);
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
@@ -62,6 +64,8 @@ export function SettingsView() {
         }
       } catch (err) {
         console.error("Failed to load profile:", err);
+      } finally {
+        setIsFetchingProfile(false);
       }
     };
 
@@ -160,6 +164,9 @@ export function SettingsView() {
         </div>
       )}
 
+      {isFetchingProfile ? (
+        <SettingsSkeleton />
+      ) : (
       <form onSubmit={handleSubmit} className="space-y-6">
         {/* Profile Details Card */}
         <div className="p-6 rounded-3xl bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
@@ -357,6 +364,7 @@ export function SettingsView() {
           </div>
         </div>
       </form>
+      )}
 
       {/* Delete Account Confirmation Modal (Portaled to body) */}
       {showDeleteAccountModal &&

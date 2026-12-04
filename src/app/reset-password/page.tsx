@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { MessageSquare, Lock, ArrowRight, ArrowLeft, CheckCircle, AlertCircle } from "lucide-react";
+import { AuthFormSkeleton } from "@/components/ui/Skeleton";
 
 function ResetPasswordForm() {
   const searchParams = useSearchParams();
@@ -156,7 +157,7 @@ export default function ResetPasswordPage() {
         animate={{ opacity: 1, scale: 1 }}
         className="w-full max-w-md"
       >
-        <Suspense fallback={<div className="text-center text-slate-400 text-sm">Loading reset form...</div>}>
+        <Suspense fallback={<AuthFormSkeleton />}>
           <ResetPasswordForm />
         </Suspense>
       </motion.div>

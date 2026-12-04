@@ -6,6 +6,7 @@ import { useSession } from "next-auth/react";
 import { io, Socket } from "socket.io-client";
 import { formatTime } from "@/lib/utils";
 import { sounds } from "@/lib/sound";
+import { MessageListSkeleton, Skeleton } from "@/components/ui/Skeleton";
 import {
   MessageSquare,
   Plus,
@@ -179,17 +180,16 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
       if (!autoTriggeredRef.current) {
         autoTriggeredRef.current = true;
         const latestName = displayNameRef.current.trim();
-        if (initialRoomId) {
+        const normalizedInitial = initialRoomId?.trim().toUpperCase();
+        const activeTabRoom =
+          typeof window !== "undefined"
+            ? sessionStorage.getItem("chatsphere_instant_active_room")
+            : null;
+        if (normalizedInitial && latestName && activeTabRoom === normalizedInitial) {
           setIsJoining(true);
           sock.emit("instant_join_room", {
-            roomId: initialRoomId,
-            name: latestName || "Guest",
-          });
-        } else if (autoCreate) {
-          setIsJoining(true);
-          sock.emit("instant_create_room", {
-            roomId: "",
-            name: latestName || "Admin",
+            roomId: normalizedInitial,
+            name: latestName,
           });
         }
       }
@@ -209,6 +209,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
       setParticipants(parts || []);
       setMessages(history || []);
       if (typeof window !== "undefined") {
+        sessionStorage.setItem("chatsphere_instant_active_room", roomId);
         window.history.replaceState(null, "", `/instant/${roomId}`);
       }
     });
@@ -258,8 +259,10 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
       setActiveRoomId(null);
       setMessages([]);
       setParticipants([]);
+      setTypers({});
       setErrorMsg("The admin ended this instant chat room.");
       if (typeof window !== "undefined") {
+        sessionStorage.removeItem("chatsphere_instant_active_room");
         window.history.replaceState(null, "", "/instant");
       }
     });
@@ -302,25 +305,35 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
   const handleCreateRoom = (e?: React.FormEvent, explicitCode?: string) => {
     e?.preventDefault();
     if (!socketRef.current) return;
+    const trimmedName = displayName.trim();
+    if (!trimmedName && !explicitCode) {
+      setErrorMsg("Please enter an Admin / Host name before creating an instant chat room.");
+      return;
+    }
     setErrorMsg(null);
     setNotFoundRoomId(null);
     setIsJoining(true);
-    const nameToUse = displayName.trim() || "Admin";
-    saveGuestName(displayName.trim());
+    const nameToUse = trimmedName || "Admin";
+    saveGuestName(nameToUse);
     socketRef.current.emit("instant_create_room", {
       roomId: explicitCode ?? customCreateCode.trim(),
       name: nameToUse,
     });
   };
 
-  const handleJoinRoom = (e?: React.FormEvent) => {
+  const handleJoinRoom = (e?: React.FormEvent, asGuestFallback = false) => {
     e?.preventDefault();
     if (!socketRef.current || !joinCode.trim()) return;
+    const trimmedName = displayName.trim();
+    if (!trimmedName && !asGuestFallback) {
+      setErrorMsg("Please enter your name or choose Join as Guest.");
+      return;
+    }
     setErrorMsg(null);
     setNotFoundRoomId(null);
     setIsJoining(true);
-    const nameToUse = displayName.trim() || "Guest";
-    saveGuestName(displayName.trim());
+    const nameToUse = trimmedName || "Guest";
+    saveGuestName(nameToUse);
     socketRef.current.emit("instant_join_room", {
       roomId: joinCode.trim(),
       name: nameToUse,
@@ -492,29 +505,55 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
     setActiveRoomId(null);
     setMessages([]);
     setParticipants([]);
+    setTypers({});
     if (typeof window !== "undefined") {
+      sessionStorage.removeItem("chatsphere_instant_active_room");
       window.history.replaceState(null, "", "/instant");
     }
   };
 
+  // Joining / Reconnecting Skeleton State
+  if (!activeRoomId && isJoining) {
+    return (
+      <div className="h-[100dvh] w-full flex flex-col bg-slate-100 dark:bg-[#0b141a]">
+        <header className="px-3 sm:px-5 py-2.5 bg-white dark:bg-[#1f2c34] border-b border-slate-200 dark:border-slate-800/80 flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <Skeleton className="w-10 h-10 rounded-full shrink-0" />
+            <div className="space-y-1.5">
+              <Skeleton className="h-4 w-28" />
+              <Skeleton className="h-3 w-40" />
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <Skeleton className="h-9 w-20 rounded-xl" />
+            <Skeleton className="h-9 w-9 rounded-xl" />
+          </div>
+        </header>
+        <div className="flex-1 overflow-hidden whatsapp-doodle-bg">
+          <MessageListSkeleton />
+        </div>
+      </div>
+    );
+  }
+
   // Entry Screen (Create or Join by ID without Login)
   if (!activeRoomId) {
     return (
-      <div className="min-h-screen w-full flex items-center justify-center p-4 bg-gradient-to-br from-slate-100 via-emerald-50/50 to-slate-200 dark:from-slate-950 dark:via-slate-900 dark:to-emerald-950/40 relative overflow-y-auto">
-        <div className="w-full max-w-md bg-white/95 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6">
-          <div className="flex items-center justify-between">
+      <div className="min-h-screen w-full flex items-center justify-center p-4 sm:p-6 bg-slate-50 dark:bg-[#0b141a] relative overflow-y-auto">
+        <div className="w-full max-w-md bg-white dark:bg-[#111b21] border border-slate-200/90 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl shadow-slate-900/5 dark:shadow-black/40 space-y-6">
+          <div className="flex items-center justify-between gap-2">
             <Link
               href={session?.user ? "/chat" : "/login"}
-              className="text-xs text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5 font-medium"
+              className="min-h-[40px] px-2 -ml-2 rounded-xl text-xs text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60 flex items-center gap-1.5 font-medium transition-colors"
             >
-              <ArrowLeft className="w-4 h-4" />
+              <ArrowLeft className="w-4 h-4 shrink-0" />
               <span>{session?.user ? "Back to Chats" : "Back to Login"}</span>
             </Link>
             <span
-              className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full flex items-center gap-1.5 ${
+              className={`text-[11px] font-semibold px-2.5 py-1 rounded-full flex items-center gap-1.5 tabular-nums ${
                 isConnected
-                  ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
-                  : "bg-amber-500/15 text-amber-600 dark:text-amber-400"
+                  ? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400"
+                  : "bg-amber-500/12 text-amber-700 dark:text-amber-400"
               }`}
             >
               <span className={`w-1.5 h-1.5 rounded-full ${isConnected ? "bg-emerald-500" : "bg-amber-500 animate-ping"}`} />
@@ -522,29 +561,29 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
             </span>
           </div>
 
-          <div className="text-center space-y-2">
-            <div className="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-tr from-emerald-600 to-teal-500 flex items-center justify-center shadow-lg shadow-emerald-600/30">
+          <div className="text-center space-y-2.5">
+            <div className="w-14 h-14 mx-auto rounded-2xl bg-emerald-600 flex items-center justify-center shadow-lg shadow-emerald-600/25 ring-1 ring-emerald-500/20">
               <Sparkles className="w-7 h-7 text-white" />
             </div>
-            <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
               Instant Chat by ID
             </h1>
-            <p className="text-xs text-slate-600 dark:text-slate-400">
-              Start chatting immediately without creating an account. Create an ID or enter one shared by the admin.
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed max-w-xs mx-auto">
+              Start chatting immediately without an account. Create an admin room ID or join one shared with you.
             </p>
           </div>
 
           {errorMsg && (
-            <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 text-rose-700 dark:text-rose-300 text-xs space-y-2">
-              <div className="flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 text-rose-500 shrink-0" />
-                <span>{errorMsg}</span>
+            <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 text-rose-700 dark:text-rose-300 text-xs space-y-2.5">
+              <div className="flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
+                <span className="leading-relaxed">{errorMsg}</span>
               </div>
               {notFoundRoomId && (
                 <button
                   type="button"
                   onClick={() => handleCreateRoom(undefined, notFoundRoomId)}
-                  className="w-full py-1.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold transition cursor-pointer"
+                  className="w-full min-h-[40px] py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold transition-colors cursor-pointer"
                 >
                   Create & Open Room &ldquo;{notFoundRoomId}&rdquo; as Admin
                 </button>
@@ -553,25 +592,31 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
           )}
 
           {/* Tab Switcher */}
-          <div className="grid grid-cols-2 p-1 rounded-2xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+          <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
             <button
               type="button"
-              onClick={() => setEntryTab("join")}
-              className={`py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
+              onClick={() => {
+                setEntryTab("join");
+                setErrorMsg(null);
+              }}
+              className={`min-h-[40px] py-2 px-3 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
                 entryTab === "join"
-                  ? "bg-white dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 shadow-sm"
-                  : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+                  ? "bg-white dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 shadow-sm"
+                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
               }`}
             >
               Join with ID
             </button>
             <button
               type="button"
-              onClick={() => setEntryTab("create")}
-              className={`py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
+              onClick={() => {
+                setEntryTab("create");
+                setErrorMsg(null);
+              }}
+              className={`min-h-[40px] py-2 px-3 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
                 entryTab === "create"
-                  ? "bg-white dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 shadow-sm"
-                  : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+                  ? "bg-white dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 shadow-sm"
+                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
               }`}
             >
               Create New ID (Admin)
@@ -579,7 +624,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
           </div>
 
           {entryTab === "join" ? (
-            <form onSubmit={handleJoinRoom} className="space-y-4">
+            <form onSubmit={(e) => handleJoinRoom(e, false)} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1.5">
                   Room ID *
@@ -592,38 +637,70 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
                     onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
                     placeholder="e.g. 482910"
                     required
-                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl py-2.5 pl-10 pr-4 text-sm font-mono tracking-wider text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    autoFocus={!initialRoomId}
+                    className="w-full min-h-[44px] bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl py-2.5 pl-10 pr-4 text-sm font-mono tracking-wider text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   />
                 </div>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1.5">
-                  Your Name (Optional)
+                  Your Name *
                 </label>
                 <input
                   type="text"
                   value={displayName}
                   onChange={(e) => saveGuestName(e.target.value)}
-                  placeholder="Guest"
-                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl py-2.5 px-3.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  placeholder="Enter your name"
+                  required
+                  autoFocus={!!initialRoomId}
+                  maxLength={32}
+                  className="w-full min-h-[44px] bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl py-2.5 px-3.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 />
               </div>
 
-              <button
-                type="submit"
-                disabled={isJoining || !isConnected || !joinCode.trim()}
-                className="w-full py-3 rounded-xl font-semibold text-sm text-white bg-emerald-600 hover:bg-emerald-500 shadow-lg shadow-emerald-600/25 transition flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
-              >
-                <MessageSquare className="w-4 h-4" />
-                <span>{isJoining ? "Joining Room..." : "Start Chatting Now"}</span>
-              </button>
+              <div className="space-y-2 pt-1">
+                <button
+                  type="submit"
+                  disabled={isJoining || !isConnected || !joinCode.trim() || !displayName.trim()}
+                  className="w-full min-h-[44px] py-3 px-4 rounded-xl font-semibold text-sm text-white bg-emerald-600 hover:bg-emerald-500 shadow-lg shadow-emerald-600/20 transition-colors flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+                >
+                  <MessageSquare className="w-4 h-4 shrink-0" />
+                  <span>{isJoining ? "Joining Room..." : "Start Chatting Now"}</span>
+                </button>
+                {joinCode.trim() && !displayName.trim() && (
+                  <button
+                    type="button"
+                    onClick={() => handleJoinRoom(undefined, true)}
+                    disabled={isJoining || !isConnected}
+                    className="w-full min-h-[40px] py-2 px-4 rounded-xl font-medium text-xs text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/70 transition-colors cursor-pointer"
+                  >
+                    Continue quickly as Guest
+                  </button>
+                )}
+              </div>
             </form>
           ) : (
             <form onSubmit={(e) => handleCreateRoom(e)} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1.5">
-                  Custom Room ID (Leave blank for auto ID)
+                  Admin / Host Name *
+                </label>
+                <input
+                  type="text"
+                  value={displayName}
+                  onChange={(e) => saveGuestName(e.target.value)}
+                  placeholder="Enter your admin name"
+                  required
+                  autoFocus
+                  maxLength={32}
+                  className="w-full min-h-[44px] bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl py-2.5 px-3.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1.5">
+                  Custom Room ID (Optional)
                 </label>
                 <div className="relative">
                   <Hash className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -632,30 +709,18 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
                     value={customCreateCode}
                     onChange={(e) => setCustomCreateCode(e.target.value.toUpperCase())}
                     placeholder="Auto-generate 6-digit ID"
-                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl py-2.5 pl-10 pr-4 text-sm font-mono tracking-wider text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    maxLength={20}
+                    className="w-full min-h-[44px] bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl py-2.5 pl-10 pr-4 text-sm font-mono tracking-wider text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   />
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1.5">
-                  Admin / Host Name (Optional)
-                </label>
-                <input
-                  type="text"
-                  value={displayName}
-                  onChange={(e) => saveGuestName(e.target.value)}
-                  placeholder="Admin"
-                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl py-2.5 px-3.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                />
-              </div>
-
               <button
                 type="submit"
-                disabled={isJoining || !isConnected}
-                className="w-full py-3 rounded-xl font-semibold text-sm text-white bg-emerald-600 hover:bg-emerald-500 shadow-lg shadow-emerald-600/25 transition flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+                disabled={isJoining || !isConnected || !displayName.trim()}
+                className="w-full min-h-[44px] py-3 px-4 rounded-xl font-semibold text-sm text-white bg-emerald-600 hover:bg-emerald-500 shadow-lg shadow-emerald-600/20 transition-colors flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
               >
-                <Plus className="w-4 h-4" />
+                <Plus className="w-4 h-4 shrink-0" />
                 <span>{isJoining ? "Creating Room..." : "Create Instant Chat ID"}</span>
               </button>
             </form>
@@ -683,12 +748,12 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
   return (
     <div className="flex flex-col h-screen h-[100dvh] w-screen overflow-hidden bg-slate-100 dark:bg-slate-950 select-none">
       {/* Sticky WhatsApp-Style Header */}
-      <header className="h-16 px-3 sm:px-4 border-b border-slate-200 dark:border-slate-800/60 bg-white/95 dark:bg-slate-950/95 backdrop-blur-xl flex items-center justify-between z-30 shrink-0">
-        <div className="flex items-center gap-2.5 min-w-0">
+      <header className="h-16 px-3 sm:px-4 border-b border-slate-200 dark:border-slate-800/60 bg-white/95 dark:bg-slate-950/95 backdrop-blur-xl flex items-center justify-between gap-2 z-30 shrink-0">
+        <div className="flex items-center gap-2.5 min-w-0 flex-1">
           <button
             type="button"
             onClick={handleLeaveRoom}
-            className="p-2 -ml-1 rounded-xl text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+            className="min-h-[40px] min-w-[40px] -ml-1 flex items-center justify-center rounded-xl text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
             title="Leave room"
           >
             <ArrowLeft className="w-5 h-5" />
@@ -698,26 +763,28 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
             <Hash className="w-5 h-5" />
           </div>
 
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <h2 className="text-sm font-bold text-slate-900 dark:text-white font-mono truncate">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2 min-w-0">
+              <h2 className="text-sm font-bold text-slate-900 dark:text-white font-mono truncate tabular-nums">
                 ID: {activeRoomId}
               </h2>
               {isAdmin && (
-                <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 font-bold uppercase shrink-0">
+                <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 font-bold uppercase shrink-0">
                   Admin
                 </span>
               )}
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
               {typingNames.length > 0 ? (
-                <span className="text-emerald-500 italic font-medium">
+                <span className="text-emerald-600 dark:text-emerald-400 italic font-medium">
                   {typingNames.join(", ")} typing...
                 </span>
               ) : (
-                <span className="flex items-center gap-1">
-                  <Users className="w-3 h-3 inline" />
-                  {participants.length} online ({participants.map((p) => p.name).join(", ") || adminName})
+                <span className="inline-flex items-center gap-1 tabular-nums max-w-full truncate">
+                  <Users className="w-3 h-3 shrink-0" />
+                  <span className="truncate">
+                    {participants.length} online ({participants.map((p) => p.name).join(", ") || adminName})
+                  </span>
                 </span>
               )}
             </p>
@@ -728,17 +795,17 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
           <button
             type="button"
             onClick={handleCopyId}
-            className="px-2.5 py-1.5 rounded-xl bg-emerald-600/15 hover:bg-emerald-600/25 text-emerald-700 dark:text-emerald-300 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer"
+            className="min-h-[40px] px-3 rounded-xl bg-emerald-600/15 hover:bg-emerald-600/25 text-emerald-700 dark:text-emerald-300 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
             title="Copy Room ID"
           >
-            {copiedId ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+            {copiedId ? <Check className="w-3.5 h-3.5 shrink-0" /> : <Copy className="w-3.5 h-3.5 shrink-0" />}
             <span className="hidden sm:inline">{copiedId ? "Copied ID" : "Copy ID"}</span>
           </button>
 
           <button
             type="button"
             onClick={handleCopyLink}
-            className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition cursor-pointer"
+            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
             title="Copy Share Link"
           >
             {copiedLink ? <Check className="w-4 h-4 text-emerald-500" /> : <Share2 className="w-4 h-4" />}
@@ -748,7 +815,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
             <button
               type="button"
               onClick={() => setShowMenu(!showMenu)}
-              className="p-2 rounded-xl text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+              className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
               title="Room options"
             >
               <MoreVertical className="w-4 h-4" />

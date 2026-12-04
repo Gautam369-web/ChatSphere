@@ -13,15 +13,41 @@ import { ChatInput } from "./ChatInput";
 import { MessageItem, UserSummary } from "@/types";
 import { MessageSquare, Sparkles, X } from "lucide-react";
 import { sounds } from "@/lib/sound";
+import {
+  ContactsSkeleton,
+  SettingsSkeleton,
+  AdminSkeleton,
+} from "@/components/ui/Skeleton";
 
-// Lazy-load secondary panels & modals so initial chat load is ultra-fast
+// Lazy-load secondary panels & modals with sleek Skeleton fallbacks
 const InfoPanel = dynamic(() => import("./InfoPanel").then((m) => m.InfoPanel), { ssr: false });
 const CallModal = dynamic(() => import("./CallModal").then((m) => m.CallModal), { ssr: false });
 const CommandPalette = dynamic(() => import("./CommandPalette").then((m) => m.CommandPalette), { ssr: false });
 const NewChatModal = dynamic(() => import("./NewChatModal").then((m) => m.NewChatModal), { ssr: false });
-const SettingsView = dynamic(() => import("./SettingsView").then((m) => m.SettingsView), { ssr: false });
-const ContactsView = dynamic(() => import("./ContactsView").then((m) => m.ContactsView), { ssr: false });
-const AdminView = dynamic(() => import("./AdminView").then((m) => m.AdminView), { ssr: false });
+const SettingsView = dynamic(() => import("./SettingsView").then((m) => m.SettingsView), {
+  ssr: false,
+  loading: () => (
+    <div className="flex-1 h-full overflow-y-auto p-4 md:p-10 max-w-4xl mx-auto">
+      <SettingsSkeleton />
+    </div>
+  ),
+});
+const ContactsView = dynamic(() => import("./ContactsView").then((m) => m.ContactsView), {
+  ssr: false,
+  loading: () => (
+    <div className="flex-1 h-full overflow-y-auto p-4 md:p-10 max-w-4xl mx-auto">
+      <ContactsSkeleton />
+    </div>
+  ),
+});
+const AdminView = dynamic(() => import("./AdminView").then((m) => m.AdminView), {
+  ssr: false,
+  loading: () => (
+    <div className="flex-1 h-full overflow-y-auto p-4 md:p-10 max-w-5xl mx-auto">
+      <AdminSkeleton />
+    </div>
+  ),
+});
 
 export function ChatLayout() {
   const { data: session } = useSession();
@@ -64,6 +90,8 @@ export function ChatLayout() {
   const [currentTab, setCurrentTab] = useState<"chats" | "groups" | "contacts" | "settings" | "admin">("chats");
   const [isNewChatModalOpen, setIsNewChatModalOpen] = useState(false);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
+  const [isInitialConversationsLoading, setIsInitialConversationsLoading] = useState(true);
+  const [isLoadingActiveMessages, setIsLoadingActiveMessages] = useState(false);
   const [editingMessage, setEditingMessage] = useState<MessageItem | null>(null);
 
   const isPopStateRef = React.useRef(false);
@@ -241,6 +269,7 @@ export function ChatLayout() {
           if (!useChatStore.getState().activeConversationId && window.innerWidth > 768) {
             setActiveConversationId(parsed.conversations[0].id);
           }
+          setIsInitialConversationsLoading(false);
         }
       }
     } catch {}
@@ -296,6 +325,8 @@ export function ChatLayout() {
       }
     } catch (err) {
       console.error("Failed to load conversations:", err);
+    } finally {
+      setIsInitialConversationsLoading(false);
     }
   }, [setConversations, setActiveConversationId, setMessages]);
 
@@ -312,15 +343,21 @@ export function ChatLayout() {
     markConversationAsRead(activeConversationId);
 
     let isMounted = true;
+    const hasCachedMsgs = (useChatStore.getState().messages[activeConversationId]?.length || 0) > 0;
+    if (!hasCachedMsgs) {
+      setIsLoadingActiveMessages(true);
+    }
     fetch(`/api/conversations/${activeConversationId}/messages?limit=50`)
       .then((res) => res.json())
       .then((data) => {
         if (isMounted) {
           setMessages(activeConversationId, data.messages || []);
+          setIsLoadingActiveMessages(false);
         }
       })
       .catch((err) => {
         console.error("Failed to load messages:", err);
+        if (isMounted) setIsLoadingActiveMessages(false);
       });
 
     // Mark as read on server
@@ -691,6 +728,7 @@ export function ChatLayout() {
             } md:w-auto h-full shrink-0`}
           >
             <ConversationList
+              isLoading={isInitialConversationsLoading}
               onSelectConversation={(id) => setActiveConversationId(id)}
               onOpenNewChatModal={() => setIsNewChatModalOpen(true)}
             />
@@ -712,6 +750,7 @@ export function ChatLayout() {
 
                 <MessageList
                   messages={activeMessages}
+                  isLoading={isLoadingActiveMessages}
                   currentUser={currentUser}
                   isGroup={activeConversation.isGroup}
                   onReply={(msg) => setReplyingTo(msg)}

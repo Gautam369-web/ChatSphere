@@ -11,12 +11,14 @@ import {
   TrendingUp,
   Clock,
 } from "lucide-react";
+import { AdminSkeleton } from "@/components/ui/Skeleton";
 
 export function AdminView() {
   const [stats, setStats] = useState<any>(null);
   const [users, setUsers] = useState<any[]>([]);
   const [reports, setReports] = useState<any[]>([]);
   const [activeTab, setActiveTab] = useState<"overview" | "users" | "reports">("overview");
+  const [isLoadingData, setIsLoadingData] = useState(true);
 
   const loadData = async () => {
     try {
@@ -40,6 +42,8 @@ export function AdminView() {
       }
     } catch (err) {
       console.error("Failed to load admin data:", err);
+    } finally {
+      setIsLoadingData(false);
     }
   };
 
@@ -125,7 +129,8 @@ export function AdminView() {
       </div>
 
       {/* Overview Tab */}
-      {activeTab === "overview" && stats && (
+      {isLoadingData && activeTab === "overview" && <AdminSkeleton />}
+      {!isLoadingData && activeTab === "overview" && stats && (
         <div className="space-y-6">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="p-5 rounded-3xl bg-slate-900/80 border border-slate-800 flex flex-col justify-between">

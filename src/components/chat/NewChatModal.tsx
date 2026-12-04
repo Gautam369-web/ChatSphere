@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { UserSummary } from "@/types";
+import { UserSearchSkeleton } from "@/components/ui/Skeleton";
 import {
   X,
   Search,
@@ -238,7 +239,7 @@ export function NewChatModal({
 
             <div className="flex-1 overflow-y-auto space-y-1 pr-1">
               {isLoading ? (
-                <div className="text-center py-8 text-xs text-slate-500">Searching directory...</div>
+                <UserSearchSkeleton count={4} />
               ) : users.length === 0 ? (
                 <div className="text-center py-8 text-xs text-slate-500">No users found</div>
               ) : (

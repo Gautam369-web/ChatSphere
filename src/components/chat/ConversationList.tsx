@@ -27,13 +27,16 @@ import {
   X,
   AlertTriangle,
 } from "lucide-react";
+import { ConversationListSkeleton } from "@/components/ui/Skeleton";
 
 interface ConversationListProps {
+  isLoading?: boolean;
   onSelectConversation: (id: string) => void;
   onOpenNewChatModal: () => void;
 }
 
 export function ConversationList({
+  isLoading = false,
   onSelectConversation,
   onOpenNewChatModal,
 }: ConversationListProps) {
@@ -398,7 +401,9 @@ export function ConversationList({
 
       {/* Conversation List Scroll Area */}
       <div className="flex-1 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/30 p-2 space-y-1">
-        {filteredConversations.length === 0 ? (
+        {isLoading && conversations.length === 0 ? (
+          <ConversationListSkeleton count={6} />
+        ) : filteredConversations.length === 0 ? (
           <div className="h-48 flex flex-col items-center justify-center text-center p-4">
             <p className="text-sm text-slate-500 dark:text-slate-400 font-medium">No conversations found</p>
             <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">Start a new message or check your search</p>

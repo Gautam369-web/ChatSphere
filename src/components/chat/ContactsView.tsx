@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { UserSummary } from "@/types";
 import { useChatStore } from "@/store/useChatStore";
+import { ContactsSkeleton } from "@/components/ui/Skeleton";
 import {
   Users,
   UserPlus,
@@ -31,6 +32,7 @@ export function ContactsView({ onStartChat }: ContactsViewProps) {
   const [addStatus, setAddStatus] = useState<string | null>(null);
   const [contactToDelete, setContactToDelete] = useState<any | null>(null);
   const [isDeletingContact, setIsDeletingContact] = useState(false);
+  const [isLoadingContacts, setIsLoadingContacts] = useState(true);
 
   const handleDeleteContact = async () => {
     if (!contactToDelete) return;
@@ -61,6 +63,8 @@ export function ContactsView({ onStartChat }: ContactsViewProps) {
       }
     } catch (err) {
       console.error("Error loading contacts:", err);
+    } finally {
+      setIsLoadingContacts(false);
     }
   };
 
@@ -201,6 +205,9 @@ export function ContactsView({ onStartChat }: ContactsViewProps) {
             />
           </div>
 
+          {isLoadingContacts ? (
+            <ContactsSkeleton count={4} />
+          ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2">
             {filteredContacts.length === 0 ? (
               <p className="text-xs text-slate-500 col-span-2 py-8 text-center">No contacts found</p>
@@ -258,6 +265,7 @@ export function ContactsView({ onStartChat }: ContactsViewProps) {
               })
             )}
           </div>
+          )}
         </div>
       )}
 
