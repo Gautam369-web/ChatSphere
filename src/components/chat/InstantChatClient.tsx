@@ -44,6 +44,8 @@ interface InstantMessage {
   id: string;
   senderId: string;
   senderName: string;
+  senderRole?: "Admin" | "Guest";
+  senderRoomId?: string;
   type: "TEXT" | "IMAGE" | "VIDEO" | "FILE" | "VOICE";
   content: string | null;
   mediaUrl?: string | null;
@@ -65,23 +67,24 @@ interface InstantChatClientProps {
   autoCreate?: boolean;
 }
 
-function getGuestIdentity(sessionUser?: { id?: string; name?: string | null; username?: string }) {
-  if (sessionUser?.id) {
-    return {
-      id: sessionUser.id,
-      name: sessionUser.name || sessionUser.username || "Admin",
-    };
-  }
+function getPerTabIdentity(sessionUser?: { id?: string; name?: string | null; username?: string }) {
   if (typeof window !== "undefined") {
-    let guestId = localStorage.getItem("chatsphere_guest_id");
-    if (!guestId) {
-      guestId = `guest_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
-      localStorage.setItem("chatsphere_guest_id", guestId);
+    // sessionStorage is unique per browser tab/window and persists across refresh in that tab,
+    // so two tabs on the same browser never collide onto the same "right-side" senderId.
+    let tabGuestId = sessionStorage.getItem("chatsphere_instant_tab_id");
+    if (!tabGuestId) {
+      tabGuestId = `inst_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+      sessionStorage.setItem("chatsphere_instant_tab_id", tabGuestId);
     }
-    const savedName = localStorage.getItem("chatsphere_guest_name") || "";
-    return { id: guestId, name: savedName };
+    const savedName =
+      sessionStorage.getItem("chatsphere_instant_tab_name") ||
+      sessionUser?.name ||
+      sessionUser?.username ||
+      localStorage.getItem("chatsphere_guest_name") ||
+      "";
+    return { id: tabGuestId, name: savedName };
   }
-  return { id: `guest_${Date.now()}`, name: "" };
+  return { id: `inst_${Date.now()}`, name: sessionUser?.name || "" };
 }
 
 export function InstantChatClient({ initialRoomId = "", autoCreate = false }: InstantChatClientProps) {
@@ -129,13 +132,16 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
   const recordingStartRef = useRef<number>(0);
   const audioRefs = useRef<Record<string, HTMLAudioElement | null>>({});
   const autoTriggeredRef = useRef(false);
+  const displayNameRef = useRef(displayName);
+  displayNameRef.current = displayName;
 
-  // Initialize guest identity
+  // Initialize unique per-tab identity
   useEffect(() => {
-    const identity = getGuestIdentity(session?.user as any);
+    const identity = getPerTabIdentity(session?.user as any);
     setGuestId(identity.id);
     if (identity.name && !displayName) {
       setDisplayName(identity.name);
+      displayNameRef.current = identity.name;
     }
   }, [session?.user]);
 
@@ -172,17 +178,18 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
       setIsConnected(true);
       if (!autoTriggeredRef.current) {
         autoTriggeredRef.current = true;
+        const latestName = displayNameRef.current.trim();
         if (initialRoomId) {
           setIsJoining(true);
           sock.emit("instant_join_room", {
             roomId: initialRoomId,
-            name: displayName || "Guest",
+            name: latestName || "Guest",
           });
         } else if (autoCreate) {
           setIsJoining(true);
           sock.emit("instant_create_room", {
             roomId: "",
-            name: displayName || "Admin",
+            name: latestName || "Admin",
           });
         }
       }
@@ -285,7 +292,9 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
 
   const saveGuestName = (name: string) => {
     setDisplayName(name);
+    displayNameRef.current = name;
     if (typeof window !== "undefined") {
+      sessionStorage.setItem("chatsphere_instant_tab_name", name);
       localStorage.setItem("chatsphere_guest_name", name);
     }
   };
@@ -325,6 +334,8 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
         id: `imsg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
         senderId: guestId,
         senderName: displayName.trim() || (isAdmin ? "Admin" : "Guest"),
+        senderRole: isAdmin ? "Admin" : "Guest",
+        senderRoomId: activeRoomId,
         createdAt: new Date().toISOString(),
         ...payload,
       };
@@ -822,19 +833,42 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
             const isMine = msg.senderId === guestId;
             const prev = messages[idx - 1];
             const isSameSender = prev && prev.senderId === msg.senderId;
+            const roleLabel = msg.senderRole || (msg.senderName === adminName ? "Admin" : "Guest");
 
             return (
               <div
                 key={msg.id}
-                className={`group flex w-full ${isSameSender ? "mt-[2px]" : "mt-2"} ${
+                className={`group flex w-full ${isSameSender ? "mt-[2px]" : "mt-2.5"} ${
                   isMine ? "justify-end" : "justify-start"
                 }`}
               >
                 <div className={`flex flex-col max-w-[82%] sm:max-w-[68%] md:max-w-[52%] ${isMine ? "items-end" : "items-start"}`}>
-                  {!isMine && !isSameSender && (
-                    <span className="text-[11px] font-semibold text-emerald-500 dark:text-[#53bdeb] px-1 mb-0.5">
-                      {msg.senderName}
-                    </span>
+                  {!isSameSender && (
+                    <div className={`flex items-center gap-1.5 px-1 mb-0.5 text-[10.5px] ${isMine ? "justify-end" : "justify-start"}`}>
+                      <span
+                        className={`font-semibold ${
+                          isMine
+                            ? "text-emerald-600 dark:text-emerald-400"
+                            : "text-indigo-600 dark:text-[#53bdeb]"
+                        }`}
+                      >
+                        {isMine ? `You (${msg.senderName})` : msg.senderName}
+                      </span>
+                      <span
+                        className={`px-1.5 py-[1px] rounded text-[9px] font-bold uppercase tracking-wide ${
+                          roleLabel === "Admin"
+                            ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-300"
+                            : "bg-slate-200 dark:bg-slate-700/80 text-slate-600 dark:text-slate-300"
+                        }`}
+                      >
+                        {roleLabel}
+                      </span>
+                      {!isMine && (
+                        <span className="text-[9.5px] text-slate-400 dark:text-slate-500 font-mono">
+                          #{msg.senderRoomId || activeRoomId}
+                        </span>
+                      )}
+                    </div>
                   )}
 
                   <div
