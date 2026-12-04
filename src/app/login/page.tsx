@@ -337,8 +337,35 @@ export default function LoginPage() {
             )}
           </AnimatePresence>
 
+          {/* Instant Chat Without Login Section */}
+          <div className="mt-5 p-4 rounded-2xl bg-emerald-50/90 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                <span>Instant Chat (No Login Needed)</span>
+              </span>
+            </div>
+            <p className="text-[11px] text-emerald-700/90 dark:text-emerald-300/80">
+              Start chatting immediately using only a Room ID — create an ID or join one shared by an admin.
+            </p>
+            <div className="grid grid-cols-2 gap-2 pt-0.5">
+              <Link
+                href="/instant"
+                className="py-2 px-3 rounded-xl text-xs font-semibold text-center bg-white dark:bg-slate-800 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700/60 hover:bg-emerald-50 dark:hover:bg-slate-700 transition"
+              >
+                Join by ID
+              </Link>
+              <Link
+                href="/instant?create=1"
+                className="py-2 px-3 rounded-xl text-xs font-semibold text-center bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition"
+              >
+                Create Instant ID
+              </Link>
+            </div>
+          </div>
+
           {/* Footer Navigation */}
-          <p className="text-center text-xs text-slate-600 dark:text-slate-400 mt-6 pt-4 border-t border-slate-200 dark:border-slate-800">
+          <p className="text-center text-xs text-slate-600 dark:text-slate-400 mt-5 pt-4 border-t border-slate-200 dark:border-slate-800">
             Don&apos;t have an account?{" "}
             <Link
               href="/register"

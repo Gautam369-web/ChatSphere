@@ -32,6 +32,23 @@ const userSockets = new Map();
 const socketToUser = new Map();
 // Map of userId -> ISO lastSeen timestamp
 const userLastSeen = new Map();
+// Map of normalized roomId -> Instant Guest Chat Room state
+const instantRooms = new Map();
+
+function normalizeRoomId(id) {
+  return String(id || "")
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9_-]/g, "");
+}
+
+function getRoomParticipantsList(room) {
+  const unique = new Map();
+  for (const p of room.participants.values()) {
+    unique.set(p.id, p);
+  }
+  return Array.from(unique.values());
+}
 
 io.use((socket, next) => {
   const userId = socket.handshake.auth?.userId || socket.handshake.query?.userId;
@@ -270,9 +287,203 @@ io.on("connection", (socket) => {
     });
   });
 
+  // 10. Instant Guest Chat Rooms (No Login Required, Room ID Based)
+  socket.on("instant_create_room", ({ roomId, name }) => {
+    let normalized = normalizeRoomId(roomId);
+    if (!normalized) {
+      normalized = Math.floor(100000 + Math.random() * 900000).toString();
+      while (instantRooms.has(normalized)) {
+        normalized = Math.floor(100000 + Math.random() * 900000).toString();
+      }
+    }
+
+    const displayName = (name || username || "Admin").trim().slice(0, 30) || "Admin";
+    let room = instantRooms.get(normalized);
+    if (!room) {
+      room = {
+        id: normalized,
+        adminId: userId,
+        adminName: displayName,
+        createdAt: new Date().toISOString(),
+        messages: [],
+        participants: new Map(),
+        cleanupTimer: null,
+      };
+      instantRooms.set(normalized, room);
+    } else if (room.cleanupTimer) {
+      clearTimeout(room.cleanupTimer);
+      room.cleanupTimer = null;
+    }
+
+    socket.join(`instant:${normalized}`);
+    room.participants.set(socket.id, {
+      id: userId,
+      name: displayName,
+      isAdmin: room.adminId === userId,
+    });
+
+    const participants = getRoomParticipantsList(room);
+    socket.emit("instant_room_joined", {
+      roomId: normalized,
+      isAdmin: room.adminId === userId,
+      adminName: room.adminName,
+      participants,
+      messages: room.messages,
+    });
+    io.to(`instant:${normalized}`).emit("instant_participants_update", {
+      roomId: normalized,
+      participants,
+    });
+  });
+
+  socket.on("instant_join_room", ({ roomId, name }) => {
+    const normalized = normalizeRoomId(roomId);
+    if (!normalized) {
+      socket.emit("instant_room_error", { message: "Please enter a valid Room ID." });
+      return;
+    }
+
+    const room = instantRooms.get(normalized);
+    if (!room) {
+      socket.emit("instant_room_error", {
+        roomId: normalized,
+        notFound: true,
+        message: `Room "${normalized}" does not exist yet. Ask the admin to create it, or create it yourself.`,
+      });
+      return;
+    }
+
+    if (room.cleanupTimer) {
+      clearTimeout(room.cleanupTimer);
+      room.cleanupTimer = null;
+    }
+
+    const displayName = (name || username || "Guest").trim().slice(0, 30) || "Guest";
+    socket.join(`instant:${normalized}`);
+    room.participants.set(socket.id, {
+      id: userId,
+      name: displayName,
+      isAdmin: room.adminId === userId,
+    });
+
+    const participants = getRoomParticipantsList(room);
+    socket.emit("instant_room_joined", {
+      roomId: normalized,
+      isAdmin: room.adminId === userId,
+      adminName: room.adminName,
+      participants,
+      messages: room.messages,
+    });
+    io.to(`instant:${normalized}`).emit("instant_participants_update", {
+      roomId: normalized,
+      participants,
+    });
+  });
+
+  socket.on("instant_send_message", ({ roomId, message }) => {
+    const normalized = normalizeRoomId(roomId);
+    const room = instantRooms.get(normalized);
+    if (!room || !message) return;
+
+    const participants = getRoomParticipantsList(room);
+    const enrichedMessage = {
+      ...message,
+      status: participants.length > 1 ? "SEEN" : "SENT",
+    };
+
+    room.messages.push(enrichedMessage);
+    if (room.messages.length > 300) {
+      room.messages = room.messages.slice(-300);
+    }
+
+    io.to(`instant:${normalized}`).emit("instant_receive_message", {
+      roomId: normalized,
+      message: enrichedMessage,
+    });
+  });
+
+  socket.on("instant_typing", ({ roomId, name, isTyping }) => {
+    const normalized = normalizeRoomId(roomId);
+    if (!normalized) return;
+    socket.to(`instant:${normalized}`).emit("instant_user_typing", {
+      roomId: normalized,
+      userId,
+      name: name || username,
+      isTyping: !!isTyping,
+    });
+  });
+
+  socket.on("instant_delete_message", ({ roomId, messageId }) => {
+    const normalized = normalizeRoomId(roomId);
+    const room = instantRooms.get(normalized);
+    if (!room) return;
+    room.messages = room.messages.filter((m) => m.id !== messageId);
+    io.to(`instant:${normalized}`).emit("instant_message_deleted", {
+      roomId: normalized,
+      messageId,
+    });
+  });
+
+  socket.on("instant_clear_room", ({ roomId }) => {
+    const normalized = normalizeRoomId(roomId);
+    const room = instantRooms.get(normalized);
+    if (!room) return;
+    room.messages = [];
+    io.to(`instant:${normalized}`).emit("instant_room_cleared", {
+      roomId: normalized,
+      clearedBy: userId,
+    });
+  });
+
+  socket.on("instant_end_room", ({ roomId }) => {
+    const normalized = normalizeRoomId(roomId);
+    const room = instantRooms.get(normalized);
+    if (!room) return;
+    if (room.adminId === userId) {
+      io.to(`instant:${normalized}`).emit("instant_room_ended", {
+        roomId: normalized,
+      });
+      if (room.cleanupTimer) clearTimeout(room.cleanupTimer);
+      instantRooms.delete(normalized);
+    }
+  });
+
+  socket.on("instant_leave_room", ({ roomId }) => {
+    const normalized = normalizeRoomId(roomId);
+    const room = instantRooms.get(normalized);
+    if (!room) return;
+    socket.leave(`instant:${normalized}`);
+    room.participants.delete(socket.id);
+    const participants = getRoomParticipantsList(room);
+    io.to(`instant:${normalized}`).emit("instant_participants_update", {
+      roomId: normalized,
+      participants,
+    });
+    if (room.participants.size === 0 && !room.cleanupTimer) {
+      room.cleanupTimer = setTimeout(() => {
+        instantRooms.delete(normalized);
+      }, 30 * 60 * 1000);
+    }
+  });
+
   // Disconnection handler
   socket.on("disconnect", () => {
     console.log(`[Socket] User disconnected: ${username} (${userId})`);
+    for (const [rId, room] of instantRooms.entries()) {
+      if (room.participants.has(socket.id)) {
+        room.participants.delete(socket.id);
+        const participants = getRoomParticipantsList(room);
+        io.to(`instant:${rId}`).emit("instant_participants_update", {
+          roomId: rId,
+          participants,
+        });
+        if (room.participants.size === 0 && !room.cleanupTimer) {
+          room.cleanupTimer = setTimeout(() => {
+            instantRooms.delete(rId);
+          }, 30 * 60 * 1000);
+        }
+      }
+    }
     const sockets = userSockets.get(userId);
     if (sockets) {
       sockets.delete(socket.id);

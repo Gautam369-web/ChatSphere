@@ -1,0 +1,1060 @@
+"use client";
+
+import React, { useState, useEffect, useRef, useCallback } from "react";
+import Link from "next/link";
+import { useSession } from "next-auth/react";
+import { io, Socket } from "socket.io-client";
+import { formatTime } from "@/lib/utils";
+import { sounds } from "@/lib/sound";
+import {
+  MessageSquare,
+  Plus,
+  Hash,
+  Copy,
+  Check,
+  Share2,
+  Send,
+  Paperclip,
+  Mic,
+  ArrowLeft,
+  Users,
+  Reply,
+  X,
+  MoreVertical,
+  Eraser,
+  Trash2,
+  Power,
+  Play,
+  Pause,
+  CheckCheck,
+  Sparkles,
+  LogIn,
+  AlertCircle,
+  Download,
+  FileText,
+} from "lucide-react";
+
+interface InstantParticipant {
+  id: string;
+  name: string;
+  isAdmin: boolean;
+}
+
+interface InstantMessage {
+  id: string;
+  senderId: string;
+  senderName: string;
+  type: "TEXT" | "IMAGE" | "VIDEO" | "FILE" | "VOICE";
+  content: string | null;
+  mediaUrl?: string | null;
+  fileName?: string | null;
+  fileSize?: number | null;
+  voiceDuration?: number | null;
+  replyTo?: {
+    id: string;
+    senderName: string;
+    content: string | null;
+    type: string;
+  } | null;
+  status?: "SENT" | "SEEN";
+  createdAt: string;
+}
+
+interface InstantChatClientProps {
+  initialRoomId?: string;
+  autoCreate?: boolean;
+}
+
+function getGuestIdentity(sessionUser?: { id?: string; name?: string | null; username?: string }) {
+  if (sessionUser?.id) {
+    return {
+      id: sessionUser.id,
+      name: sessionUser.name || sessionUser.username || "Admin",
+    };
+  }
+  if (typeof window !== "undefined") {
+    let guestId = localStorage.getItem("chatsphere_guest_id");
+    if (!guestId) {
+      guestId = `guest_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+      localStorage.setItem("chatsphere_guest_id", guestId);
+    }
+    const savedName = localStorage.getItem("chatsphere_guest_name") || "";
+    return { id: guestId, name: savedName };
+  }
+  return { id: `guest_${Date.now()}`, name: "" };
+}
+
+export function InstantChatClient({ initialRoomId = "", autoCreate = false }: InstantChatClientProps) {
+  const { data: session } = useSession();
+
+  const [guestId, setGuestId] = useState("");
+  const [displayName, setDisplayName] = useState("");
+  const [joinCode, setJoinCode] = useState(initialRoomId);
+  const [customCreateCode, setCustomCreateCode] = useState("");
+  const [entryTab, setEntryTab] = useState<"join" | "create">(autoCreate ? "create" : "join");
+
+  // Active room state
+  const [activeRoomId, setActiveRoomId] = useState<string | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [adminName, setAdminName] = useState("Admin");
+  const [participants, setParticipants] = useState<InstantParticipant[]>([]);
+  const [messages, setMessages] = useState<InstantMessage[]>([]);
+  const [typers, setTypers] = useState<Record<string, string>>({});
+
+  // Connection & feedback state
+  const [isConnected, setIsConnected] = useState(false);
+  const [isJoining, setIsJoining] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [notFoundRoomId, setNotFoundRoomId] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
+
+  // Composer state
+  const [text, setText] = useState("");
+  const [replyingTo, setReplyingTo] = useState<InstantMessage | null>(null);
+  const [showMenu, setShowMenu] = useState(false);
+  const [isRecordingVoice, setIsRecordingVoice] = useState(false);
+  const [recordingSeconds, setRecordingSeconds] = useState(0);
+  const [playingAudioId, setPlayingAudioId] = useState<string | null>(null);
+
+  const socketRef = useRef<Socket | null>(null);
+  const bottomRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+  const timerIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  const recordingStartRef = useRef<number>(0);
+  const audioRefs = useRef<Record<string, HTMLAudioElement | null>>({});
+  const autoTriggeredRef = useRef(false);
+
+  // Initialize guest identity
+  useEffect(() => {
+    const identity = getGuestIdentity(session?.user as any);
+    setGuestId(identity.id);
+    if (identity.name && !displayName) {
+      setDisplayName(identity.name);
+    }
+  }, [session?.user]);
+
+  // Connect socket
+  useEffect(() => {
+    if (!guestId) return;
+
+    const isNonLocal =
+      typeof window !== "undefined" &&
+      window.location.hostname !== "localhost" &&
+      window.location.hostname !== "127.0.0.1";
+
+    const socketUrl =
+      process.env.NEXT_PUBLIC_SOCKET_URL &&
+      process.env.NEXT_PUBLIC_SOCKET_URL !== "http://localhost:3001"
+        ? process.env.NEXT_PUBLIC_SOCKET_URL
+        : isNonLocal
+        ? "https://chatsphere-socket-fbcz.onrender.com"
+        : process.env.NEXT_PUBLIC_SOCKET_URL || "http://localhost:3001";
+
+    const sock = io(socketUrl, {
+      auth: {
+        userId: guestId,
+        username: displayName || "Guest",
+      },
+      reconnectionAttempts: 10,
+      reconnectionDelay: 1500,
+      transports: ["websocket", "polling"],
+    });
+
+    socketRef.current = sock;
+
+    sock.on("connect", () => {
+      setIsConnected(true);
+      if (!autoTriggeredRef.current) {
+        autoTriggeredRef.current = true;
+        if (initialRoomId) {
+          setIsJoining(true);
+          sock.emit("instant_join_room", {
+            roomId: initialRoomId,
+            name: displayName || "Guest",
+          });
+        } else if (autoCreate) {
+          setIsJoining(true);
+          sock.emit("instant_create_room", {
+            roomId: "",
+            name: displayName || "Admin",
+          });
+        }
+      }
+    });
+
+    sock.on("disconnect", () => {
+      setIsConnected(false);
+    });
+
+    sock.on("instant_room_joined", ({ roomId, isAdmin: adminFlag, adminName: hostName, participants: parts, messages: history }) => {
+      setIsJoining(false);
+      setErrorMsg(null);
+      setNotFoundRoomId(null);
+      setActiveRoomId(roomId);
+      setIsAdmin(!!adminFlag);
+      setAdminName(hostName || "Admin");
+      setParticipants(parts || []);
+      setMessages(history || []);
+      if (typeof window !== "undefined") {
+        window.history.replaceState(null, "", `/instant/${roomId}`);
+      }
+    });
+
+    sock.on("instant_room_error", ({ message, notFound, roomId }) => {
+      setIsJoining(false);
+      setErrorMsg(message || "Could not join room");
+      setNotFoundRoomId(notFound ? roomId || null : null);
+    });
+
+    sock.on("instant_participants_update", ({ participants: parts }) => {
+      setParticipants(parts || []);
+    });
+
+    sock.on("instant_receive_message", ({ message }: { message: InstantMessage }) => {
+      setMessages((prev) => {
+        if (prev.some((m) => m.id === message.id)) return prev;
+        return [...prev, message];
+      });
+      if (message.senderId !== guestId) {
+        sounds.playReceived();
+      }
+    });
+
+    sock.on("instant_user_typing", ({ userId, name, isTyping }) => {
+      setTypers((prev) => {
+        const next = { ...prev };
+        if (isTyping) {
+          next[userId] = name || "Someone";
+        } else {
+          delete next[userId];
+        }
+        return next;
+      });
+    });
+
+    sock.on("instant_message_deleted", ({ messageId }) => {
+      setMessages((prev) => prev.filter((m) => m.id !== messageId));
+    });
+
+    sock.on("instant_room_cleared", () => {
+      setMessages([]);
+      setReplyingTo(null);
+    });
+
+    sock.on("instant_room_ended", () => {
+      setActiveRoomId(null);
+      setMessages([]);
+      setParticipants([]);
+      setErrorMsg("The admin ended this instant chat room.");
+      if (typeof window !== "undefined") {
+        window.history.replaceState(null, "", "/instant");
+      }
+    });
+
+    return () => {
+      sock.disconnect();
+      socketRef.current = null;
+    };
+  }, [guestId]);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages.length, typers]);
+
+  useEffect(() => {
+    function handleOutside(e: MouseEvent | TouchEvent) {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setShowMenu(false);
+      }
+    }
+    if (showMenu) {
+      document.addEventListener("mousedown", handleOutside);
+      document.addEventListener("touchstart", handleOutside);
+    }
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("touchstart", handleOutside);
+    };
+  }, [showMenu]);
+
+  const saveGuestName = (name: string) => {
+    setDisplayName(name);
+    if (typeof window !== "undefined") {
+      localStorage.setItem("chatsphere_guest_name", name);
+    }
+  };
+
+  const handleCreateRoom = (e?: React.FormEvent, explicitCode?: string) => {
+    e?.preventDefault();
+    if (!socketRef.current) return;
+    setErrorMsg(null);
+    setNotFoundRoomId(null);
+    setIsJoining(true);
+    const nameToUse = displayName.trim() || "Admin";
+    saveGuestName(displayName.trim());
+    socketRef.current.emit("instant_create_room", {
+      roomId: explicitCode ?? customCreateCode.trim(),
+      name: nameToUse,
+    });
+  };
+
+  const handleJoinRoom = (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (!socketRef.current || !joinCode.trim()) return;
+    setErrorMsg(null);
+    setNotFoundRoomId(null);
+    setIsJoining(true);
+    const nameToUse = displayName.trim() || "Guest";
+    saveGuestName(displayName.trim());
+    socketRef.current.emit("instant_join_room", {
+      roomId: joinCode.trim(),
+      name: nameToUse,
+    });
+  };
+
+  const sendMessagePayload = useCallback(
+    (payload: Omit<InstantMessage, "id" | "senderId" | "senderName" | "createdAt">) => {
+      if (!activeRoomId || !socketRef.current) return;
+      const msg: InstantMessage = {
+        id: `imsg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        senderId: guestId,
+        senderName: displayName.trim() || (isAdmin ? "Admin" : "Guest"),
+        createdAt: new Date().toISOString(),
+        ...payload,
+      };
+      sounds.playSent();
+      socketRef.current.emit("instant_send_message", {
+        roomId: activeRoomId,
+        message: msg,
+      });
+    },
+    [activeRoomId, guestId, displayName, isAdmin]
+  );
+
+  const handleSendText = (e?: React.FormEvent) => {
+    e?.preventDefault();
+    const trimmed = text.trim();
+    if (!trimmed) return;
+
+    sendMessagePayload({
+      type: "TEXT",
+      content: trimmed,
+      replyTo: replyingTo
+        ? {
+            id: replyingTo.id,
+            senderName: replyingTo.senderName,
+            content: replyingTo.content,
+            type: replyingTo.type,
+          }
+        : null,
+    });
+
+    setText("");
+    setReplyingTo(null);
+    if (activeRoomId && socketRef.current) {
+      socketRef.current.emit("instant_typing", {
+        roomId: activeRoomId,
+        name: displayName.trim() || "Guest",
+        isTyping: false,
+      });
+    }
+  };
+
+  const handleTextChange = (val: string) => {
+    setText(val);
+    if (!activeRoomId || !socketRef.current) return;
+    socketRef.current.emit("instant_typing", {
+      roomId: activeRoomId,
+      name: displayName.trim() || (isAdmin ? "Admin" : "Guest"),
+      isTyping: true,
+    });
+    if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+    typingTimeoutRef.current = setTimeout(() => {
+      socketRef.current?.emit("instant_typing", {
+        roomId: activeRoomId,
+        name: displayName.trim() || "Guest",
+        isTyping: false,
+      });
+    }, 1800);
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      alert("Please select a file smaller than 5 MB.");
+      e.target.value = "";
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const isImg = file.type.startsWith("image/");
+      const isVid = file.type.startsWith("video/");
+      sendMessagePayload({
+        type: isImg ? "IMAGE" : isVid ? "VIDEO" : "FILE",
+        content: `Sent ${file.name}`,
+        mediaUrl: reader.result as string,
+        fileName: file.name,
+        fileSize: file.size,
+      });
+    };
+    reader.readAsDataURL(file);
+    e.target.value = "";
+  };
+
+  const startVoiceRecording = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaStreamRef.current = stream;
+      audioChunksRef.current = [];
+      const recorder = new MediaRecorder(stream);
+      mediaRecorderRef.current = recorder;
+      recorder.ondataavailable = (ev) => {
+        if (ev.data.size > 0) audioChunksRef.current.push(ev.data);
+      };
+      recorder.start(100);
+      recordingStartRef.current = Date.now();
+      setIsRecordingVoice(true);
+      setRecordingSeconds(0);
+      timerIntervalRef.current = setInterval(() => {
+        setRecordingSeconds(Math.floor((Date.now() - recordingStartRef.current) / 1000));
+      }, 250);
+    } catch {
+      alert("Microphone permission is required for voice notes.");
+    }
+  };
+
+  const stopVoiceRecording = (send: boolean) => {
+    if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
+    const dur = Math.max(1, Math.round((Date.now() - recordingStartRef.current) / 1000));
+    const recorder = mediaRecorderRef.current;
+    const stream = mediaStreamRef.current;
+    setIsRecordingVoice(false);
+    setRecordingSeconds(0);
+    if (!recorder) return;
+
+    recorder.onstop = () => {
+      stream?.getTracks().forEach((t) => t.stop());
+      if (!send || audioChunksRef.current.length === 0) return;
+      const blob = new Blob(audioChunksRef.current, { type: recorder.mimeType || "audio/webm" });
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        if (reader.result) {
+          sendMessagePayload({
+            type: "VOICE",
+            content: "Voice note",
+            mediaUrl: reader.result as string,
+            voiceDuration: dur,
+          });
+        }
+      };
+      reader.readAsDataURL(blob);
+    };
+    if (recorder.state !== "inactive") recorder.stop();
+  };
+
+  const handleCopyId = () => {
+    if (!activeRoomId) return;
+    navigator.clipboard.writeText(activeRoomId);
+    setCopiedId(true);
+    setTimeout(() => setCopiedId(false), 2000);
+  };
+
+  const handleCopyLink = () => {
+    if (!activeRoomId || typeof window === "undefined") return;
+    const link = `${window.location.origin}/instant/${activeRoomId}`;
+    navigator.clipboard.writeText(link);
+    setCopiedLink(true);
+    setTimeout(() => setCopiedLink(false), 2000);
+  };
+
+  const handleLeaveRoom = () => {
+    if (activeRoomId && socketRef.current) {
+      socketRef.current.emit("instant_leave_room", { roomId: activeRoomId });
+    }
+    setActiveRoomId(null);
+    setMessages([]);
+    setParticipants([]);
+    if (typeof window !== "undefined") {
+      window.history.replaceState(null, "", "/instant");
+    }
+  };
+
+  // Entry Screen (Create or Join by ID without Login)
+  if (!activeRoomId) {
+    return (
+      <div className="min-h-screen w-full flex items-center justify-center p-4 bg-gradient-to-br from-slate-100 via-emerald-50/50 to-slate-200 dark:from-slate-950 dark:via-slate-900 dark:to-emerald-950/40 relative overflow-y-auto">
+        <div className="w-full max-w-md bg-white/95 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6">
+          <div className="flex items-center justify-between">
+            <Link
+              href={session?.user ? "/chat" : "/login"}
+              className="text-xs text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5 font-medium"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>{session?.user ? "Back to Chats" : "Back to Login"}</span>
+            </Link>
+            <span
+              className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full flex items-center gap-1.5 ${
+                isConnected
+                  ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                  : "bg-amber-500/15 text-amber-600 dark:text-amber-400"
+              }`}
+            >
+              <span className={`w-1.5 h-1.5 rounded-full ${isConnected ? "bg-emerald-500" : "bg-amber-500 animate-ping"}`} />
+              {isConnected ? "Live Ready" : "Connecting..."}
+            </span>
+          </div>
+
+          <div className="text-center space-y-2">
+            <div className="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-tr from-emerald-600 to-teal-500 flex items-center justify-center shadow-lg shadow-emerald-600/30">
+              <Sparkles className="w-7 h-7 text-white" />
+            </div>
+            <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
+              Instant Chat by ID
+            </h1>
+            <p className="text-xs text-slate-600 dark:text-slate-400">
+              Start chatting immediately without creating an account. Create an ID or enter one shared by the admin.
+            </p>
+          </div>
+
+          {errorMsg && (
+            <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 text-rose-700 dark:text-rose-300 text-xs space-y-2">
+              <div className="flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 text-rose-500 shrink-0" />
+                <span>{errorMsg}</span>
+              </div>
+              {notFoundRoomId && (
+                <button
+                  type="button"
+                  onClick={() => handleCreateRoom(undefined, notFoundRoomId)}
+                  className="w-full py-1.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold transition cursor-pointer"
+                >
+                  Create & Open Room &ldquo;{notFoundRoomId}&rdquo; as Admin
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* Tab Switcher */}
+          <div className="grid grid-cols-2 p-1 rounded-2xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={() => setEntryTab("join")}
+              className={`py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
+                entryTab === "join"
+                  ? "bg-white dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 shadow-sm"
+                  : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+              }`}
+            >
+              Join with ID
+            </button>
+            <button
+              type="button"
+              onClick={() => setEntryTab("create")}
+              className={`py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
+                entryTab === "create"
+                  ? "bg-white dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 shadow-sm"
+                  : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+              }`}
+            >
+              Create New ID (Admin)
+            </button>
+          </div>
+
+          {entryTab === "join" ? (
+            <form onSubmit={handleJoinRoom} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1.5">
+                  Room ID *
+                </label>
+                <div className="relative">
+                  <Hash className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={joinCode}
+                    onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+                    placeholder="e.g. 482910"
+                    required
+                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl py-2.5 pl-10 pr-4 text-sm font-mono tracking-wider text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1.5">
+                  Your Name (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={displayName}
+                  onChange={(e) => saveGuestName(e.target.value)}
+                  placeholder="Guest"
+                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl py-2.5 px-3.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={isJoining || !isConnected || !joinCode.trim()}
+                className="w-full py-3 rounded-xl font-semibold text-sm text-white bg-emerald-600 hover:bg-emerald-500 shadow-lg shadow-emerald-600/25 transition flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+              >
+                <MessageSquare className="w-4 h-4" />
+                <span>{isJoining ? "Joining Room..." : "Start Chatting Now"}</span>
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={(e) => handleCreateRoom(e)} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1.5">
+                  Custom Room ID (Leave blank for auto ID)
+                </label>
+                <div className="relative">
+                  <Hash className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={customCreateCode}
+                    onChange={(e) => setCustomCreateCode(e.target.value.toUpperCase())}
+                    placeholder="Auto-generate 6-digit ID"
+                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl py-2.5 pl-10 pr-4 text-sm font-mono tracking-wider text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1.5">
+                  Admin / Host Name (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={displayName}
+                  onChange={(e) => saveGuestName(e.target.value)}
+                  placeholder="Admin"
+                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl py-2.5 px-3.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={isJoining || !isConnected}
+                className="w-full py-3 rounded-xl font-semibold text-sm text-white bg-emerald-600 hover:bg-emerald-500 shadow-lg shadow-emerald-600/25 transition flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span>{isJoining ? "Creating Room..." : "Create Instant Chat ID"}</span>
+              </button>
+            </form>
+          )}
+
+          {!session?.user && (
+            <div className="pt-3 border-t border-slate-200 dark:border-slate-800 text-center">
+              <Link
+                href="/login"
+                className="text-xs text-indigo-600 dark:text-indigo-400 hover:underline inline-flex items-center gap-1.5 font-medium"
+              >
+                <LogIn className="w-3.5 h-3.5" />
+                <span>Have an account? Sign in for full history & calls</span>
+              </Link>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  const typingNames = Object.values(typers);
+
+  // Active Instant Chat Room Screen
+  return (
+    <div className="flex flex-col h-screen h-[100dvh] w-screen overflow-hidden bg-slate-100 dark:bg-slate-950 select-none">
+      {/* Sticky WhatsApp-Style Header */}
+      <header className="h-16 px-3 sm:px-4 border-b border-slate-200 dark:border-slate-800/60 bg-white/95 dark:bg-slate-950/95 backdrop-blur-xl flex items-center justify-between z-30 shrink-0">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <button
+            type="button"
+            onClick={handleLeaveRoom}
+            className="p-2 -ml-1 rounded-xl text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+            title="Leave room"
+          >
+            <ArrowLeft className="w-5 h-5" />
+          </button>
+
+          <div className="w-10 h-10 rounded-full bg-emerald-600 text-white flex items-center justify-center font-bold text-sm shrink-0">
+            <Hash className="w-5 h-5" />
+          </div>
+
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <h2 className="text-sm font-bold text-slate-900 dark:text-white font-mono truncate">
+                ID: {activeRoomId}
+              </h2>
+              {isAdmin && (
+                <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 font-bold uppercase shrink-0">
+                  Admin
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+              {typingNames.length > 0 ? (
+                <span className="text-emerald-500 italic font-medium">
+                  {typingNames.join(", ")} typing...
+                </span>
+              ) : (
+                <span className="flex items-center gap-1">
+                  <Users className="w-3 h-3 inline" />
+                  {participants.length} online ({participants.map((p) => p.name).join(", ") || adminName})
+                </span>
+              )}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={handleCopyId}
+            className="px-2.5 py-1.5 rounded-xl bg-emerald-600/15 hover:bg-emerald-600/25 text-emerald-700 dark:text-emerald-300 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer"
+            title="Copy Room ID"
+          >
+            {copiedId ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+            <span className="hidden sm:inline">{copiedId ? "Copied ID" : "Copy ID"}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleCopyLink}
+            className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition cursor-pointer"
+            title="Copy Share Link"
+          >
+            {copiedLink ? <Check className="w-4 h-4 text-emerald-500" /> : <Share2 className="w-4 h-4" />}
+          </button>
+
+          <div className="relative" ref={menuRef}>
+            <button
+              type="button"
+              onClick={() => setShowMenu(!showMenu)}
+              className="p-2 rounded-xl text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+              title="Room options"
+            >
+              <MoreVertical className="w-4 h-4" />
+            </button>
+
+            {showMenu && (
+              <div className="absolute right-0 top-full mt-1.5 w-52 bg-white dark:bg-[#1f2c34] rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 py-1.5 z-50">
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleCopyLink();
+                    setShowMenu(false);
+                  }}
+                  className="w-full px-4 py-2.5 text-xs text-left text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5"
+                >
+                  <Share2 className="w-4 h-4 text-slate-400" />
+                  <span>Copy invite link</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    socketRef.current?.emit("instant_clear_room", { roomId: activeRoomId });
+                    setShowMenu(false);
+                  }}
+                  className="w-full px-4 py-2.5 text-xs text-left text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-500/10 flex items-center gap-2.5 font-medium"
+                >
+                  <Eraser className="w-4 h-4 text-amber-500" />
+                  <span>Clear chat for everyone</span>
+                </button>
+                {isAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      socketRef.current?.emit("instant_end_room", { roomId: activeRoomId });
+                      setShowMenu(false);
+                    }}
+                    className="w-full px-4 py-2.5 text-xs text-left text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 flex items-center gap-2.5 font-medium"
+                  >
+                    <Power className="w-4 h-4 text-rose-500" />
+                    <span>End room for everyone</span>
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {/* Message Stream */}
+      <div className="flex-1 overflow-y-auto whatsapp-doodle-bg px-2 sm:px-4 py-3">
+        {messages.length === 0 ? (
+          <div className="h-full flex flex-col items-center justify-center text-center p-6">
+            <div className="bg-white/90 dark:bg-[#1f2c34]/95 border border-slate-200 dark:border-slate-700/80 rounded-2xl p-5 max-w-sm shadow-lg space-y-3">
+              <p className="text-sm font-bold text-slate-900 dark:text-white">
+                Instant Room Ready!
+              </p>
+              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                Share Room ID <strong className="font-mono text-emerald-600 dark:text-emerald-400">{activeRoomId}</strong> or the invite link so others can join immediately without logging in.
+              </p>
+              <div className="flex items-center justify-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={handleCopyId}
+                  className="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                >
+                  {copiedId ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                  <span>{copiedId ? "Copied!" : "Copy ID"}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCopyLink}
+                  className="px-3 py-1.5 rounded-xl bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Share2 className="w-3.5 h-3.5" />
+                  <span>{copiedLink ? "Link Copied!" : "Copy Link"}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : (
+          messages.map((msg, idx) => {
+            const isMine = msg.senderId === guestId;
+            const prev = messages[idx - 1];
+            const isSameSender = prev && prev.senderId === msg.senderId;
+
+            return (
+              <div
+                key={msg.id}
+                className={`group flex w-full ${isSameSender ? "mt-[2px]" : "mt-2"} ${
+                  isMine ? "justify-end" : "justify-start"
+                }`}
+              >
+                <div className={`flex flex-col max-w-[82%] sm:max-w-[68%] md:max-w-[52%] ${isMine ? "items-end" : "items-start"}`}>
+                  {!isMine && !isSameSender && (
+                    <span className="text-[11px] font-semibold text-emerald-500 dark:text-[#53bdeb] px-1 mb-0.5">
+                      {msg.senderName}
+                    </span>
+                  )}
+
+                  <div
+                    className={`relative rounded-[7.5px] px-2.5 py-1 shadow-xs ${
+                      isMine
+                        ? `bg-indigo-600 dark:bg-[#005c4b] text-white ${!isSameSender ? "rounded-tr-none" : ""}`
+                        : `bg-white dark:bg-[#202c33] text-slate-900 dark:text-[#e9edef] ${!isSameSender ? "rounded-tl-none" : ""}`
+                    }`}
+                  >
+                    {/* Hover quick actions */}
+                    <div
+                      className={`hidden group-hover:flex items-center gap-1 absolute -top-3 ${
+                        isMine ? "right-1" : "left-1"
+                      } bg-slate-900 border border-slate-700 rounded-lg px-1 py-0.5 z-10`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setReplyingTo(msg)}
+                        className="p-0.5 text-slate-300 hover:text-white"
+                        title="Reply"
+                      >
+                        <Reply className="w-3 h-3" />
+                      </button>
+                      {(isMine || isAdmin) && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            socketRef.current?.emit("instant_delete_message", {
+                              roomId: activeRoomId,
+                              messageId: msg.id,
+                            })
+                          }
+                          className="p-0.5 text-rose-400 hover:text-rose-300"
+                          title="Delete for everyone"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      )}
+                    </div>
+
+                    {msg.replyTo && (
+                      <div className="mb-1 p-1.5 rounded-md bg-black/20 border-l-3 border-[#00a884] text-xs">
+                        <span className="font-semibold block text-[11px] text-[#53bdeb]">
+                          {msg.replyTo.senderName}
+                        </span>
+                        <span className="line-clamp-1 opacity-85 text-[11px]">
+                          {msg.replyTo.content || msg.replyTo.type}
+                        </span>
+                      </div>
+                    )}
+
+                    {msg.type === "IMAGE" && msg.mediaUrl && (
+                      <img
+                        src={msg.mediaUrl}
+                        alt="attachment"
+                        className="rounded-lg max-h-64 object-cover mb-1 cursor-pointer"
+                        onClick={() => window.open(msg.mediaUrl || "", "_blank")}
+                      />
+                    )}
+
+                    {msg.type === "VIDEO" && msg.mediaUrl && (
+                      <video src={msg.mediaUrl} controls className="rounded-lg max-h-60 mb-1" />
+                    )}
+
+                    {msg.type === "FILE" && (
+                      <div className="flex items-center gap-2.5 p-2 rounded-lg bg-black/20 mb-1 text-xs">
+                        <FileText className="w-4 h-4 shrink-0" />
+                        <span className="truncate max-w-[160px]">{msg.fileName || "File"}</span>
+                        {msg.mediaUrl && (
+                          <a href={msg.mediaUrl} download={msg.fileName || "file"} className="p-1 hover:bg-white/10 rounded">
+                            <Download className="w-3.5 h-3.5" />
+                          </a>
+                        )}
+                      </div>
+                    )}
+
+                    {msg.type === "VOICE" && msg.mediaUrl && (
+                      <div className="flex items-center gap-2.5 py-1 min-w-[180px]">
+                        <audio
+                          ref={(el) => {
+                            audioRefs.current[msg.id] = el;
+                          }}
+                          src={msg.mediaUrl}
+                          onEnded={() => setPlayingAudioId(null)}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const audio = audioRefs.current[msg.id];
+                            if (!audio) return;
+                            if (playingAudioId === msg.id) {
+                              audio.pause();
+                              setPlayingAudioId(null);
+                            } else {
+                              audio.play().then(() => setPlayingAudioId(msg.id)).catch(() => {});
+                            }
+                          }}
+                          className="w-7 h-7 rounded-full bg-white text-emerald-700 flex items-center justify-center shrink-0 cursor-pointer"
+                        >
+                          {playingAudioId === msg.id ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5 ml-0.5" />}
+                        </button>
+                        <span className="text-xs font-mono">
+                          Voice ({msg.voiceDuration || 1}s)
+                        </span>
+                      </div>
+                    )}
+
+                    {msg.content && msg.type === "TEXT" && (
+                      <div className="flex flex-wrap items-baseline justify-end gap-x-2 gap-y-0.5">
+                        <span className="text-[13.5px] leading-[17.5px] break-words flex-1 min-w-fit text-left">
+                          {msg.content}
+                        </span>
+                        <span
+                          className={`inline-flex items-center gap-0.5 text-[10px] leading-none shrink-0 whitespace-nowrap self-end ml-auto ${
+                            isMine ? "text-emerald-100/80 dark:text-[#8696a0]" : "text-slate-400 dark:text-[#8696a0]"
+                          }`}
+                        >
+                          <span>{formatTime(msg.createdAt)}</span>
+                          {isMine && <CheckCheck className="w-3.5 h-3.5 text-cyan-300 dark:text-[#53bdeb]" />}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })
+        )}
+        <div ref={bottomRef} />
+      </div>
+
+      {/* Bottom Input Bar */}
+      <div className="p-2.5 sm:p-3 border-t border-slate-200 dark:border-slate-800/60 bg-white/95 dark:bg-slate-950/90 backdrop-blur-xl shrink-0">
+        {replyingTo && (
+          <div className="mb-2 p-2 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs">
+            <div className="truncate">
+              <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                Replying to {replyingTo.senderName}:{" "}
+              </span>
+              <span className="text-slate-600 dark:text-slate-300">
+                {replyingTo.content || replyingTo.type}
+              </span>
+            </div>
+            <button onClick={() => setReplyingTo(null)} className="p-1 text-slate-400 hover:text-white">
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+
+        {isRecordingVoice ? (
+          <div className="flex items-center justify-between p-2 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-rose-500/40">
+            <div className="flex items-center gap-2.5 text-xs font-mono text-rose-500 font-semibold">
+              <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping" />
+              <span>Recording... {recordingSeconds}s</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => stopVoiceRecording(false)}
+                className="px-3 py-1.5 rounded-xl text-xs text-slate-500 hover:text-slate-900 dark:hover:text-white"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => stopVoiceRecording(true)}
+                className="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-rose-600 text-white flex items-center gap-1.5"
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span>Send</span>
+              </button>
+            </div>
+          </div>
+        ) : (
+          <form onSubmit={handleSendText} className="flex items-center gap-2">
+            <input
+              type="file"
+              ref={fileInputRef}
+              onChange={handleFileChange}
+              className="hidden"
+              accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.zip,.txt"
+            />
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="p-2 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+              title="Attach File"
+            >
+              <Paperclip className="w-5 h-5" />
+            </button>
+
+            <input
+              type="text"
+              value={text}
+              onChange={(e) => handleTextChange(e.target.value)}
+              placeholder="Type a message..."
+              className="flex-1 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl py-2.5 px-4 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+            />
+
+            {text.trim() ? (
+              <button
+                type="submit"
+                className="p-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white shadow-md transition active:scale-95 cursor-pointer"
+                title="Send"
+              >
+                <Send className="w-5 h-5" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={startVoiceRecording}
+                className="p-2.5 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-emerald-500 transition cursor-pointer"
+                title="Record Voice Note"
+              >
+                <Mic className="w-5 h-5" />
+              </button>
+            )}
+          </form>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import Link from "next/link";
 import { UserSummary } from "@/types";
 import {
   X,
@@ -12,6 +13,7 @@ import {
   Globe,
   Lock,
   KeyRound,
+  Sparkles,
 } from "lucide-react";
 
 interface NewChatModalProps {
@@ -206,6 +208,17 @@ export function NewChatModal({
             >
               {isSubmittingCode ? "Connecting..." : "Pair & Open Chat"}
             </button>
+
+            <div className="w-full pt-3 border-t border-slate-800">
+              <Link
+                href="/instant?create=1"
+                onClick={onClose}
+                className="w-full py-2.5 px-3 rounded-xl font-semibold text-xs text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 transition flex items-center justify-center gap-2"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
+                <span>Create Instant Guest Room (No Login for Guests)</span>
+              </Link>
+            </div>
           </form>
         )}
 
