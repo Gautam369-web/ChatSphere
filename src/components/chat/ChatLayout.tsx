@@ -701,7 +701,7 @@ export function ChatLayout() {
   const unreadTotal = conversations.reduce((acc, c) => acc + (c.unreadCount || 0), 0);
 
   return (
-    <div className="flex h-screen h-[100dvh] w-screen overflow-hidden bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans transition-colors duration-200 select-none relative">
+    <div className="flex h-screen h-[100dvh] w-full overflow-hidden overflow-x-hidden bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans transition-colors duration-200 select-none relative">
       {/* WhatsApp-Style Live In-App Dropdown Notification Banner */}
       {liveNotification && (
         <div
@@ -796,7 +796,7 @@ export function ChatLayout() {
             onDragLeave={handleChatDragLeave}
             onDrop={handleChatDrop}
             className={`${
-              !activeConversationId ? "hidden md:flex" : "flex"
+              !activeConversationId ? "hidden md:flex" : "flex w-full"
             } flex-1 flex-col h-full max-h-[100dvh] overflow-hidden bg-slate-100/50 dark:bg-slate-950 min-w-0 relative`}
           >
             <DropzoneOverlay visible={isDragOver} accent="indigo" />

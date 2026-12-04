@@ -147,7 +147,7 @@ export function SidebarNav({ currentTab, onTabChange, unreadTotal, isChatOpen }:
 
       {/* 2. Mobile Bottom Navigation Bar (Hidden when inside active chat) */}
       {!isChatOpen && (
-        <nav className="md:hidden fixed bottom-0 left-0 right-0 h-16 bg-white/95 dark:bg-slate-950/95 border-t border-slate-200 dark:border-slate-800/80 backdrop-blur-xl flex items-center justify-around z-50 px-2 shadow-lg transition-colors duration-200">
+        <nav className="md:hidden fixed bottom-0 left-0 right-0 min-h-[4rem] py-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] bg-white/95 dark:bg-slate-950/95 border-t border-slate-200 dark:border-slate-800/80 backdrop-blur-xl flex items-center justify-around z-50 px-2 shadow-lg transition-colors duration-200">
           {/* Chats */}
           <button
             onClick={() => onTabChange("chats")}

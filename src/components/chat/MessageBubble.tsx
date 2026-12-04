@@ -213,7 +213,7 @@ export function MessageBubble({
       {showActions && !isDeleted && (
         <div
           className={`absolute -top-3.5 z-20 flex items-center bg-slate-900 border border-slate-700/80 rounded-xl px-1.5 py-0.5 shadow-xl shadow-black/40 gap-0.5 ${
-            isMine ? "right-6" : "left-12"
+            isMine ? "right-2 sm:right-6" : "left-2 sm:left-12"
           }`}
         >
           {/* Quick emoji reactions */}
@@ -226,7 +226,11 @@ export function MessageBubble({
               <Smile className="w-3.5 h-3.5" />
             </button>
             {showQuickReactions && (
-              <div className="absolute bottom-full left-0 mb-1 flex items-center gap-1 p-1 bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl z-30">
+              <div
+                className={`absolute bottom-full mb-1 flex items-center gap-1 p-1 bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl z-30 ${
+                  isMine ? "right-0" : "left-0"
+                }`}
+              >
                 {quickEmojis.map((emoji) => (
                   <button
                     key={emoji}
@@ -280,7 +284,11 @@ export function MessageBubble({
             </button>
 
             {showMoreMenu && (
-              <div className="absolute right-0 top-full mt-1 w-36 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl py-1 text-xs z-30">
+              <div
+                className={`absolute top-full mt-1 w-36 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl py-1 text-xs z-30 ${
+                  isMine ? "right-0" : "left-0 sm:right-0 sm:left-auto"
+                }`}
+              >
                 {isMine && !isDeleted && (
                   <button
                     onClick={() => {
@@ -333,7 +341,7 @@ export function MessageBubble({
 
       {/* Main Bubble Content Container with WhatsApp swipe-to-reply */}
       <div
-        className={`relative flex flex-col ${
+        className={`relative flex flex-col min-w-0 ${
           isMine ? "items-end" : "items-start"
         } max-w-[85%] sm:max-w-[70%] md:max-w-[55%]`}
       >
@@ -393,7 +401,7 @@ export function MessageBubble({
 
           {/* Bubble */}
           <div
-            className={`relative rounded-[7.5px] px-2 py-0.5 sm:px-2.5 sm:py-1 text-sm shadow-xs transition-all ${
+            className={`relative max-w-full min-w-0 rounded-[7.5px] px-2 py-0.5 sm:px-2.5 sm:py-1 text-sm shadow-xs transition-all ${
               isDeleted
                 ? "bg-slate-100 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700/50 text-slate-400 italic"
                 : isMine
@@ -455,7 +463,7 @@ export function MessageBubble({
 
               {/* Media: Audio File (.mp3, .wav, .m4a, etc.) */}
               {message.type === "AUDIO" && message.mediaUrl && (
-                <div className="my-1 space-y-1.5 min-w-[220px] max-w-xs">
+                <div className="my-1 space-y-1.5 w-full min-w-[160px] max-w-[260px] sm:min-w-[220px] sm:max-w-xs">
                   <AttachmentBadgeCard
                     fileName={message.fileName || "Audio file"}
                     fileSize={message.fileSize}
@@ -469,7 +477,7 @@ export function MessageBubble({
 
               {/* Media: Voice Note with Real Audio Playback & Progress Waveform */}
               {message.type === "VOICE" && (
-                <div className="flex items-center gap-2.5 py-1 min-w-[205px]">
+                <div className="flex items-center gap-2.5 py-1 w-full min-w-[155px] max-w-[260px] sm:min-w-[205px]">
                   {message.mediaUrl && (
                     <audio
                       ref={audioRef}

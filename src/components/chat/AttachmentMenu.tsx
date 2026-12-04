@@ -117,7 +117,7 @@ export function AttachmentMenu({
       </button>
 
       {open && (
-        <div className="absolute bottom-full left-0 mb-2 w-60 bg-white dark:bg-[#1f2c34] rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700/80 p-1.5 z-50 animate-in fade-in zoom-in-95 duration-150">
+        <div className="absolute bottom-full left-0 mb-2 w-[min(15.5rem,calc(100vw-2rem))] bg-white dark:bg-[#1f2c34] rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700/80 p-1.5 z-50 animate-in fade-in zoom-in-95 duration-150">
           <button
             type="button"
             onClick={() => mediaInputRef.current?.click()}

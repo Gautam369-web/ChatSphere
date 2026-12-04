@@ -21,7 +21,7 @@ export function AttachmentTray({
   if (attachments.length === 0 && !isProcessing) return null;
 
   return (
-    <div className="mb-2.5 p-2.5 rounded-2xl bg-slate-100/90 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 space-y-2">
+    <div className="w-full min-w-0 overflow-hidden mb-2.5 p-2 sm:p-2.5 rounded-2xl bg-slate-100/90 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 space-y-2">
       <div className="flex items-center justify-between gap-2 px-1">
         <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 tabular-nums">
           {isProcessing
@@ -39,7 +39,7 @@ export function AttachmentTray({
         )}
       </div>
 
-      <div className="flex items-center gap-2 overflow-x-auto pb-1">
+      <div className="flex items-center gap-2 overflow-x-auto pb-1 min-w-0">
         {attachments.map((att) => {
           const badge = getFileBadgeInfo(
             att.fileName,
@@ -48,7 +48,7 @@ export function AttachmentTray({
           return (
             <div
               key={att.id}
-              className="relative group shrink-0 flex items-center gap-2.5 p-1.5 pr-7 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700/80 max-w-[230px] shadow-sm"
+              className="relative group shrink-0 flex items-center gap-2 p-1.5 pr-7 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700/80 max-w-[200px] sm:max-w-[240px] shadow-sm"
             >
               {att.type === "IMAGE" ? (
                 <img

@@ -95,10 +95,10 @@ export function AdminView() {
       </div>
 
       {/* Tabs */}
-      <div className="flex border-b border-slate-800 mb-6">
+      <div className="flex border-b border-slate-800 mb-6 overflow-x-auto no-scrollbar">
         <button
           onClick={() => setActiveTab("overview")}
-          className={`pb-3 px-4 text-xs font-semibold border-b-2 transition ${
+          className={`pb-3 px-4 text-xs font-semibold border-b-2 transition shrink-0 whitespace-nowrap ${
             activeTab === "overview"
               ? "border-amber-500 text-amber-400"
               : "border-transparent text-slate-400 hover:text-white"
@@ -108,7 +108,7 @@ export function AdminView() {
         </button>
         <button
           onClick={() => setActiveTab("users")}
-          className={`pb-3 px-4 text-xs font-semibold border-b-2 transition ${
+          className={`pb-3 px-4 text-xs font-semibold border-b-2 transition shrink-0 whitespace-nowrap ${
             activeTab === "users"
               ? "border-amber-500 text-amber-400"
               : "border-transparent text-slate-400 hover:text-white"
@@ -118,7 +118,7 @@ export function AdminView() {
         </button>
         <button
           onClick={() => setActiveTab("reports")}
-          className={`pb-3 px-4 text-xs font-semibold border-b-2 transition ${
+          className={`pb-3 px-4 text-xs font-semibold border-b-2 transition shrink-0 whitespace-nowrap ${
             activeTab === "reports"
               ? "border-amber-500 text-amber-400"
               : "border-transparent text-slate-400 hover:text-white"

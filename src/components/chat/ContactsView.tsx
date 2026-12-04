@@ -145,10 +145,10 @@ export function ContactsView({ onStartChat }: ContactsViewProps) {
       </div>
 
       {/* Tabs */}
-      <div className="flex border-b border-slate-200 dark:border-slate-800 mb-6">
+      <div className="flex border-b border-slate-200 dark:border-slate-800 mb-6 overflow-x-auto no-scrollbar">
         <button
           onClick={() => setTab("contacts")}
-          className={`pb-3 px-4 text-xs font-semibold border-b-2 transition flex items-center gap-2 ${
+          className={`pb-3 px-4 text-xs font-semibold border-b-2 transition flex items-center gap-2 shrink-0 whitespace-nowrap ${
             tab === "contacts"
               ? "border-indigo-600 text-indigo-600 dark:border-indigo-500 dark:text-indigo-400"
               : "border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
@@ -162,7 +162,7 @@ export function ContactsView({ onStartChat }: ContactsViewProps) {
 
         <button
           onClick={() => setTab("received")}
-          className={`pb-3 px-4 text-xs font-semibold border-b-2 transition flex items-center gap-2 ${
+          className={`pb-3 px-4 text-xs font-semibold border-b-2 transition flex items-center gap-2 shrink-0 whitespace-nowrap ${
             tab === "received"
               ? "border-indigo-600 text-indigo-600 dark:border-indigo-500 dark:text-indigo-400"
               : "border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
@@ -178,7 +178,7 @@ export function ContactsView({ onStartChat }: ContactsViewProps) {
 
         <button
           onClick={() => setTab("sent")}
-          className={`pb-3 px-4 text-xs font-semibold border-b-2 transition flex items-center gap-2 ${
+          className={`pb-3 px-4 text-xs font-semibold border-b-2 transition flex items-center gap-2 shrink-0 whitespace-nowrap ${
             tab === "sent"
               ? "border-indigo-600 text-indigo-600 dark:border-indigo-500 dark:text-indigo-400"
               : "border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"

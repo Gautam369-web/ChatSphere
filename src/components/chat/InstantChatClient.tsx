@@ -847,7 +847,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
       onDragOver={handleRoomDragOver}
       onDragLeave={handleRoomDragLeave}
       onDrop={handleRoomDrop}
-      className="relative flex flex-col h-screen h-[100dvh] w-screen overflow-hidden bg-slate-100 dark:bg-slate-950 select-none"
+      className="relative flex flex-col h-screen h-[100dvh] w-full overflow-hidden overflow-x-hidden bg-slate-100 dark:bg-slate-950 select-none"
     >
       <DropzoneOverlay visible={isDragOver} accent="emerald" />
       <MediaLightbox
@@ -1018,11 +1018,11 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
                   isMine ? "justify-end" : "justify-start"
                 }`}
               >
-                <div className={`flex flex-col max-w-[82%] sm:max-w-[68%] md:max-w-[52%] ${isMine ? "items-end" : "items-start"}`}>
+                <div className={`flex flex-col min-w-0 max-w-[88%] sm:max-w-[70%] md:max-w-[54%] ${isMine ? "items-end" : "items-start"}`}>
                   {!isSameSender && (
-                    <div className={`flex items-center gap-1.5 px-1 mb-0.5 text-[10.5px] ${isMine ? "justify-end" : "justify-start"}`}>
+                    <div className={`flex flex-wrap items-center gap-1.5 px-1 mb-0.5 text-[10.5px] max-w-full ${isMine ? "justify-end" : "justify-start"}`}>
                       <span
-                        className={`font-semibold ${
+                        className={`font-semibold truncate max-w-[160px] sm:max-w-xs ${
                           isMine
                             ? "text-emerald-600 dark:text-emerald-400"
                             : "text-indigo-600 dark:text-[#53bdeb]"
@@ -1031,7 +1031,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
                         {isMine ? `You (${msg.senderName})` : msg.senderName}
                       </span>
                       <span
-                        className={`px-1.5 py-[1px] rounded text-[9px] font-bold uppercase tracking-wide ${
+                        className={`px-1.5 py-[1px] rounded text-[9px] font-bold uppercase tracking-wide shrink-0 ${
                           roleLabel === "Admin"
                             ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-300"
                             : "bg-slate-200 dark:bg-slate-700/80 text-slate-600 dark:text-slate-300"
@@ -1040,7 +1040,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
                         {roleLabel}
                       </span>
                       {!isMine && (
-                        <span className="text-[9.5px] text-slate-400 dark:text-slate-500 font-mono">
+                        <span className="text-[9.5px] text-slate-400 dark:text-slate-500 font-mono shrink-0">
                           #{msg.senderRoomId || activeRoomId}
                         </span>
                       )}
@@ -1048,7 +1048,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
                   )}
 
                   <div
-                    className={`relative rounded-[7.5px] px-2.5 py-1 shadow-xs ${
+                    className={`relative max-w-full min-w-0 rounded-[7.5px] px-2.5 py-1 shadow-xs ${
                       isMine
                         ? `bg-indigo-600 dark:bg-[#005c4b] text-white ${!isSameSender ? "rounded-tr-none" : ""}`
                         : `bg-white dark:bg-[#202c33] text-slate-900 dark:text-[#e9edef] ${!isSameSender ? "rounded-tl-none" : ""}`
@@ -1110,7 +1110,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
                     )}
 
                     {msg.type === "AUDIO" && msg.mediaUrl && (
-                      <div className="my-1 space-y-1.5 min-w-[210px] max-w-xs">
+                      <div className="my-1 space-y-1.5 w-full min-w-[155px] max-w-[260px] sm:min-w-[210px] sm:max-w-xs">
                         <AttachmentBadgeCard
                           fileName={msg.fileName || "Audio file"}
                           fileSize={msg.fileSize}
@@ -1154,7 +1154,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
                     )}
 
                     {msg.type === "VOICE" && msg.mediaUrl && (
-                      <div className="flex items-center gap-2.5 py-1 min-w-[180px]">
+                      <div className="flex items-center gap-2.5 py-1 w-full min-w-[155px] max-w-[260px] sm:min-w-[180px]">
                         <audio
                           ref={(el) => {
                             audioRefs.current[msg.id] = el;
@@ -1209,10 +1209,10 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
       </div>
 
       {/* Bottom Input Bar */}
-      <div className="p-2.5 sm:p-3 border-t border-slate-200 dark:border-slate-800/60 bg-white/95 dark:bg-slate-950/90 backdrop-blur-xl shrink-0">
+      <div className="w-full min-w-0 p-2.5 sm:p-3 pb-[max(0.625rem,env(safe-area-inset-bottom))] border-t border-slate-200 dark:border-slate-800/60 bg-white/95 dark:bg-slate-950/90 backdrop-blur-xl shrink-0">
         {replyingTo && (
-          <div className="mb-2 p-2 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs">
-            <div className="truncate">
+          <div className="mb-2 p-2 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 text-xs">
+            <div className="truncate min-w-0 flex-1">
               <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
                 Replying to {replyingTo.senderName}:{" "}
               </span>
