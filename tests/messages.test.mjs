@@ -28,6 +28,30 @@ test("Messages - Validation for message types and payloads", () => {
   });
   assert.equal(validVoice.success, true);
 
+  const validImageDataUrl = sendMessageSchema.safeParse({
+    type: "IMAGE",
+    content: "Check out this screenshot",
+    mediaUrl: "data:image/png;base64,iVBORw0KGgo=",
+    fileName: "screenshot.png",
+    fileSize: 2048,
+  });
+  assert.equal(validImageDataUrl.success, true);
+
+  const validFolderZip = sendMessageSchema.safeParse({
+    type: "FILE",
+    content: "Folder: project-assets.zip (4 files)",
+    mediaUrl: "data:application/zip;base64,UEsFBg==",
+    fileName: "project-assets.zip",
+    fileSize: 1048576,
+  });
+  assert.equal(validFolderZip.success, true);
+
+  const invalidMediaUrl = sendMessageSchema.safeParse({
+    type: "FILE",
+    mediaUrl: "javascript:alert(1)",
+  });
+  assert.equal(invalidMediaUrl.success, false);
+
   const invalidType = sendMessageSchema.safeParse({
     content: "Test",
     type: "UNKNOWN_TYPE",

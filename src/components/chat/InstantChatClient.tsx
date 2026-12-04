@@ -7,6 +7,17 @@ import { io, Socket } from "socket.io-client";
 import { formatTime } from "@/lib/utils";
 import { sounds } from "@/lib/sound";
 import { MessageListSkeleton, Skeleton } from "@/components/ui/Skeleton";
+import { AttachmentMenu } from "./AttachmentMenu";
+import { AttachmentTray } from "./AttachmentTray";
+import { AttachmentBadgeCard } from "./AttachmentBadgeCard";
+import { DropzoneOverlay } from "./DropzoneOverlay";
+import { MediaLightbox } from "./MediaLightbox";
+import {
+  extractAttachmentsFromDataTransfer,
+  ExtractResult,
+  PreparedAttachment,
+  prepareSelectedFiles,
+} from "@/lib/fileSharing";
 import {
   MessageSquare,
   Plus,
@@ -15,7 +26,6 @@ import {
   Check,
   Share2,
   Send,
-  Paperclip,
   Mic,
   ArrowLeft,
   Users,
@@ -31,8 +41,6 @@ import {
   Sparkles,
   LogIn,
   AlertCircle,
-  Download,
-  FileText,
 } from "lucide-react";
 
 interface InstantParticipant {
@@ -47,7 +55,7 @@ interface InstantMessage {
   senderName: string;
   senderRole?: "Admin" | "Guest";
   senderRoomId?: string;
-  type: "TEXT" | "IMAGE" | "VIDEO" | "FILE" | "VOICE";
+  type: "TEXT" | "IMAGE" | "VIDEO" | "AUDIO" | "FILE" | "VOICE";
   content: string | null;
   mediaUrl?: string | null;
   fileName?: string | null;
@@ -113,8 +121,13 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
   const [copiedId, setCopiedId] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
 
-  // Composer state
+  // Composer & file-sharing state
   const [text, setText] = useState("");
+  const [stagedAttachments, setStagedAttachments] = useState<PreparedAttachment[]>([]);
+  const [isProcessingFiles, setIsProcessingFiles] = useState(false);
+  const [attachmentError, setAttachmentError] = useState<string | null>(null);
+  const [isDragOver, setIsDragOver] = useState(false);
+  const [lightboxMedia, setLightboxMedia] = useState<InstantMessage | null>(null);
   const [replyingTo, setReplyingTo] = useState<InstantMessage | null>(null);
   const [showMenu, setShowMenu] = useState(false);
   const [isRecordingVoice, setIsRecordingVoice] = useState(false);
@@ -123,8 +136,8 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
 
   const socketRef = useRef<Socket | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const dragDepthRef = useRef(0);
   const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
@@ -260,6 +273,10 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
       setMessages([]);
       setParticipants([]);
       setTypers({});
+      setStagedAttachments([]);
+      setAttachmentError(null);
+      setIsDragOver(false);
+      setLightboxMedia(null);
       setErrorMsg("The admin ended this instant chat room.");
       if (typeof window !== "undefined") {
         sessionStorage.removeItem("chatsphere_instant_active_room");
@@ -361,25 +378,57 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
     [activeRoomId, guestId, displayName, isAdmin]
   );
 
+  const handleAttachmentsResult = useCallback((result: ExtractResult) => {
+    if (result.attachments.length > 0) {
+      setStagedAttachments((prev) => [...prev, ...result.attachments]);
+    }
+    if (result.errors.length > 0) {
+      setAttachmentError(result.errors.join(" "));
+    } else {
+      setAttachmentError(null);
+    }
+  }, []);
+
   const handleSendText = (e?: React.FormEvent) => {
     e?.preventDefault();
     const trimmed = text.trim();
-    if (!trimmed) return;
+    if (!trimmed && stagedAttachments.length === 0) return;
 
-    sendMessagePayload({
-      type: "TEXT",
-      content: trimmed,
-      replyTo: replyingTo
-        ? {
-            id: replyingTo.id,
-            senderName: replyingTo.senderName,
-            content: replyingTo.content,
-            type: replyingTo.type,
-          }
-        : null,
-    });
+    const replyMeta = replyingTo
+      ? {
+          id: replyingTo.id,
+          senderName: replyingTo.senderName,
+          content: replyingTo.content,
+          type: replyingTo.type,
+        }
+      : null;
+
+    if (stagedAttachments.length > 0) {
+      stagedAttachments.forEach((att, idx) => {
+        const defaultContent = att.isFolderArchive
+          ? `Folder: ${att.fileName} (${att.folderItemCount || 1} files)`
+          : `Sent ${att.fileName}`;
+
+        sendMessagePayload({
+          type: att.type,
+          content: idx === 0 && trimmed ? trimmed : defaultContent,
+          mediaUrl: att.mediaUrl,
+          fileName: att.fileName,
+          fileSize: att.fileSize,
+          replyTo: idx === 0 ? replyMeta : null,
+        });
+      });
+      setStagedAttachments([]);
+    } else {
+      sendMessagePayload({
+        type: "TEXT",
+        content: trimmed,
+        replyTo: replyMeta,
+      });
+    }
 
     setText("");
+    setAttachmentError(null);
     setReplyingTo(null);
     if (activeRoomId && socketRef.current) {
       socketRef.current.emit("instant_typing", {
@@ -408,28 +457,71 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
     }, 1800);
   };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (file.size > 5 * 1024 * 1024) {
-      alert("Please select a file smaller than 5 MB.");
-      e.target.value = "";
-      return;
+  const handleInstantPaste = async (e: React.ClipboardEvent<HTMLInputElement>) => {
+    const files: File[] = [];
+    const items = e.clipboardData?.items;
+    if (items) {
+      for (let i = 0; i < items.length; i++) {
+        if (items[i].kind === "file") {
+          const f = items[i].getAsFile();
+          if (f) files.push(f);
+        }
+      }
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      const isImg = file.type.startsWith("image/");
-      const isVid = file.type.startsWith("video/");
-      sendMessagePayload({
-        type: isImg ? "IMAGE" : isVid ? "VIDEO" : "FILE",
-        content: `Sent ${file.name}`,
-        mediaUrl: reader.result as string,
-        fileName: file.name,
-        fileSize: file.size,
-      });
-    };
-    reader.readAsDataURL(file);
-    e.target.value = "";
+    if (files.length === 0) return;
+    e.preventDefault();
+    setIsProcessingFiles(true);
+    try {
+      const normalized = files.map((f, idx) =>
+        f.name && f.name !== "image.png"
+          ? f
+          : new File([f], `pasted_${Date.now()}_${idx}.${f.type.split("/")[1] || "png"}`, {
+              type: f.type || "image/png",
+            })
+      );
+      const res = await prepareSelectedFiles(normalized);
+      handleAttachmentsResult(res);
+    } finally {
+      setIsProcessingFiles(false);
+    }
+  };
+
+  const handleRoomDragEnter = (e: React.DragEvent<HTMLDivElement>) => {
+    if (!e.dataTransfer?.types?.includes("Files")) return;
+    e.preventDefault();
+    e.stopPropagation();
+    dragDepthRef.current += 1;
+    setIsDragOver(true);
+  };
+
+  const handleRoomDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+    if (!e.dataTransfer?.types?.includes("Files")) return;
+    e.preventDefault();
+    e.stopPropagation();
+    e.dataTransfer.dropEffect = "copy";
+  };
+
+  const handleRoomDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+    if (dragDepthRef.current === 0) setIsDragOver(false);
+  };
+
+  const handleRoomDrop = async (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    dragDepthRef.current = 0;
+    setIsDragOver(false);
+    if (!e.dataTransfer) return;
+
+    setIsProcessingFiles(true);
+    try {
+      const result = await extractAttachmentsFromDataTransfer(e.dataTransfer);
+      handleAttachmentsResult(result);
+    } finally {
+      setIsProcessingFiles(false);
+    }
   };
 
   const startVoiceRecording = async () => {
@@ -506,6 +598,10 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
     setMessages([]);
     setParticipants([]);
     setTypers({});
+    setStagedAttachments([]);
+    setAttachmentError(null);
+    setIsDragOver(false);
+    setLightboxMedia(null);
     if (typeof window !== "undefined") {
       sessionStorage.removeItem("chatsphere_instant_active_room");
       window.history.replaceState(null, "", "/instant");
@@ -746,7 +842,20 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
 
   // Active Instant Chat Room Screen
   return (
-    <div className="flex flex-col h-screen h-[100dvh] w-screen overflow-hidden bg-slate-100 dark:bg-slate-950 select-none">
+    <div
+      onDragEnter={handleRoomDragEnter}
+      onDragOver={handleRoomDragOver}
+      onDragLeave={handleRoomDragLeave}
+      onDrop={handleRoomDrop}
+      className="relative flex flex-col h-screen h-[100dvh] w-screen overflow-hidden bg-slate-100 dark:bg-slate-950 select-none"
+    >
+      <DropzoneOverlay visible={isDragOver} accent="emerald" />
+      <MediaLightbox
+        src={lightboxMedia?.mediaUrl || null}
+        fileName={lightboxMedia?.fileName}
+        fileSize={lightboxMedia?.fileSize}
+        onClose={() => setLightboxMedia(null)}
+      />
       {/* Sticky WhatsApp-Style Header */}
       <header className="h-16 px-3 sm:px-4 border-b border-slate-200 dark:border-slate-800/60 bg-white/95 dark:bg-slate-950/95 backdrop-blur-xl flex items-center justify-between gap-2 z-30 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0 flex-1">
@@ -990,9 +1099,9 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
                     {msg.type === "IMAGE" && msg.mediaUrl && (
                       <img
                         src={msg.mediaUrl}
-                        alt="attachment"
-                        className="rounded-lg max-h-64 object-cover mb-1 cursor-pointer"
-                        onClick={() => window.open(msg.mediaUrl || "", "_blank")}
+                        alt={msg.fileName || "Shared picture"}
+                        className="rounded-lg max-h-64 w-full object-cover mb-1 cursor-pointer hover:opacity-95 transition-opacity"
+                        onClick={() => setLightboxMedia(msg)}
                       />
                     )}
 
@@ -1000,15 +1109,47 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
                       <video src={msg.mediaUrl} controls className="rounded-lg max-h-60 mb-1" />
                     )}
 
+                    {msg.type === "AUDIO" && msg.mediaUrl && (
+                      <div className="my-1 space-y-1.5 min-w-[210px] max-w-xs">
+                        <AttachmentBadgeCard
+                          fileName={msg.fileName || "Audio file"}
+                          fileSize={msg.fileSize}
+                          mediaUrl={msg.mediaUrl}
+                          content={msg.content}
+                          isMine={isMine}
+                        />
+                        <audio src={msg.mediaUrl} controls className="w-full h-9 rounded-lg" />
+                      </div>
+                    )}
+
                     {msg.type === "FILE" && (
-                      <div className="flex items-center gap-2.5 p-2 rounded-lg bg-black/20 mb-1 text-xs">
-                        <FileText className="w-4 h-4 shrink-0" />
-                        <span className="truncate max-w-[160px]">{msg.fileName || "File"}</span>
-                        {msg.mediaUrl && (
-                          <a href={msg.mediaUrl} download={msg.fileName || "file"} className="p-1 hover:bg-white/10 rounded">
-                            <Download className="w-3.5 h-3.5" />
-                          </a>
-                        )}
+                      <AttachmentBadgeCard
+                        fileName={msg.fileName}
+                        fileSize={msg.fileSize}
+                        mediaUrl={msg.mediaUrl}
+                        content={msg.content}
+                        isMine={isMine}
+                      />
+                    )}
+
+                    {msg.type !== "TEXT" &&
+                      msg.content &&
+                      !msg.content.startsWith("Sent ") &&
+                      msg.content !== "Pasted image" &&
+                      !msg.content.startsWith("Folder: ") && (
+                        <p className="text-[13px] leading-snug break-words mt-1 mb-0.5">
+                          {msg.content}
+                        </p>
+                      )}
+
+                    {msg.type !== "TEXT" && (
+                      <div
+                        className={`flex items-center justify-end gap-0.5 text-[10px] leading-none mt-1 ${
+                          isMine ? "text-emerald-100/80 dark:text-[#8696a0]" : "text-slate-400 dark:text-[#8696a0]"
+                        }`}
+                      >
+                        <span>{formatTime(msg.createdAt)}</span>
+                        {isMine && <CheckCheck className="w-3.5 h-3.5 text-cyan-300 dark:text-[#53bdeb]" />}
                       </div>
                     )}
 
@@ -1085,9 +1226,34 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
           </div>
         )}
 
+        {attachmentError && (
+          <div className="mb-2 px-3 py-2 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 text-rose-700 dark:text-rose-300 text-xs flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <AlertCircle className="w-4 h-4 text-rose-500 shrink-0" />
+              <span className="truncate">{attachmentError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setAttachmentError(null)}
+              className="p-1 rounded-lg hover:bg-rose-500/10 shrink-0 cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+
+        <AttachmentTray
+          attachments={stagedAttachments}
+          isProcessing={isProcessingFiles}
+          onRemove={(id) =>
+            setStagedAttachments((prev) => prev.filter((item) => item.id !== id))
+          }
+          onClearAll={() => setStagedAttachments([])}
+        />
+
         {isRecordingVoice ? (
           <div className="flex items-center justify-between p-2 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-rose-500/40">
-            <div className="flex items-center gap-2.5 text-xs font-mono text-rose-500 font-semibold">
+            <div className="flex items-center gap-2.5 text-xs font-mono text-rose-500 font-semibold tabular-nums">
               <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping" />
               <span>Recording... {recordingSeconds}s</span>
             </div>
@@ -1095,14 +1261,14 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
               <button
                 type="button"
                 onClick={() => stopVoiceRecording(false)}
-                className="px-3 py-1.5 rounded-xl text-xs text-slate-500 hover:text-slate-900 dark:hover:text-white"
+                className="px-3 py-1.5 rounded-xl text-xs text-slate-500 hover:text-slate-900 dark:hover:text-white cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={() => stopVoiceRecording(true)}
-                className="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-rose-600 text-white flex items-center gap-1.5"
+                className="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-rose-600 text-white flex items-center gap-1.5 cursor-pointer"
               >
                 <Send className="w-3.5 h-3.5" />
                 <span>Send</span>
@@ -1111,34 +1277,28 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
           </div>
         ) : (
           <form onSubmit={handleSendText} className="flex items-center gap-2">
-            <input
-              type="file"
-              ref={fileInputRef}
-              onChange={handleFileChange}
-              className="hidden"
-              accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.zip,.txt"
+            <AttachmentMenu
+              onAttachmentsReady={handleAttachmentsResult}
+              onProcessingChange={setIsProcessingFiles}
             />
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="p-2 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition"
-              title="Attach File"
-            >
-              <Paperclip className="w-5 h-5" />
-            </button>
 
             <input
               type="text"
               value={text}
               onChange={(e) => handleTextChange(e.target.value)}
-              placeholder="Type a message..."
-              className="flex-1 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl py-2.5 px-4 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+              onPaste={handleInstantPaste}
+              placeholder={
+                stagedAttachments.length > 0
+                  ? "Add a caption (optional)..."
+                  : "Type a message or drop files & folders..."
+              }
+              className="flex-1 min-w-0 min-h-[42px] bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl py-2.5 px-4 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-emerald-500"
             />
 
-            {text.trim() ? (
+            {text.trim() || stagedAttachments.length > 0 ? (
               <button
                 type="submit"
-                className="p-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white shadow-md transition active:scale-95 cursor-pointer"
+                className="min-h-[42px] min-w-[42px] flex items-center justify-center rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white shadow-md transition-transform active:scale-95 cursor-pointer shrink-0"
                 title="Send"
               >
                 <Send className="w-5 h-5" />
@@ -1147,7 +1307,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
               <button
                 type="button"
                 onClick={startVoiceRecording}
-                className="p-2.5 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-emerald-500 transition cursor-pointer"
+                className="min-h-[42px] min-w-[42px] flex items-center justify-center rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-emerald-500 transition-colors cursor-pointer shrink-0"
                 title="Record Voice Note"
               >
                 <Mic className="w-5 h-5" />

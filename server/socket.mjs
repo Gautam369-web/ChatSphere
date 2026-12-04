@@ -24,6 +24,7 @@ const io = new Server(httpServer, {
     methods: ["GET", "POST"],
   },
   pingTimeout: 60000,
+  maxHttpBufferSize: 25 * 1024 * 1024, // 25 MB for pictures, documents, videos, and zipped folders
 });
 
 // Map of userId -> Set of active socket IDs

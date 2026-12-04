@@ -3,6 +3,8 @@
 import React, { useState, useRef } from "react";
 import { formatTime } from "@/lib/utils";
 import { MessageItem, UserSummary } from "@/types";
+import { MediaLightbox } from "./MediaLightbox";
+import { AttachmentBadgeCard } from "./AttachmentBadgeCard";
 import {
   Check,
   CheckCheck,
@@ -12,7 +14,6 @@ import {
   MoreHorizontal,
   Pin,
   Star,
-  Download,
   Play,
   Pause,
   Edit2,
@@ -55,6 +56,7 @@ export function MessageBubble({
   const [showActions, setShowActions] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [showQuickReactions, setShowQuickReactions] = useState(false);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
 
   // WhatsApp-style swipe to reply state
   const [dragX, setDragX] = useState(0);
@@ -426,20 +428,42 @@ export function MessageBubble({
             <>
               {/* Media: Image */}
               {message.type === "IMAGE" && message.mediaUrl && (
-                <div className="mb-1.5 rounded-xl overflow-hidden max-w-sm max-h-72 bg-black/30">
-                  <img
-                    src={message.mediaUrl}
-                    alt="attachment"
-                    className="w-full h-full object-cover hover:scale-105 transition cursor-pointer"
-                    onClick={() => window.open(message.mediaUrl || "", "_blank")}
+                <>
+                  <div className="mb-1.5 rounded-xl overflow-hidden max-w-sm max-h-72 bg-black/20">
+                    <img
+                      src={message.mediaUrl}
+                      alt={message.fileName || "Shared picture"}
+                      className="w-full h-full max-h-72 object-cover hover:scale-[1.02] transition-transform cursor-pointer"
+                      onClick={() => setLightboxOpen(true)}
+                    />
+                  </div>
+                  <MediaLightbox
+                    src={lightboxOpen ? message.mediaUrl : null}
+                    fileName={message.fileName}
+                    fileSize={message.fileSize}
+                    onClose={() => setLightboxOpen(false)}
                   />
-                </div>
+                </>
               )}
 
               {/* Media: Video */}
               {message.type === "VIDEO" && message.mediaUrl && (
                 <div className="mb-1.5 rounded-xl overflow-hidden max-w-sm bg-black/40">
                   <video src={message.mediaUrl} controls className="w-full max-h-64 rounded-xl" />
+                </div>
+              )}
+
+              {/* Media: Audio File (.mp3, .wav, .m4a, etc.) */}
+              {message.type === "AUDIO" && message.mediaUrl && (
+                <div className="my-1 space-y-1.5 min-w-[220px] max-w-xs">
+                  <AttachmentBadgeCard
+                    fileName={message.fileName || "Audio file"}
+                    fileSize={message.fileSize}
+                    mediaUrl={message.mediaUrl}
+                    content={message.content}
+                    isMine={isMine}
+                  />
+                  <audio src={message.mediaUrl} controls className="w-full h-9 rounded-lg" />
                 </div>
               )}
 
@@ -508,34 +532,18 @@ export function MessageBubble({
                 </div>
               )}
 
-              {/* Media: File / Document */}
+              {/* Media: File / Document / Folder Archive */}
               {message.type === "FILE" && (
-                <div className="flex items-center gap-3 p-2 rounded-xl bg-black/20 my-1">
-                  <div className="w-9 h-9 rounded-lg bg-indigo-500/20 text-indigo-300 flex items-center justify-center shrink-0">
-                    <FileText className="w-4 h-4" />
-                  </div>
-                  <div className="flex-1 min-w-0 text-xs">
-                    <p className="font-semibold truncate">{message.fileName || "Document.pdf"}</p>
-                    <p className="opacity-70 text-[10px]">
-                      {message.fileSize ? `${Math.round(message.fileSize / 1024)} KB` : "Attachment"}
-                    </p>
-                  </div>
-                  {message.mediaUrl && (
-                    <a
-                      href={message.mediaUrl}
-                      download
-                      target="_blank"
-                      rel="noreferrer"
-                      className="p-1.5 rounded-lg hover:bg-white/10 transition"
-                      title="Download File"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                    </a>
-                  )}
-                </div>
+                <AttachmentBadgeCard
+                  fileName={message.fileName}
+                  fileSize={message.fileSize}
+                  mediaUrl={message.mediaUrl}
+                  content={message.content}
+                  isMine={isMine}
+                />
               )}
 
-              {/* Text Message with WhatsApp-style compact inline/trailing timestamp */}
+              {/* Text Message or Optional Custom Caption */}
               {message.content && (!message.type || message.type === "TEXT") ? (
                 <div className="flex flex-wrap items-baseline justify-end gap-x-2 gap-y-0.5 select-none">
                   <span className="text-[13.5px] leading-[17.5px] break-words flex-1 min-w-fit text-left">
@@ -566,8 +574,10 @@ export function MessageBubble({
                   </span>
                 </div>
               ) : (
-                message.content && (
-                  <p className="whitespace-pre-wrap break-words leading-relaxed text-[14px]">
+                message.content &&
+                !message.content.startsWith("Sent ") &&
+                message.content !== "Pasted image" && (
+                  <p className="whitespace-pre-wrap break-words leading-relaxed text-[13.5px] mt-1">
                     {message.content}
                   </p>
                 )

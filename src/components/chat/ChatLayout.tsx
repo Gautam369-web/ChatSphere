@@ -13,6 +13,11 @@ import { ChatInput } from "./ChatInput";
 import { MessageItem, UserSummary } from "@/types";
 import { MessageSquare, Sparkles, X } from "lucide-react";
 import { sounds } from "@/lib/sound";
+import { DropzoneOverlay } from "./DropzoneOverlay";
+import {
+  extractAttachmentsFromDataTransfer,
+  ExtractResult,
+} from "@/lib/fileSharing";
 import {
   ContactsSkeleton,
   SettingsSkeleton,
@@ -93,8 +98,58 @@ export function ChatLayout() {
   const [isInitialConversationsLoading, setIsInitialConversationsLoading] = useState(true);
   const [isLoadingActiveMessages, setIsLoadingActiveMessages] = useState(false);
   const [editingMessage, setEditingMessage] = useState<MessageItem | null>(null);
+  const [isDragOver, setIsDragOver] = useState(false);
+  const [isDroppingFiles, setIsDroppingFiles] = useState(false);
+  const [droppedBatch, setDroppedBatch] = useState<{ id: number; result: ExtractResult } | null>(null);
+  const dragDepthRef = React.useRef(0);
 
   const isPopStateRef = React.useRef(false);
+
+  const handleChatDragEnter = (e: React.DragEvent<HTMLElement>) => {
+    if (!activeConversation) return;
+    if (!e.dataTransfer?.types?.includes("Files")) return;
+    e.preventDefault();
+    e.stopPropagation();
+    dragDepthRef.current += 1;
+    setIsDragOver(true);
+  };
+
+  const handleChatDragOver = (e: React.DragEvent<HTMLElement>) => {
+    if (!activeConversation) return;
+    if (!e.dataTransfer?.types?.includes("Files")) return;
+    e.preventDefault();
+    e.stopPropagation();
+    e.dataTransfer.dropEffect = "copy";
+  };
+
+  const handleChatDragLeave = (e: React.DragEvent<HTMLElement>) => {
+    if (!activeConversation) return;
+    e.preventDefault();
+    e.stopPropagation();
+    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+    if (dragDepthRef.current === 0) {
+      setIsDragOver(false);
+    }
+  };
+
+  const handleChatDrop = async (e: React.DragEvent<HTMLElement>) => {
+    if (!activeConversation) return;
+    e.preventDefault();
+    e.stopPropagation();
+    dragDepthRef.current = 0;
+    setIsDragOver(false);
+    if (!e.dataTransfer) return;
+
+    setIsDroppingFiles(true);
+    try {
+      const result = await extractAttachmentsFromDataTransfer(e.dataTransfer);
+      if (result.attachments.length > 0 || result.errors.length > 0) {
+        setDroppedBatch({ id: Date.now(), result });
+      }
+    } finally {
+      setIsDroppingFiles(false);
+    }
+  };
 
   // Initialize base history state on mount
   useEffect(() => {
@@ -736,10 +791,15 @@ export function ChatLayout() {
 
           {/* Chat Window Panel */}
           <main
+            onDragEnter={handleChatDragEnter}
+            onDragOver={handleChatDragOver}
+            onDragLeave={handleChatDragLeave}
+            onDrop={handleChatDrop}
             className={`${
               !activeConversationId ? "hidden md:flex" : "flex"
             } flex-1 flex-col h-full max-h-[100dvh] overflow-hidden bg-slate-100/50 dark:bg-slate-950 min-w-0 relative`}
           >
+            <DropzoneOverlay visible={isDragOver} accent="indigo" />
             {activeConversation ? (
               <>
                 <ChatHeader
@@ -766,6 +826,8 @@ export function ChatLayout() {
                   onSendMessage={handleSendMessage}
                   onStartTyping={() => startTyping(activeConversation.id)}
                   onStopTyping={() => stopTyping(activeConversation.id)}
+                  droppedBatch={droppedBatch}
+                  isDroppingFiles={isDroppingFiles}
                 />
               </>
             ) : (

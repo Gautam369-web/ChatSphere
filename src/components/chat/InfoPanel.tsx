@@ -5,6 +5,7 @@ import { useSession } from "next-auth/react";
 import { ConversationItem, MessageItem } from "@/types";
 import { useChatStore } from "@/store/useChatStore";
 import { formatLastSeen } from "@/lib/utils";
+import { MediaLightbox } from "./MediaLightbox";
 import {
   X,
   ArrowLeft,
@@ -51,6 +52,7 @@ export function InfoPanel({
   const [isMuted, setIsMuted] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [lightboxMedia, setLightboxMedia] = useState<MessageItem | null>(null);
 
   const handleConfirmDelete = async () => {
     try {
@@ -302,17 +304,25 @@ export function InfoPanel({
             {mediaMessages.length === 0 ? (
               <p className="text-xs text-slate-500 text-center py-6">No shared media yet</p>
             ) : (
-              <div className="grid grid-cols-3 gap-2">
-                {mediaMessages.map((m) => (
-                  <div
-                    key={m.id}
-                    className="aspect-square rounded-xl overflow-hidden bg-slate-800 ring-1 ring-white/10 cursor-pointer hover:opacity-80 transition"
-                    onClick={() => window.open(m.mediaUrl || "", "_blank")}
-                  >
-                    <img src={m.mediaUrl || ""} alt="media" className="w-full h-full object-cover" />
-                  </div>
-                ))}
-              </div>
+              <>
+                <div className="grid grid-cols-3 gap-2">
+                  {mediaMessages.map((m) => (
+                    <div
+                      key={m.id}
+                      className="aspect-square rounded-xl overflow-hidden bg-slate-800 ring-1 ring-white/10 cursor-pointer hover:opacity-85 transition-opacity"
+                      onClick={() => setLightboxMedia(m)}
+                    >
+                      <img src={m.mediaUrl || ""} alt={m.fileName || "media"} className="w-full h-full object-cover" />
+                    </div>
+                  ))}
+                </div>
+                <MediaLightbox
+                  src={lightboxMedia?.mediaUrl || null}
+                  fileName={lightboxMedia?.fileName}
+                  fileSize={lightboxMedia?.fileSize}
+                  onClose={() => setLightboxMedia(null)}
+                />
+              </>
             )}
           </div>
         )}

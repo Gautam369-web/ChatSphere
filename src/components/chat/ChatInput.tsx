@@ -1,11 +1,18 @@
 "use client";
 
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useCallback } from "react";
 import { useChatStore } from "@/store/useChatStore";
 import { MessageItem } from "@/types";
+import { AttachmentMenu } from "./AttachmentMenu";
+import { AttachmentTray } from "./AttachmentTray";
 import {
+  ExtractResult,
+  PreparedAttachment,
+  prepareSelectedFiles,
+} from "@/lib/fileSharing";
+import {
+  AlertCircle,
   Send,
-  Paperclip,
   Mic,
   X,
   Reply,
@@ -25,6 +32,8 @@ interface ChatInputProps {
   }) => void;
   onStartTyping: () => void;
   onStopTyping: () => void;
+  droppedBatch?: { id: number; result: ExtractResult } | null;
+  isDroppingFiles?: boolean;
 }
 
 export function ChatInput({
@@ -32,15 +41,19 @@ export function ChatInput({
   onSendMessage,
   onStartTyping,
   onStopTyping,
+  droppedBatch,
+  isDroppingFiles = false,
 }: ChatInputProps) {
   const [content, setContent] = useState("");
+  const [stagedAttachments, setStagedAttachments] = useState<PreparedAttachment[]>([]);
+  const [isProcessingFiles, setIsProcessingFiles] = useState(false);
+  const [attachmentError, setAttachmentError] = useState<string | null>(null);
   const [isRecordingVoice, setIsRecordingVoice] = useState(false);
   const [recordingSeconds, setRecordingSeconds] = useState(0);
 
   const { replyingTo, setReplyingTo } = useChatStore();
 
   const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const timerIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -70,6 +83,30 @@ export function ChatInput({
     }
   }, [conversationId, replyingTo]);
 
+  const handleAttachmentsResult = useCallback((result: ExtractResult) => {
+    if (result.attachments.length > 0) {
+      setStagedAttachments((prev) => [...prev, ...result.attachments]);
+    }
+    if (result.errors.length > 0) {
+      setAttachmentError(result.errors.join(" "));
+    } else {
+      setAttachmentError(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (droppedBatch) {
+      handleAttachmentsResult(droppedBatch.result);
+      textareaRef.current?.focus();
+    }
+  }, [droppedBatch, handleAttachmentsResult]);
+
+  // Clear staged files when switching conversations
+  useEffect(() => {
+    setStagedAttachments([]);
+    setAttachmentError(null);
+  }, [conversationId]);
+
   // Handle typing debounce
   const handleInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     setContent(e.target.value);
@@ -83,16 +120,36 @@ export function ChatInput({
 
   const handleSend = () => {
     const trimmed = content.trim();
-    if (!trimmed) return;
+    if (!trimmed && stagedAttachments.length === 0) return;
 
-    onSendMessage({
-      content: trimmed,
-      type: "TEXT",
-      replyToId: replyingTo?.id || null,
-      replyTo: replyingTo || null,
-    });
+    if (stagedAttachments.length > 0) {
+      stagedAttachments.forEach((att, idx) => {
+        const defaultContent = att.isFolderArchive
+          ? `Folder: ${att.fileName} (${att.folderItemCount || 1} files)`
+          : `Sent ${att.fileName}`;
+
+        onSendMessage({
+          content: idx === 0 && trimmed ? trimmed : defaultContent,
+          type: att.type,
+          mediaUrl: att.mediaUrl,
+          fileName: att.fileName,
+          fileSize: att.fileSize,
+          replyToId: idx === 0 ? replyingTo?.id || null : null,
+          replyTo: idx === 0 ? replyingTo || null : null,
+        });
+      });
+      setStagedAttachments([]);
+    } else {
+      onSendMessage({
+        content: trimmed,
+        type: "TEXT",
+        replyToId: replyingTo?.id || null,
+        replyTo: replyingTo || null,
+      });
+    }
 
     setContent("");
+    setAttachmentError(null);
     setReplyingTo(null);
     onStopTyping();
 
@@ -113,67 +170,34 @@ export function ChatInput({
     }
   };
 
-  // File selection & upload preview
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    if (file.size > 5 * 1024 * 1024) {
-      alert("File is too large. Please select a file smaller than 5 MB.");
-      e.target.value = "";
-      return;
-    }
-
-    // Simulate/Read file data URL for immediate rendering
-    const reader = new FileReader();
-    reader.onload = () => {
-      const resultUrl = reader.result as string;
-      const isImg = file.type.startsWith("image/");
-      const isVid = file.type.startsWith("video/");
-
-      onSendMessage({
-        content: `Sent ${file.name}`,
-        type: isImg ? "IMAGE" : isVid ? "VIDEO" : "FILE",
-        mediaUrl: resultUrl,
-        fileName: file.name,
-        fileSize: file.size,
-        replyToId: replyingTo?.id || null,
-        replyTo: replyingTo || null,
-      });
-
-      setReplyingTo(null);
-    };
-    reader.readAsDataURL(file);
-
-    // reset input
-    e.target.value = "";
-  };
-
-  // Clipboard paste support (paste images/screenshots directly)
-  const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+  // Clipboard paste support (paste images, screenshots, or copied files directly)
+  const handlePaste = async (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    const files: File[] = [];
     const items = e.clipboardData?.items;
-    if (!items) return;
-
-    for (let i = 0; i < items.length; i++) {
-      const item = items[i];
-      if (item.type.indexOf("image") !== -1) {
-        const file = item.getAsFile();
-        if (file) {
-          const reader = new FileReader();
-          reader.onload = () => {
-            onSendMessage({
-              content: "Pasted image",
-              type: "IMAGE",
-              mediaUrl: reader.result as string,
-              fileName: "screenshot.png",
-              fileSize: file.size,
-              replyToId: replyingTo?.id || null,
-              replyTo: replyingTo || null,
-            });
-          };
-          reader.readAsDataURL(file);
+    if (items) {
+      for (let i = 0; i < items.length; i++) {
+        if (items[i].kind === "file") {
+          const f = items[i].getAsFile();
+          if (f) files.push(f);
         }
       }
+    }
+    if (files.length === 0) return;
+
+    e.preventDefault();
+    setIsProcessingFiles(true);
+    try {
+      const normalized = files.map((f, idx) =>
+        f.name && f.name !== "image.png"
+          ? f
+          : new File([f], `pasted_${Date.now()}_${idx}.${f.type.split("/")[1] || "png"}`, {
+              type: f.type || "image/png",
+            })
+      );
+      const res = await prepareSelectedFiles(normalized);
+      handleAttachmentsResult(res);
+    } finally {
+      setIsProcessingFiles(false);
     }
   };
 
@@ -315,12 +339,39 @@ export function ChatInput({
         </div>
       )}
 
+      {/* Error banner for oversized/unreadable files */}
+      {attachmentError && (
+        <div className="mb-2 px-3 py-2 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 text-rose-700 dark:text-rose-300 text-xs flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <AlertCircle className="w-4 h-4 text-rose-500 shrink-0" />
+            <span className="truncate">{attachmentError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setAttachmentError(null)}
+            className="p-1 rounded-lg hover:bg-rose-500/10 shrink-0 cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Staged Attachments Preview Tray */}
+      <AttachmentTray
+        attachments={stagedAttachments}
+        isProcessing={isProcessingFiles || isDroppingFiles}
+        onRemove={(id) =>
+          setStagedAttachments((prev) => prev.filter((item) => item.id !== id))
+        }
+        onClearAll={() => setStagedAttachments([])}
+      />
+
       {/* Voice Recording Overlay Mode */}
       {isRecordingVoice ? (
         <div className="flex items-center justify-between p-2 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-rose-500/40">
           <div className="flex items-center gap-3">
             <span className="w-3 h-3 rounded-full bg-rose-500 animate-ping" />
-            <span className="text-xs font-mono font-semibold text-rose-500 dark:text-rose-400">
+            <span className="text-xs font-mono font-semibold text-rose-500 dark:text-rose-400 tabular-nums">
               Recording Voice... {recordingSeconds}s
             </span>
           </div>
@@ -328,13 +379,13 @@ export function ChatInput({
           <div className="flex items-center gap-2">
             <button
               onClick={() => stopVoiceRecording(false)}
-              className="px-3 py-1.5 rounded-xl text-xs text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-800 transition"
+              className="px-3 py-1.5 rounded-xl text-xs text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer"
             >
               Cancel
             </button>
             <button
               onClick={() => stopVoiceRecording(true)}
-              className="px-4 py-1.5 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white shadow-md shadow-rose-600/30 flex items-center gap-1.5 transition"
+              className="px-4 py-1.5 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white shadow-md shadow-rose-600/30 flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <Send className="w-3.5 h-3.5" />
               <span>Send Voice</span>
@@ -343,25 +394,12 @@ export function ChatInput({
         </div>
       ) : (
         <div className="flex items-end gap-2">
-          {/* File input attachment hidden */}
-          <input
-            type="file"
-            ref={fileInputRef}
-            onChange={handleFileChange}
-            className="hidden"
-            accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.zip,.txt"
-          />
-
-          {/* Action button: Attach file */}
-          <div className="flex items-center mb-1">
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              title="Attach File / Image"
-              className="p-2 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/80 rounded-xl transition"
-            >
-              <Paperclip className="w-5 h-5" />
-            </button>
+          {/* Unified Attachment Picker Menu (Pictures, All Files/Docs, Folder ZIP) */}
+          <div className="flex items-center mb-0.5">
+            <AttachmentMenu
+              onAttachmentsReady={handleAttachmentsResult}
+              onProcessingChange={setIsProcessingFiles}
+            />
           </div>
 
           {/* Text input area */}
@@ -376,19 +414,22 @@ export function ChatInput({
               enterKeyHint="send"
               autoCapitalize="sentences"
               autoCorrect="on"
-              placeholder="Type a message..."
-              className="w-full max-h-32 bg-slate-100 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-2xl py-2 sm:py-2.5 px-3 sm:px-4 text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 resize-none focus:outline-none focus:ring-1 focus:ring-indigo-500/80 transition select-text"
+              placeholder={
+                stagedAttachments.length > 0
+                  ? "Add a caption (optional)..."
+                  : "Type a message or drop files & folders..."
+              }
+              className="w-full max-h-32 min-h-[42px] bg-slate-100 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-2xl py-2.5 px-3.5 sm:px-4 text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 resize-none focus:outline-none focus:ring-1 focus:ring-indigo-500/80 transition-colors select-text"
             />
           </div>
 
           {/* Send or Voice Record Button */}
-          <div className="mb-1">
-            {content.trim() ? (
+          <div className="mb-0.5">
+            {content.trim() || stagedAttachments.length > 0 ? (
               <button
                 type="button"
                 onMouseDown={(e) => e.preventDefault()}
-                onTouchStart={(e) => {
-                  // Prevent touch focus shifting away from textarea
+                onTouchStart={() => {
                   textareaRef.current?.focus();
                 }}
                 onClick={(e) => {
@@ -396,7 +437,7 @@ export function ChatInput({
                   handleSend();
                 }}
                 title="Send Message"
-                className="p-2.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-600/30 active:scale-95 transition"
+                className="min-h-[42px] min-w-[42px] flex items-center justify-center rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-600/30 active:scale-95 transition-transform cursor-pointer"
               >
                 <Send className="w-5 h-5" />
               </button>
@@ -406,7 +447,7 @@ export function ChatInput({
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={startVoiceRecording}
                 title="Record Voice Note"
-                className="p-2.5 rounded-2xl text-slate-400 hover:text-white hover:bg-slate-800/80 active:scale-95 transition"
+                className="min-h-[42px] min-w-[42px] flex items-center justify-center rounded-2xl text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/80 active:scale-95 transition-colors cursor-pointer"
               >
                 <Mic className="w-5 h-5" />
               </button>

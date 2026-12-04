@@ -6,8 +6,21 @@ export const sendMessageSchema = z.object({
     .enum(["TEXT", "IMAGE", "VIDEO", "AUDIO", "FILE", "VOICE", "SYSTEM", "CALL"])
     .default("TEXT"),
   replyToId: z.string().optional().nullable(),
-  mediaUrl: z.string().url().optional().nullable().or(z.literal("")),
-  fileName: z.string().max(255).optional().nullable(),
+  mediaUrl: z
+    .string()
+    .refine(
+      (val) =>
+        val === "" ||
+        val.startsWith("http://") ||
+        val.startsWith("https://") ||
+        val.startsWith("data:") ||
+        val.startsWith("blob:") ||
+        val.startsWith("/"),
+      { message: "Invalid media URL format" }
+    )
+    .optional()
+    .nullable(),
+  fileName: z.string().max(500).optional().nullable(),
   fileSize: z.number().int().nonnegative().optional().nullable(),
   voiceDuration: z.number().int().nonnegative().optional().nullable(),
   voiceWaveform: z.string().optional().nullable(),
