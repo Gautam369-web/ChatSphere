@@ -9,6 +9,7 @@ import { sounds } from "@/lib/sound";
 
 let socketInstance: Socket | null = null;
 let socketUserId: string | null = null;
+let boundSocketInstance: Socket | null = null;
 
 export function getSocket(): Socket | null {
   return socketInstance;
@@ -20,6 +21,7 @@ export function resetSocket() {
     socketInstance.disconnect();
     socketInstance = null;
   }
+  boundSocketInstance = null;
   socketUserId = null;
 }
 
@@ -77,6 +79,13 @@ export function useSocket() {
 
     socketRef.current = socket;
     setSocket(socket);
+
+    // Ensure singleton listeners are registered ONLY ONCE per socket instance
+    // (multiple components like ChatLayout, ChatHeader, and CallModal call useSocket()).
+    if (boundSocketInstance === socket) {
+      return;
+    }
+    boundSocketInstance = socket;
 
     socket.on("connect", () => {
       console.log("[Client Socket] Connected to server, ID:", socket.id);
@@ -295,14 +304,20 @@ export function useSocket() {
     });
 
     socket.on("call_rejected", () => {
-      setActiveCall(null);
       if (typeof window !== "undefined") {
         window.dispatchEvent(new CustomEvent("chatsphere:call_rejected"));
       }
     });
 
+    socket.on("call_unavailable", ({ recipientId, reason }: any) => {
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(
+          new CustomEvent("chatsphere:call_unavailable", { detail: { recipientId, reason } })
+        );
+      }
+    });
+
     socket.on("call_ended", () => {
-      setActiveCall(null);
       if (typeof window !== "undefined") {
         window.dispatchEvent(new CustomEvent("chatsphere:call_ended"));
       }
@@ -326,34 +341,34 @@ export function useSocket() {
   ]);
 
   const joinConversation = useCallback((conversationId: string) => {
-    socketRef.current?.emit("join_conversation", conversationId);
+    (socketInstance || socketRef.current)?.emit("join_conversation", conversationId);
   }, []);
 
   const leaveConversation = useCallback((conversationId: string) => {
-    socketRef.current?.emit("leave_conversation", conversationId);
+    (socketInstance || socketRef.current)?.emit("leave_conversation", conversationId);
   }, []);
 
   const startTyping = useCallback((conversationId: string) => {
-    socketRef.current?.emit("typing_start", { conversationId });
+    (socketInstance || socketRef.current)?.emit("typing_start", { conversationId });
   }, []);
 
   const stopTyping = useCallback((conversationId: string) => {
-    socketRef.current?.emit("typing_stop", { conversationId });
+    (socketInstance || socketRef.current)?.emit("typing_stop", { conversationId });
   }, []);
 
   const emitSendMessage = useCallback((message: MessageItem, memberIds?: string[]) => {
-    socketRef.current?.emit("send_message", {
+    (socketInstance || socketRef.current)?.emit("send_message", {
       ...message,
       conversationMembers: memberIds,
     });
   }, []);
 
   const markAsRead = useCallback((conversationId: string) => {
-    socketRef.current?.emit("mark_messages_read", { conversationId });
+    (socketInstance || socketRef.current)?.emit("mark_messages_read", { conversationId });
   }, []);
 
   const emitReaction = useCallback((payload: any) => {
-    socketRef.current?.emit("reaction_update", payload);
+    (socketInstance || socketRef.current)?.emit("reaction_update", payload);
   }, []);
 
   const emitClearChat = useCallback((conversationId: string, memberIds?: string[]) => {
@@ -403,6 +418,10 @@ export function useSocket() {
       const activeSock = socketInstance || socketRef.current;
       if (!session?.user?.id) return;
 
+      if (!activeSock || !activeSock.connected) {
+        activeSock?.connect();
+      }
+
       activeSock?.emit("call_initiate", {
         recipientId,
         callType,
@@ -431,16 +450,16 @@ export function useSocket() {
   );
 
   const sendCallSignal = useCallback((to: string, signal: any) => {
-    socketRef.current?.emit("call_signal", { to, signal });
+    (socketInstance || socketRef.current)?.emit("call_signal", { to, signal });
   }, []);
 
   const endCall = useCallback((recipientId: string, conversationId: string) => {
-    socketRef.current?.emit("call_end", { to: recipientId, conversationId });
+    (socketInstance || socketRef.current)?.emit("call_end", { to: recipientId, conversationId });
     setActiveCall(null);
   }, [setActiveCall]);
 
   const acceptCall = useCallback((recipientId: string, answer?: any) => {
-    socketRef.current?.emit("call_accept", { to: recipientId, answer });
+    (socketInstance || socketRef.current)?.emit("call_accept", { to: recipientId, answer });
     const current = useChatStore.getState().activeCall;
     if (current) {
       setActiveCall({ ...current, status: "connected" });
@@ -448,7 +467,7 @@ export function useSocket() {
   }, [setActiveCall]);
 
   const rejectCall = useCallback((recipientId: string) => {
-    socketRef.current?.emit("call_reject", { to: recipientId });
+    (socketInstance || socketRef.current)?.emit("call_reject", { to: recipientId });
     setActiveCall(null);
   }, [setActiveCall]);
 

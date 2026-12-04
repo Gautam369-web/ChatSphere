@@ -252,7 +252,24 @@ io.on("connection", (socket) => {
 
   // 9. WebRTC 1-to-1 Audio/Video Call Signaling
   socket.on("call_initiate", ({ recipientId, callType, caller, conversationId, offer }) => {
-    console.log(`[Socket Call] Initiate ${callType} from ${caller.name} to ${recipientId}`);
+    console.log(`[Socket Call] Initiate ${callType} from ${caller?.name || userId} to ${recipientId}`);
+    if (!recipientId || recipientId === userId) {
+      socket.emit("call_unavailable", {
+        recipientId,
+        reason: "Cannot call your own account.",
+      });
+      return;
+    }
+
+    const targetSockets = userSockets.get(recipientId);
+    if (!targetSockets || targetSockets.size === 0) {
+      socket.emit("call_unavailable", {
+        recipientId,
+        reason: "Recipient is currently offline or not connected.",
+      });
+      return;
+    }
+
     io.to(`user:${recipientId}`).emit("incoming_call", {
       caller,
       callType,
@@ -262,6 +279,7 @@ io.on("connection", (socket) => {
   });
 
   socket.on("call_signal", ({ to, signal }) => {
+    if (!to || !signal) return;
     io.to(`user:${to}`).emit("call_signal", {
       from: userId,
       signal,
@@ -269,6 +287,8 @@ io.on("connection", (socket) => {
   });
 
   socket.on("call_accept", ({ to, answer }) => {
+    if (!to) return;
+    io.to(`user:${to}`).emit("call_accept_ack", { from: userId });
     io.to(`user:${to}`).emit("call_accepted", {
       from: userId,
       answer,
@@ -276,12 +296,14 @@ io.on("connection", (socket) => {
   });
 
   socket.on("call_reject", ({ to }) => {
+    if (!to) return;
     io.to(`user:${to}`).emit("call_rejected", {
       from: userId,
     });
   });
 
   socket.on("call_end", ({ to, conversationId }) => {
+    if (!to) return;
     io.to(`user:${to}`).emit("call_ended", {
       from: userId,
       conversationId,
