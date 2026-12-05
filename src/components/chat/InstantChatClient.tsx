@@ -147,6 +147,8 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
   const recordingStartRef = useRef<number>(0);
   const audioRefs = useRef<Record<string, HTMLAudioElement | null>>({});
   const autoTriggeredRef = useRef(false);
+  const activeRoomIdRef = useRef<string | null>(null);
+  activeRoomIdRef.current = activeRoomId;
   const displayNameRef = useRef(displayName);
   displayNameRef.current = displayName;
 
@@ -182,18 +184,28 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
         userId: guestId,
         username: displayName || "Guest",
       },
-      reconnectionAttempts: 10,
-      reconnectionDelay: 1500,
-      transports: ["websocket", "polling"],
+      reconnectionAttempts: Infinity,
+      reconnectionDelay: 1000,
+      reconnectionDelayMax: 5000,
+      timeout: 20000,
+      transports: ["polling", "websocket"],
     });
 
     socketRef.current = sock;
 
     sock.on("connect", () => {
       setIsConnected(true);
+      const latestName = displayNameRef.current.trim();
+      // Auto-rejoin room cleanly if socket reconnected after mobile network change or sleep
+      if (activeRoomIdRef.current) {
+        sock.emit("instant_join_room", {
+          roomId: activeRoomIdRef.current,
+          name: latestName || "Guest",
+        });
+        return;
+      }
       if (!autoTriggeredRef.current) {
         autoTriggeredRef.current = true;
-        const latestName = displayNameRef.current.trim();
         const normalizedInitial = initialRoomId?.trim().toUpperCase();
         const activeTabRoom =
           typeof window !== "undefined"
@@ -527,11 +539,25 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
   };
 
   const startVoiceRecording = async () => {
+    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+      setAttachmentError("Voice recording requires HTTPS or a supported browser.");
+      return;
+    }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      });
       mediaStreamRef.current = stream;
       audioChunksRef.current = [];
-      const recorder = new MediaRecorder(stream);
+
+      const mimeType =
+        typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+          ? "audio/webm;codecs=opus"
+          : typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported("audio/mp4")
+          ? "audio/mp4"
+          : "";
+      const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+
       mediaRecorderRef.current = recorder;
       recorder.ondataavailable = (ev) => {
         if (ev.data.size > 0) audioChunksRef.current.push(ev.data);
@@ -544,7 +570,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
         setRecordingSeconds(Math.floor((Date.now() - recordingStartRef.current) / 1000));
       }, 250);
     } catch {
-      alert("Microphone permission is required for voice notes.");
+      setAttachmentError("Microphone permission is required for voice notes.");
     }
   };
 

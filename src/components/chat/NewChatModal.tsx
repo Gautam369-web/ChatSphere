@@ -129,7 +129,7 @@ export function NewChatModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
-      <div className="w-full max-w-md rounded-3xl bg-slate-900 border border-slate-800 shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
+      <div className="w-full max-w-md rounded-3xl bg-slate-900 border border-slate-800 shadow-2xl overflow-hidden flex flex-col max-h-[88dvh]">
         {/* Modal Header */}
         <div className="p-4 border-b border-slate-800 flex items-center justify-between">
           <div className="flex items-center gap-1.5">
@@ -175,7 +175,7 @@ export function NewChatModal({
 
         {/* Tab 0: Direct ID Code Connect */}
         {tab === "code" && (
-          <form onSubmit={handleConnectCode} className="p-6 flex flex-col items-center text-center gap-4">
+          <form onSubmit={handleConnectCode} className="p-5 sm:p-6 flex flex-col items-center text-center gap-4 overflow-y-auto">
             <div className="w-12 h-12 rounded-2xl bg-indigo-600/20 text-indigo-400 flex items-center justify-center">
               <KeyRound className="w-6 h-6" />
             </div>
@@ -277,7 +277,7 @@ export function NewChatModal({
 
         {/* Tab 2: Group Creation */}
         {tab === "group" && (
-          <form onSubmit={handleGroupSubmit} className="flex-1 flex flex-col p-4 overflow-hidden">
+          <form onSubmit={handleGroupSubmit} className="flex-1 flex flex-col p-4 overflow-y-auto">
             <div className="space-y-3 mb-4">
               <div>
                 <label className="block text-[11px] font-semibold text-slate-400 uppercase mb-1">

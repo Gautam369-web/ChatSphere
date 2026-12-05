@@ -68,9 +68,11 @@ export function useSocket() {
           userId: session.user.id,
           username: session.user.username || session.user.name || "User",
         },
-        reconnectionAttempts: 10,
-        reconnectionDelay: 2000,
-        transports: ["websocket", "polling"],
+        reconnectionAttempts: Infinity,
+        reconnectionDelay: 1000,
+        reconnectionDelayMax: 5000,
+        timeout: 20000,
+        transports: ["polling", "websocket"],
       });
     }
 
@@ -90,6 +92,11 @@ export function useSocket() {
     socket.on("connect", () => {
       console.log("[Client Socket] Connected to server, ID:", socket.id);
       setSocket(socket);
+      // Re-join currently active conversation after reconnect (e.g. mobile network switch)
+      const activeConvId = useChatStore.getState().activeConversationId;
+      if (activeConvId) {
+        socket.emit("join_conversation", activeConvId);
+      }
     });
 
     socket.on("online_users_list", (users: string[]) => {
@@ -422,17 +429,25 @@ export function useSocket() {
         activeSock?.connect();
       }
 
-      activeSock?.emit("call_initiate", {
-        recipientId,
-        callType,
-        conversationId,
-        caller: {
-          id: session.user.id,
-          name: session.user.name || session.user.username || "User",
-          username: session.user.username || "",
-          image: session.user.image || null,
-        },
-      });
+      const emitInitiate = () => {
+        activeSock?.emit("call_initiate", {
+          recipientId,
+          callType,
+          conversationId,
+          caller: {
+            id: session.user.id,
+            name: session.user.name || session.user.username || "User",
+            username: session.user.username || "",
+            image: session.user.image || null,
+          },
+        });
+      };
+
+      if (activeSock?.connected) {
+        emitInitiate();
+      } else {
+        activeSock?.once("connect", emitInitiate);
+      }
 
       setActiveCall({
         caller: {

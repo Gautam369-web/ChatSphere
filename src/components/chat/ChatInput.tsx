@@ -204,7 +204,7 @@ export function ChatInput({
   // Real Voice Recording via MediaRecorder
   const startVoiceRecording = async () => {
     if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
-      alert("Voice recording is not supported in this browser.");
+      setAttachmentError("Voice recording is not supported in this browser or requires HTTPS.");
       return;
     }
 
@@ -242,7 +242,7 @@ export function ChatInput({
       }, 250);
     } catch (err) {
       console.error("Microphone permission error:", err);
-      alert("Microphone access denied. Please allow microphone permission to send voice notes.");
+      setAttachmentError("Microphone access denied. Allow microphone permission to send voice notes.");
     }
   };
 
