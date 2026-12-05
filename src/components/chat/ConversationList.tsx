@@ -293,51 +293,56 @@ export function ConversationList({
   };
 
   return (
-    <div className="w-full md:w-80 lg:w-96 h-full bg-white/90 dark:bg-slate-900/70 border-r border-slate-200 dark:border-slate-800/60 flex flex-col shrink-0 pb-16 md:pb-0 transition-colors duration-200">
+    <div className="w-full md:w-80 lg:w-96 h-full bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800/70 flex flex-col shrink-0 pb-[max(4rem,calc(4rem+env(safe-area-inset-bottom)))] md:pb-0 transition-colors duration-200">
       {/* Header & Search */}
-      <div className="p-4 border-b border-slate-200 dark:border-slate-800/60 flex flex-col gap-3 shrink-0">
-        <div className="flex items-center justify-between">
-          <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
+      <div className="p-3.5 sm:p-4 border-b border-slate-200 dark:border-slate-800/70 flex flex-col gap-2.5 shrink-0">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2 text-balance">
             Messages
-            <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-normal">
+            <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium tabular-nums">
               {conversations.length}
             </span>
           </h2>
           <div className="flex items-center gap-1.5">
             <button
+              type="button"
               onClick={handleRefresh}
               disabled={isRefreshing}
-              className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center transition active:scale-95 disabled:opacity-50"
+              aria-label="Refresh conversations and messages"
+              className="size-10 sm:size-9 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center transition-colors active:scale-95 disabled:opacity-50 cursor-pointer"
               title="Refresh messages and status"
             >
-              <RotateCw className={`w-4 h-4 ${isRefreshing ? "animate-spin text-indigo-500" : ""}`} />
+              <RotateCw className={`w-4 h-4 ${isRefreshing ? "animate-spin text-indigo-500" : ""}`} aria-hidden="true" />
             </button>
             <button
+              type="button"
               onClick={onOpenNewChatModal}
-              className="w-8 h-8 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white flex items-center justify-center transition shadow-md shadow-indigo-600/20 active:scale-95"
+              aria-label="Start new chat or group"
+              className="size-10 sm:size-9 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white flex items-center justify-center transition-colors shadow-sm active:scale-95 cursor-pointer"
               title="Start New Chat or Group"
             >
-              <Plus className="w-4 h-4" />
+              <Plus className="w-4 h-4" aria-hidden="true" />
             </button>
           </div>
         </div>
 
         {/* Direct Connect ID Card */}
-        <div className="p-3 rounded-2xl bg-gradient-to-r from-indigo-50 to-purple-50 dark:from-indigo-950/60 dark:to-purple-950/60 border border-indigo-200 dark:border-indigo-500/30 flex flex-col gap-2.5">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-indigo-700 dark:text-indigo-300 flex items-center gap-1.5">
-              <KeyRound className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-              <span>Your Direct ID:</span>
+        <div className="p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
+              <KeyRound className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" aria-hidden="true" />
+              <span>Your Direct ID</span>
             </span>
             <button
               type="button"
               onClick={copyMyCode}
-              className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-600 text-white dark:bg-indigo-600/30 hover:bg-indigo-700 dark:hover:bg-indigo-600/50 border border-indigo-300 dark:border-indigo-400/40 text-xs font-mono font-bold transition active:scale-95"
+              aria-label={`Copy your Direct ID ${myConnectCode}`}
+              className="min-h-[30px] flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-600 text-white hover:bg-indigo-500 text-xs font-mono font-bold tabular-nums transition-colors active:scale-95 cursor-pointer"
               title="Click to copy your Direct ID"
             >
               <span>{myConnectCode}</span>
-              <Copy className="w-3 h-3 text-indigo-100 dark:text-indigo-200" />
-              {copied && <span className="text-[10px] text-emerald-300 font-sans">Copied!</span>}
+              <Copy className="w-3 h-3 text-indigo-100" aria-hidden="true" />
+              {copied && <span className="text-[10px] text-emerald-200 font-sans">Copied</span>}
             </button>
           </div>
 
@@ -346,21 +351,25 @@ export function ConversationList({
               type="text"
               value={connectInput}
               onChange={(e) => setConnectInput(e.target.value)}
-              placeholder="Enter ID to connect (e.g. 45632)"
-              className="flex-1 bg-white dark:bg-slate-950/80 border border-slate-300 dark:border-slate-700/80 rounded-xl py-1.5 px-3 text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 font-mono shadow-sm"
+              aria-label="Enter user Direct ID to connect"
+              placeholder="Connect by ID (e.g. 45632)"
+              className="flex-1 min-w-0 min-h-[38px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl py-1.5 px-3 text-base sm:text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 font-mono"
             />
             <button
               type="submit"
               disabled={isConnecting || !connectInput.trim()}
-              className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-md shadow-indigo-600/20 flex items-center gap-1 transition active:scale-95 disabled:opacity-50 shrink-0"
+              className="min-h-[38px] px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1 transition-colors active:scale-95 disabled:opacity-50 shrink-0 cursor-pointer"
             >
-              <Zap className="w-3.5 h-3.5" />
+              <Zap className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{isConnecting ? "..." : "Connect"}</span>
             </button>
           </form>
 
           {connectStatus && (
-            <p className="text-[11px] font-medium text-indigo-700 dark:text-indigo-300 bg-indigo-100/60 dark:bg-indigo-500/10 px-2 py-1 rounded-lg border border-indigo-200 dark:border-indigo-500/20">
+            <p
+              role="status"
+              className="text-[11px] font-medium text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-500/10 px-2.5 py-1.5 rounded-lg border border-indigo-200 dark:border-indigo-500/20 text-pretty"
+            >
               {connectStatus}
             </p>
           )}
@@ -368,13 +377,14 @@ export function ConversationList({
 
         {/* Search input with Ctrl+K badge */}
         <div className="relative">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
+            aria-label="Search chats, people, or messages"
             placeholder="Search chats, people, messages..."
-            className="w-full bg-slate-100 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800/80 rounded-xl py-2 pl-9 pr-3 sm:pr-14 text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 transition"
+            className="w-full min-h-[40px] bg-slate-100 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 rounded-xl py-2 pl-9 pr-3 sm:pr-14 text-base sm:text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition-colors"
           />
           <kbd className="hidden sm:inline-block absolute right-2.5 top-1/2 -translate-y-1/2 px-1.5 py-0.5 bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 rounded text-[10px] font-mono border border-slate-300 dark:border-slate-700">
             Ctrl+K
@@ -382,15 +392,18 @@ export function ConversationList({
         </div>
 
         {/* Filter Pills */}
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar" role="tablist" aria-label="Conversation filters">
           {(["all", "direct", "groups", "unread"] as const).map((filter) => (
             <button
               key={filter}
+              type="button"
+              role="tab"
+              aria-selected={activeFilter === filter}
               onClick={() => setActiveFilter(filter)}
-              className={`px-3 py-1 rounded-lg text-xs font-medium capitalize transition shrink-0 ${
+              className={`min-h-[32px] px-3 py-1 rounded-lg text-xs font-medium capitalize transition-colors shrink-0 cursor-pointer ${
                 activeFilter === filter
-                  ? "bg-indigo-600 text-white shadow-sm shadow-indigo-600/30"
-                  : "bg-slate-100 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-800"
+                  ? "bg-indigo-600 text-white shadow-xs"
+                  : "bg-slate-100 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-800"
               }`}
             >
               {filter}
@@ -400,13 +413,39 @@ export function ConversationList({
       </div>
 
       {/* Conversation List Scroll Area */}
-      <div className="flex-1 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/30 p-2 space-y-1">
+      <div className="flex-1 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/40 p-2 space-y-0.5">
         {isLoading && conversations.length === 0 ? (
           <ConversationListSkeleton count={6} />
         ) : filteredConversations.length === 0 ? (
-          <div className="h-48 flex flex-col items-center justify-center text-center p-4">
-            <p className="text-sm text-slate-500 dark:text-slate-400 font-medium">No conversations found</p>
-            <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">Start a new message or check your search</p>
+          <div className="h-52 flex flex-col items-center justify-center text-center p-4 gap-2">
+            <p className="text-sm text-slate-700 dark:text-slate-200 font-semibold text-balance">
+              No conversations found
+            </p>
+            <p className="text-xs text-slate-500 dark:text-slate-400 text-pretty max-w-[220px]">
+              {searchQuery || activeFilter !== "all"
+                ? "Try clearing your search or filter to see all chats."
+                : "Start a new direct chat or group to begin messaging."}
+            </p>
+            {searchQuery || activeFilter !== "all" ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery("");
+                  setActiveFilter("all");
+                }}
+                className="mt-1 min-h-[36px] px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-xs font-semibold transition-colors cursor-pointer"
+              >
+                Clear filters
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onOpenNewChatModal}
+                className="mt-1 min-h-[36px] px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition-colors cursor-pointer"
+              >
+                Start a New Chat
+              </button>
+            )}
           </div>
         ) : (
           filteredConversations.map((conv) => {
@@ -417,6 +456,15 @@ export function ConversationList({
             return (
               <div
                 key={conv.id}
+                role="button"
+                tabIndex={0}
+                aria-current={isSelected ? "true" : undefined}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    onSelectConversation(conv.id);
+                  }
+                }}
                 onTouchStart={(e) => handleItemTouchStart(conv, e)}
                 onTouchMove={handleItemTouchMove}
                 onTouchEnd={handleItemTouchEnd}
@@ -431,15 +479,15 @@ export function ConversationList({
                   }
                   onSelectConversation(conv.id);
                 }}
-                className={`p-3 rounded-2xl flex items-center gap-3 cursor-pointer transition-all duration-150 relative select-none group ${
+                className={`p-2.5 sm:p-3 rounded-2xl flex items-center gap-3 cursor-pointer transition-colors duration-150 relative select-none group focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
                   isSelected
-                    ? "bg-indigo-50 dark:bg-indigo-600/15 border border-indigo-200 dark:border-indigo-500/30 shadow-sm"
+                    ? "bg-indigo-50 dark:bg-indigo-600/15 border border-indigo-200 dark:border-indigo-500/30"
                     : "hover:bg-slate-100 dark:hover:bg-slate-800/40 border border-transparent"
                 }`}
               >
                 {/* Avatar with Presence Indicator */}
                 <div className="relative shrink-0">
-                  <div className="w-12 h-12 rounded-2xl overflow-hidden bg-slate-200 dark:bg-slate-800 ring-1 ring-black/5 dark:ring-white/10">
+                  <div className="size-12 rounded-2xl overflow-hidden bg-slate-200 dark:bg-slate-800 ring-1 ring-black/5 dark:ring-white/10">
                     <img
                       src={details.avatar}
                       alt={details.title}
@@ -447,12 +495,12 @@ export function ConversationList({
                     />
                   </div>
                   {conv.isGroup ? (
-                    <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 ring-2 ring-white dark:ring-slate-950 flex items-center justify-center text-[10px]">
-                      <Users className="w-3 h-3 text-indigo-600 dark:text-indigo-400" />
+                    <span className="absolute -bottom-1 -right-1 size-5 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 ring-2 ring-white dark:ring-slate-950 flex items-center justify-center text-[10px]">
+                      <Users className="w-3 h-3 text-indigo-600 dark:text-indigo-400" aria-hidden="true" />
                     </span>
                   ) : (
                     <span
-                      className={`absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full ring-2 ring-white dark:ring-slate-950 ${
+                      className={`absolute -bottom-0.5 -right-0.5 size-3.5 rounded-full ring-2 ring-white dark:ring-slate-950 ${
                         details.isOnline ? "bg-emerald-500" : "bg-slate-400 dark:bg-slate-600"
                       }`}
                     />
@@ -461,26 +509,26 @@ export function ConversationList({
 
                 {/* Info & Last message snippet */}
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between mb-1">
-                    <h3 className="text-sm font-semibold text-slate-900 dark:text-white truncate pr-2">
+                  <div className="flex items-center justify-between gap-2 mb-0.5">
+                    <h3 className="text-sm font-semibold text-slate-900 dark:text-white truncate">
                       {details.title}
                     </h3>
                     {lastMsg && (
-                      <span className="text-[11px] text-slate-400 dark:text-slate-500 shrink-0">
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400 shrink-0 tabular-nums">
                         {formatTime(lastMsg.createdAt)}
                       </span>
                     )}
                   </div>
 
-                  <div className="flex items-center justify-between text-xs">
-                    <div className="truncate max-w-[190px]">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <div className="truncate min-w-0 flex-1">
                       {renderLastMessagePreview(conv)}
                     </div>
 
-                    <div className="flex items-center gap-1.5 ml-2 shrink-0">
+                    <div className="flex items-center gap-1.5 shrink-0">
                       {/* Unread Counter Badge */}
                       {(conv.unreadCount || 0) > 0 && (
-                        <span className="px-1.5 py-0.5 bg-indigo-600 text-white font-bold rounded-full text-[10px] min-w-[18px] text-center shrink-0">
+                        <span className="px-1.5 py-0.5 bg-indigo-600 text-white font-bold rounded-full text-[10px] min-w-[18px] text-center shrink-0 tabular-nums">
                           {conv.unreadCount}
                         </span>
                       )}
@@ -488,14 +536,15 @@ export function ConversationList({
                       {/* 3-dots options button on hover (desktop) */}
                       <button
                         type="button"
+                        aria-label={`Options for ${details.title}`}
                         onClick={(e) => {
                           e.stopPropagation();
                           setSelectedConvForMenu(conv);
                         }}
-                        className="opacity-0 group-hover:opacity-100 p-1 rounded-full hover:bg-slate-200 dark:hover:bg-slate-700/70 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition hidden sm:flex items-center justify-center"
+                        className="opacity-0 group-hover:opacity-100 focus:opacity-100 p-1 rounded-full hover:bg-slate-200 dark:hover:bg-slate-700/70 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-opacity hidden sm:flex items-center justify-center cursor-pointer"
                         title="Chat options"
                       >
-                        <MoreVertical className="w-3.5 h-3.5" />
+                        <MoreVertical className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>
                     </div>
                   </div>
@@ -540,10 +589,12 @@ export function ConversationList({
                 </div>
               </div>
               <button
+                type="button"
+                aria-label="Close chat options"
                 onClick={() => setSelectedConvForMenu(null)}
-                className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                className="size-9 flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
 
@@ -611,7 +662,10 @@ export function ConversationList({
       {/* WhatsApp-Style Delete Confirmation Modal */}
       {convToDelete && (
         <div
-          className="fixed inset-0 z-[9999] bg-black/75 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-conv-title"
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
           onClick={() => {
             if (!isDeleting) setConvToDelete(null);
           }}
@@ -621,11 +675,11 @@ export function ConversationList({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start gap-3.5">
-              <div className="w-10 h-10 rounded-full bg-rose-500/15 flex items-center justify-center shrink-0">
-                <Trash2 className="w-5 h-5 text-rose-500" />
+              <div className="size-10 rounded-full bg-rose-500/15 flex items-center justify-center shrink-0">
+                <Trash2 className="w-5 h-5 text-rose-500" aria-hidden="true" />
               </div>
               <div className="flex-1 min-w-0">
-                <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                <h3 id="delete-conv-title" className="text-base font-bold text-slate-900 dark:text-white text-balance">
                   Delete this chat?
                 </h3>
                 <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed mt-1">

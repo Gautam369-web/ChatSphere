@@ -699,19 +699,19 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
           </div>
 
           <div className="text-center space-y-2.5">
-            <div className="w-14 h-14 mx-auto rounded-2xl bg-emerald-600 flex items-center justify-center shadow-lg shadow-emerald-600/25 ring-1 ring-emerald-500/20">
-              <Sparkles className="w-7 h-7 text-white" />
+            <div className="size-14 mx-auto rounded-2xl bg-emerald-600 flex items-center justify-center shadow-sm">
+              <Sparkles className="w-7 h-7 text-white" aria-hidden="true" />
             </div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white text-balance">
               Instant Chat by ID
             </h1>
-            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed max-w-xs mx-auto">
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed max-w-xs mx-auto text-pretty">
               Start chatting immediately without an account. Create an admin room ID or join one shared with you.
             </p>
           </div>
 
           {errorMsg && (
-            <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 text-rose-700 dark:text-rose-300 text-xs space-y-2.5">
+            <div role="alert" className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 text-rose-700 dark:text-rose-300 text-xs space-y-2.5">
               <div className="flex items-start gap-2">
                 <AlertCircle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
                 <span className="leading-relaxed">{errorMsg}</span>
@@ -772,10 +772,11 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
                     type="text"
                     value={joinCode}
                     onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+                    aria-label="Room ID"
                     placeholder="e.g. 482910"
                     required
                     autoFocus={!initialRoomId}
-                    className="w-full min-h-[44px] bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl py-2.5 pl-10 pr-4 text-sm font-mono tracking-wider text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    className="w-full min-h-[44px] bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl py-2.5 pl-10 pr-4 text-base sm:text-sm font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   />
                 </div>
               </div>
@@ -788,11 +789,12 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
                   type="text"
                   value={displayName}
                   onChange={(e) => saveGuestName(e.target.value)}
+                  aria-label="Your name"
                   placeholder="Enter your name"
                   required
                   autoFocus={!!initialRoomId}
                   maxLength={32}
-                  className="w-full min-h-[44px] bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl py-2.5 px-3.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="w-full min-h-[44px] bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl py-2.5 px-3.5 text-base sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 />
               </div>
 
@@ -827,11 +829,12 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
                   type="text"
                   value={displayName}
                   onChange={(e) => saveGuestName(e.target.value)}
+                  aria-label="Admin or host name"
                   placeholder="Enter your admin name"
                   required
                   autoFocus
                   maxLength={32}
-                  className="w-full min-h-[44px] bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl py-2.5 px-3.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="w-full min-h-[44px] bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl py-2.5 px-3.5 text-base sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 />
               </div>
 
@@ -840,14 +843,15 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
                   Custom Room ID (Optional)
                 </label>
                 <div className="relative">
-                  <Hash className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <Hash className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
                   <input
                     type="text"
                     value={customCreateCode}
                     onChange={(e) => setCustomCreateCode(e.target.value.toUpperCase())}
+                    aria-label="Custom Room ID"
                     placeholder="Auto-generate 6-digit ID"
                     maxLength={20}
-                    className="w-full min-h-[44px] bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl py-2.5 pl-10 pr-4 text-sm font-mono tracking-wider text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    className="w-full min-h-[44px] bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl py-2.5 pl-10 pr-4 text-base sm:text-sm font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   />
                 </div>
               </div>
@@ -912,10 +916,11 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
           <button
             type="button"
             onClick={handleLeaveRoom}
-            className="min-h-[38px] min-w-[38px] -ml-1 flex items-center justify-center rounded-xl text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
+            aria-label="Leave room"
+            className="size-10 -ml-1 flex items-center justify-center rounded-xl text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
             title="Leave room"
           >
-            <ArrowLeft className="w-5 h-5" />
+            <ArrowLeft className="w-5 h-5" aria-hidden="true" />
           </button>
 
           <button
@@ -965,27 +970,32 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
           <button
             type="button"
             onClick={handleCopyId}
-            className="min-h-[38px] min-w-[38px] sm:px-3 rounded-xl bg-emerald-600/15 hover:bg-emerald-600/25 text-emerald-700 dark:text-emerald-300 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+            aria-label="Copy Room ID"
+            className="size-10 sm:w-auto sm:px-3 rounded-xl bg-emerald-600/15 hover:bg-emerald-600/25 text-emerald-700 dark:text-emerald-300 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
             title="Copy Room ID"
           >
-            {copiedId ? <Check className="w-4 h-4 shrink-0" /> : <Copy className="w-4 h-4 shrink-0" />}
+            {copiedId ? <Check className="w-4 h-4 shrink-0" aria-hidden="true" /> : <Copy className="w-4 h-4 shrink-0" aria-hidden="true" />}
             <span className="hidden sm:inline">{copiedId ? "Copied ID" : "Copy ID"}</span>
           </button>
 
           <button
             type="button"
             onClick={handleCopyLink}
-            className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
+            aria-label="Copy Share Link"
+            className="size-10 sm:size-9 flex items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
             title="Copy Share Link"
           >
-            {copiedLink ? <Check className="w-4 h-4 text-emerald-500" /> : <Share2 className="w-4 h-4" />}
+            {copiedLink ? <Check className="w-4 h-4 text-emerald-500" aria-hidden="true" /> : <Share2 className="w-4 h-4" aria-hidden="true" />}
           </button>
 
           <div className="relative" ref={menuRef}>
             <button
               type="button"
               onClick={() => setShowMenu(!showMenu)}
-              className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              aria-label="Room options"
+              aria-expanded={showMenu}
+              aria-haspopup="menu"
+              className="size-10 sm:size-9 flex items-center justify-center rounded-xl text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
               title="Room options"
             >
               <MoreVertical className="w-4 h-4" />

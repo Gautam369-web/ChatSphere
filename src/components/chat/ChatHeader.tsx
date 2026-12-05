@@ -82,13 +82,18 @@ export function ChatHeader({
         setShowMenu(false);
       }
     }
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") setShowMenu(false);
+    }
     if (showMenu) {
       document.addEventListener("mousedown", handleClickOutside);
       document.addEventListener("touchstart", handleClickOutside);
+      document.addEventListener("keydown", handleEscape);
     }
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
       document.removeEventListener("touchstart", handleClickOutside);
+      document.removeEventListener("keydown", handleEscape);
     };
   }, [showMenu]);
 
@@ -222,11 +227,13 @@ export function ChatHeader({
         {/* Mobile Back Button */}
         {onBackMobile && (
           <button
+            type="button"
             onClick={onBackMobile}
-            className="md:hidden p-2 -ml-1 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800/60 transition shrink-0"
+            aria-label="Back to conversations"
+            className="md:hidden size-10 -ml-1 flex items-center justify-center text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800/60 transition-colors shrink-0 cursor-pointer"
             title="Back to conversations"
           >
-            <ArrowLeft className="w-5 h-5" />
+            <ArrowLeft className="w-5 h-5" aria-hidden="true" />
           </button>
         )}
 
@@ -277,30 +284,36 @@ export function ChatHeader({
       <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
         {/* Refresh button */}
         <button
+          type="button"
           onClick={handleRefresh}
           disabled={isRefreshing}
+          aria-label="Refresh messages and status"
           title="Refresh Messages & Status"
-          className="p-2 sm:p-2.5 rounded-xl text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60 active:scale-95 transition disabled:opacity-50"
+          className="size-10 sm:size-9 flex items-center justify-center rounded-xl text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60 active:scale-95 transition-colors disabled:opacity-50 cursor-pointer"
         >
-          <RotateCw className={`w-4 h-4 ${isRefreshing ? "animate-spin text-indigo-500" : ""}`} />
+          <RotateCw className={`w-4 h-4 ${isRefreshing ? "animate-spin text-indigo-500" : ""}`} aria-hidden="true" />
         </button>
 
         {/* 1-to-1 Calls */}
         {!conversation.isGroup && otherUser && (
           <>
             <button
+              type="button"
               onClick={() => onInitiateCall("audio")}
+              aria-label={`Voice call ${title}`}
               title="Voice Call"
-              className="p-2 sm:p-2.5 rounded-xl text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60 active:scale-95 transition"
+              className="size-10 sm:size-9 flex items-center justify-center rounded-xl text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60 active:scale-95 transition-colors cursor-pointer"
             >
-              <Phone className="w-4 h-4" />
+              <Phone className="w-4 h-4" aria-hidden="true" />
             </button>
             <button
+              type="button"
               onClick={() => onInitiateCall("video")}
+              aria-label={`Video call ${title}`}
               title="Video Call"
-              className="p-2 sm:p-2.5 rounded-xl text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60 active:scale-95 transition"
+              className="size-10 sm:size-9 flex items-center justify-center rounded-xl text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60 active:scale-95 transition-colors cursor-pointer"
             >
-              <Video className="w-4 h-4" />
+              <Video className="w-4 h-4" aria-hidden="true" />
             </button>
           </>
         )}
@@ -308,15 +321,22 @@ export function ChatHeader({
         {/* WhatsApp-Style 3-Dots More Options Menu */}
         <div className="relative" ref={menuRef}>
           <button
+            type="button"
             onClick={() => setShowMenu(!showMenu)}
+            aria-label="Conversation options"
+            aria-expanded={showMenu}
+            aria-haspopup="menu"
             title="More options"
-            className="p-2 sm:p-2.5 rounded-xl text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60 active:scale-95 transition"
+            className="size-10 sm:size-9 flex items-center justify-center rounded-xl text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60 active:scale-95 transition-colors cursor-pointer"
           >
-            <MoreVertical className="w-4 h-4" />
+            <MoreVertical className="w-4 h-4" aria-hidden="true" />
           </button>
 
           {showMenu && (
-            <div className="absolute right-0 top-full mt-1.5 w-56 bg-white dark:bg-[#1f2c34] rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700/80 py-1.5 z-50 animate-in fade-in zoom-in-95 duration-150">
+            <div
+              role="menu"
+              className="absolute right-0 top-full mt-1.5 w-56 bg-white dark:bg-[#1f2c34] rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700/80 py-1.5 z-50 animate-in fade-in zoom-in-95 duration-150"
+            >
               <button
                 onClick={() => {
                   setShowMenu(false);
@@ -497,14 +517,21 @@ export function ChatHeader({
     </header>
     {isSearchOpen && onSearchQueryChange && (
       <div className="px-3 sm:px-4 py-2 border-b border-slate-200 dark:border-slate-800/60 bg-slate-50/95 dark:bg-slate-900/95 flex items-center gap-2 shrink-0">
-        <Search className="w-4 h-4 text-slate-400 shrink-0" />
+        <Search className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
         <input
           type="text"
           value={searchQuery}
           onChange={(e) => onSearchQueryChange(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              onSearchQueryChange("");
+              setIsSearchOpen(false);
+            }
+          }}
+          aria-label="Search messages in this chat"
           placeholder="Search messages in this chat..."
           autoFocus
-          className="flex-1 bg-transparent text-xs sm:text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none"
+          className="flex-1 bg-transparent text-base sm:text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none"
         />
         <button
           type="button"
@@ -512,10 +539,11 @@ export function ChatHeader({
             onSearchQueryChange("");
             setIsSearchOpen(false);
           }}
+          aria-label="Close message search"
           title="Close search"
-          className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-800 transition"
+          className="size-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-800 transition-colors cursor-pointer"
         >
-          <X className="w-4 h-4" />
+          <X className="w-4 h-4" aria-hidden="true" />
         </button>
       </div>
     )}

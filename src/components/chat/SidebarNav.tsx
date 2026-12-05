@@ -40,8 +40,14 @@ export function SidebarNav({ currentTab, onTabChange, unreadTotal, isChatOpen }:
       <aside className="hidden md:flex md:w-20 bg-slate-100/80 dark:bg-slate-950/90 border-r border-slate-200 dark:border-slate-800/60 flex-col items-center py-5 justify-between select-none z-20 shrink-0 h-full transition-colors duration-200">
         {/* Top Logo & Avatar */}
         <div className="flex flex-col items-center gap-6">
-          <div className="relative group cursor-pointer" onClick={() => onTabChange("settings")}>
-            <div className="w-11 h-11 rounded-2xl overflow-hidden ring-2 ring-indigo-500/50 p-0.5 bg-white dark:bg-slate-800 shadow-md shadow-indigo-500/20 group-hover:ring-indigo-400 transition">
+          <button
+            type="button"
+            onClick={() => onTabChange("settings")}
+            aria-label="Open profile and settings"
+            title="Profile & Settings"
+            className="relative group cursor-pointer rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+          >
+            <div className="size-11 rounded-2xl overflow-hidden ring-2 ring-indigo-500/40 p-0.5 bg-white dark:bg-slate-800 shadow-sm group-hover:ring-indigo-500 transition-colors">
               {user?.image ? (
                 <img
                   src={user.image}
@@ -49,29 +55,32 @@ export function SidebarNav({ currentTab, onTabChange, unreadTotal, isChatOpen }:
                   className="w-full h-full object-cover rounded-xl"
                 />
               ) : (
-                <div className="w-full h-full bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center text-white font-bold text-sm">
+                <div className="w-full h-full bg-indigo-600 rounded-xl flex items-center justify-center text-white font-bold text-sm">
                   {user?.name?.[0]?.toUpperCase() || "U"}
                 </div>
               )}
             </div>
-            <span className="absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-slate-950" />
-          </div>
+            <span className="absolute bottom-0 right-0 size-3.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-slate-950" />
+          </button>
 
           {/* Navigation Tabs */}
-          <nav className="flex flex-col items-center gap-3 w-full px-2">
+          <nav className="flex flex-col items-center gap-3 w-full px-2" aria-label="Primary navigation">
             {/* Chats Tab */}
             <button
+              type="button"
               onClick={() => onTabChange("chats")}
+              aria-label="All Chats"
+              aria-current={currentTab === "chats" ? "page" : undefined}
               title="All Chats"
-              className={`relative p-3 rounded-2xl transition-all duration-200 ${
+              className={`relative size-11 flex items-center justify-center rounded-2xl transition-colors duration-150 cursor-pointer ${
                 currentTab === "chats"
-                  ? "bg-indigo-600 text-white shadow-lg shadow-indigo-600/30 scale-105"
+                  ? "bg-indigo-600 text-white shadow-md shadow-indigo-600/20"
                   : "text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800/60"
               }`}
             >
-              <MessageSquare className="w-5 h-5" />
+              <MessageSquare className="w-5 h-5" aria-hidden="true" />
               {unreadTotal > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-rose-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center ring-2 ring-white dark:ring-slate-950">
+                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-rose-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center ring-2 ring-white dark:ring-slate-950 tabular-nums">
                   {unreadTotal > 99 ? "99+" : unreadTotal}
                 </span>
               )}
@@ -79,56 +88,68 @@ export function SidebarNav({ currentTab, onTabChange, unreadTotal, isChatOpen }:
 
             {/* Groups & Channels Tab */}
             <button
+              type="button"
               onClick={() => onTabChange("groups")}
+              aria-label="Channels and Groups"
+              aria-current={currentTab === "groups" ? "page" : undefined}
               title="Channels & Groups"
-              className={`p-3 rounded-2xl transition-all duration-200 ${
+              className={`size-11 flex items-center justify-center rounded-2xl transition-colors duration-150 cursor-pointer ${
                 currentTab === "groups"
-                  ? "bg-indigo-600 text-white shadow-lg shadow-indigo-600/30 scale-105"
+                  ? "bg-indigo-600 text-white shadow-md shadow-indigo-600/20"
                   : "text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800/60"
               }`}
             >
-              <Users className="w-5 h-5" />
+              <Users className="w-5 h-5" aria-hidden="true" />
             </button>
 
             {/* Contacts & Social Tab */}
             <button
+              type="button"
               onClick={() => onTabChange("contacts")}
+              aria-label="Contacts and Friends"
+              aria-current={currentTab === "contacts" ? "page" : undefined}
               title="Contacts & Friends"
-              className={`p-3 rounded-2xl transition-all duration-200 ${
+              className={`size-11 flex items-center justify-center rounded-2xl transition-colors duration-150 cursor-pointer ${
                 currentTab === "contacts"
-                  ? "bg-indigo-600 text-white shadow-lg shadow-indigo-600/30 scale-105"
+                  ? "bg-indigo-600 text-white shadow-md shadow-indigo-600/20"
                   : "text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800/60"
               }`}
             >
-              <UserCheck className="w-5 h-5" />
+              <UserCheck className="w-5 h-5" aria-hidden="true" />
             </button>
 
             {/* Admin Dashboard (if admin) */}
             {isAdmin && (
               <button
+                type="button"
                 onClick={() => onTabChange("admin")}
+                aria-label="Admin Portal"
+                aria-current={currentTab === "admin" ? "page" : undefined}
                 title="Admin Portal"
-                className={`p-3 rounded-2xl transition-all duration-200 ${
+                className={`size-11 flex items-center justify-center rounded-2xl transition-colors duration-150 cursor-pointer ${
                   currentTab === "admin"
-                    ? "bg-amber-600 text-white shadow-lg shadow-amber-600/30 scale-105"
+                    ? "bg-amber-600 text-white shadow-md shadow-amber-600/20"
                     : "text-amber-500 hover:text-amber-600 dark:text-amber-400/80 dark:hover:text-amber-300 hover:bg-slate-200/60 dark:hover:bg-slate-800/60"
                 }`}
               >
-                <Shield className="w-5 h-5" />
+                <Shield className="w-5 h-5" aria-hidden="true" />
               </button>
             )}
 
             {/* Settings Tab */}
             <button
+              type="button"
               onClick={() => onTabChange("settings")}
+              aria-label="Settings and Privacy"
+              aria-current={currentTab === "settings" ? "page" : undefined}
               title="Settings & Privacy"
-              className={`p-3 rounded-2xl transition-all duration-200 ${
+              className={`size-11 flex items-center justify-center rounded-2xl transition-colors duration-150 cursor-pointer ${
                 currentTab === "settings"
-                  ? "bg-indigo-600 text-white shadow-lg shadow-indigo-600/30 scale-105"
+                  ? "bg-indigo-600 text-white shadow-md shadow-indigo-600/20"
                   : "text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800/60"
               }`}
             >
-              <Settings className="w-5 h-5" />
+              <Settings className="w-5 h-5" aria-hidden="true" />
             </button>
           </nav>
         </div>
@@ -136,11 +157,13 @@ export function SidebarNav({ currentTab, onTabChange, unreadTotal, isChatOpen }:
         {/* Bottom Controls: Theme Toggle */}
         <div className="flex flex-col items-center gap-3">
           <button
+            type="button"
             onClick={handleToggleTheme}
+            aria-label={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
             title={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
-            className="p-3 rounded-2xl text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-800/60 transition"
+            className="size-11 flex items-center justify-center rounded-2xl text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-800/60 transition-colors cursor-pointer"
           >
-            {theme === "dark" ? <Sun className="w-5 h-5 text-amber-400" /> : <Moon className="w-5 h-5 text-indigo-600" />}
+            {theme === "dark" ? <Sun className="w-5 h-5 text-amber-400" aria-hidden="true" /> : <Moon className="w-5 h-5 text-indigo-600" aria-hidden="true" />}
           </button>
         </div>
       </aside>

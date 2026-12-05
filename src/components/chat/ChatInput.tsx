@@ -337,27 +337,30 @@ export function ChatInput({
             </div>
           </div>
           <button
+            type="button"
+            aria-label="Cancel reply"
             onClick={() => setReplyingTo(null)}
-            className="p-1 text-slate-400 hover:text-slate-900 dark:hover:text-white rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 transition"
+            className="size-7 flex items-center justify-center text-slate-400 hover:text-slate-900 dark:hover:text-white rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer"
           >
-            <X className="w-3.5 h-3.5" />
+            <X className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
         </div>
       )}
 
       {/* Error banner for oversized/unreadable files */}
       {attachmentError && (
-        <div className="mb-2 px-3 py-2 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 text-rose-700 dark:text-rose-300 text-xs flex items-center justify-between gap-2">
+        <div role="alert" className="mb-2 px-3 py-2 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 text-rose-700 dark:text-rose-300 text-xs flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
-            <AlertCircle className="w-4 h-4 text-rose-500 shrink-0" />
+            <AlertCircle className="w-4 h-4 text-rose-500 shrink-0" aria-hidden="true" />
             <span className="truncate">{attachmentError}</span>
           </div>
           <button
             type="button"
+            aria-label="Dismiss attachment error"
             onClick={() => setAttachmentError(null)}
             className="p-1 rounded-lg hover:bg-rose-500/10 shrink-0 cursor-pointer"
           >
-            <X className="w-3.5 h-3.5" />
+            <X className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
         </div>
       )}
@@ -419,6 +422,7 @@ export function ChatInput({
               enterKeyHint="send"
               autoCapitalize="sentences"
               autoCorrect="on"
+              aria-label="Type a message"
               placeholder={
                 stagedAttachments.length > 0 ? "Add a caption..." : "Message"
               }
@@ -430,6 +434,7 @@ export function ChatInput({
           {content.trim() || stagedAttachments.length > 0 ? (
             <button
               type="button"
+              aria-label="Send message"
               onMouseDown={(e) => e.preventDefault()}
               onTouchStart={() => {
                 textareaRef.current?.focus();
@@ -441,17 +446,18 @@ export function ChatInput({
               title="Send Message"
               className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-full bg-indigo-600 hover:bg-indigo-500 text-white shadow-md shadow-indigo-600/25 active:scale-95 transition-transform cursor-pointer shrink-0"
             >
-              <Send className="w-4 h-4" />
+              <Send className="w-4 h-4" aria-hidden="true" />
             </button>
           ) : (
             <button
               type="button"
+              aria-label="Record voice note"
               onMouseDown={(e) => e.preventDefault()}
               onClick={startVoiceRecording}
               title="Record Voice Note"
               className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-full text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/80 active:scale-95 transition-colors cursor-pointer shrink-0"
             >
-              <Mic className="w-4 h-4" />
+              <Mic className="w-4 h-4" aria-hidden="true" />
             </button>
           )}
         </div>

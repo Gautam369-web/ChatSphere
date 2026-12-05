@@ -187,27 +187,23 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="min-h-screen w-full flex items-center justify-center p-4 relative overflow-hidden bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950">
-      {/* Ambient background glows */}
-      <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-indigo-600/20 rounded-full blur-3xl pointer-events-none animate-pulse" />
-      <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-purple-600/20 rounded-full blur-3xl pointer-events-none" />
-
+    <div className="min-h-dvh w-full flex items-center justify-center p-4 bg-slate-50 dark:bg-slate-950 transition-colors duration-200">
       <motion.div
-        initial={{ opacity: 0, y: 20 }}
+        initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-        className="w-full max-w-md relative z-10"
+        transition={{ duration: 0.2 }}
+        className="w-full max-w-md"
       >
-        <div className="glass-panel p-8 rounded-3xl shadow-2xl border border-white/10 backdrop-blur-2xl">
+        <div className="bg-white dark:bg-slate-900 p-6 sm:p-8 rounded-3xl shadow-xl border border-slate-200/90 dark:border-slate-800">
           {/* Logo & Header */}
           <div className="flex flex-col items-center text-center mb-6">
-            <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center shadow-lg shadow-indigo-500/30 mb-3">
-              <MessageSquare className="w-8 h-8 text-white" />
+            <div className="size-14 rounded-2xl bg-indigo-600 flex items-center justify-center shadow-sm mb-3">
+              <MessageSquare className="w-7 h-7 text-white" aria-hidden="true" />
             </div>
-            <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2">
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white text-balance">
               {step === 1 ? "Create Account" : "Verify Your Email"}
             </h1>
-            <p className="text-xs text-slate-400 mt-1">
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-1 text-pretty">
               {step === 1
                 ? "Join ChatSphere for ultra-fast real-time messaging"
                 : `We sent a 6-digit code to ${formData.email}`}
@@ -216,8 +212,8 @@ export default function RegisterPage() {
 
           {/* Feedback Banners */}
           {errorMessage && (
-            <div className="mb-4 p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-300 text-xs flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
+            <div role="alert" className="mb-4 p-3 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2 text-pretty">
+              <AlertCircle className="w-4 h-4 shrink-0 text-rose-500 dark:text-rose-400" aria-hidden="true" />
               <span>{errorMessage}</span>
             </div>
           )}
@@ -231,15 +227,15 @@ export default function RegisterPage() {
 
           {/* Helper banner if running in simulated mode */}
           {step === 2 && simulatedOtp && (
-            <div className="mb-4 p-3 rounded-xl bg-indigo-500/10 border border-indigo-500/30 text-indigo-300 text-xs flex items-center justify-between">
+            <div className="mb-4 p-3 rounded-xl bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-500/30 text-indigo-700 dark:text-indigo-300 text-xs flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
-                <span>Verification Code: <strong className="text-white tracking-widest text-sm">{simulatedOtp}</strong></span>
+                <Sparkles className="w-4 h-4 text-amber-500 dark:text-amber-400 shrink-0" aria-hidden="true" />
+                <span>Verification Code: <strong className="text-slate-900 dark:text-white tracking-widest text-sm tabular-nums">{simulatedOtp}</strong></span>
               </div>
               <button
                 type="button"
                 onClick={() => setOtp(simulatedOtp)}
-                className="text-[11px] underline text-indigo-400 hover:text-white"
+                className="text-[11px] underline text-indigo-600 dark:text-indigo-400 hover:text-indigo-500 dark:hover:text-white cursor-pointer"
               >
                 Auto-fill
               </button>
@@ -260,10 +256,10 @@ export default function RegisterPage() {
                   <GoogleButton text="Sign up with Google" callbackUrl="/chat" />
                   <div className="relative my-4">
                     <div className="absolute inset-0 flex items-center">
-                      <div className="w-full border-t border-slate-800" />
+                      <div className="w-full border-t border-slate-200 dark:border-slate-800" />
                     </div>
                     <div className="relative flex justify-center text-[11px] uppercase">
-                      <span className="bg-slate-950/80 px-2 text-slate-500 tracking-wider">
+                      <span className="bg-white dark:bg-slate-900 px-2.5 text-slate-500 dark:text-slate-400 font-medium">
                         or register with email
                       </span>
                     </div>
@@ -284,17 +280,17 @@ export default function RegisterPage() {
                         onChange={handleChange}
                         placeholder="John Doe"
                         required
-                        className="w-full bg-slate-900/60 border border-slate-700/60 rounded-xl py-2 pl-10 pr-4 text-white placeholder-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500 transition-all"
+                        className="w-full min-h-[44px] bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl py-2 pl-10 pr-4 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500 transition-colors"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                    <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1">
                       Username
                     </label>
                     <div className="relative">
-                      <AtSign className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                      <AtSign className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
                       <input
                         type="text"
                         name="username"
@@ -302,17 +298,17 @@ export default function RegisterPage() {
                         onChange={handleChange}
                         placeholder="johndoe"
                         required
-                        className="w-full bg-slate-900/60 border border-slate-700/60 rounded-xl py-2 pl-10 pr-4 text-white placeholder-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500 transition-all"
+                        className="w-full min-h-[44px] bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl py-2 pl-10 pr-4 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500 transition-colors"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                    <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1">
                       Email Address
                     </label>
                     <div className="relative">
-                      <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                      <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
                       <input
                         type="email"
                         name="email"
@@ -320,17 +316,17 @@ export default function RegisterPage() {
                         onChange={handleChange}
                         placeholder="john@example.com"
                         required
-                        className="w-full bg-slate-900/60 border border-slate-700/60 rounded-xl py-2 pl-10 pr-4 text-white placeholder-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500 transition-all"
+                        className="w-full min-h-[44px] bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl py-2 pl-10 pr-4 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500 transition-colors"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                    <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1">
                       Password
                     </label>
                     <div className="relative">
-                      <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                      <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
                       <input
                         type="password"
                         name="password"
@@ -338,7 +334,7 @@ export default function RegisterPage() {
                         onChange={handleChange}
                         placeholder="••••••••"
                         required
-                        className="w-full bg-slate-900/60 border border-slate-700/60 rounded-xl py-2 pl-10 pr-4 text-white placeholder-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500 transition-all"
+                        className="w-full min-h-[44px] bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl py-2 pl-10 pr-4 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500 transition-colors"
                       />
                     </div>
                   </div>
@@ -346,7 +342,7 @@ export default function RegisterPage() {
                   <button
                     type="submit"
                     disabled={isLoading}
-                    className="w-full mt-2 py-2.5 px-4 rounded-xl font-medium text-sm text-white bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 shadow-lg shadow-indigo-600/30 active:scale-[0.99] transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+                    className="w-full min-h-[44px] mt-2 py-2.5 px-4 rounded-xl font-semibold text-sm text-white bg-indigo-600 hover:bg-indigo-500 shadow-sm active:scale-[0.99] transition-colors flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
                   >
                     {isLoading ? (
                       <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -369,11 +365,11 @@ export default function RegisterPage() {
               >
                 <form onSubmit={handleVerifyOtp} className="space-y-4">
                   <div>
-                    <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2 text-center">
+                    <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-2 text-center">
                       Enter 6-Digit Code
                     </label>
                     <div className="relative">
-                      <KeyRound className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                      <KeyRound className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
                       <input
                         type="text"
                         maxLength={6}
@@ -382,7 +378,7 @@ export default function RegisterPage() {
                         placeholder="123456"
                         autoFocus
                         required
-                        className="w-full bg-slate-900/60 border border-indigo-500/50 rounded-xl py-3 pl-10 pr-4 text-white placeholder-slate-600 text-center tracking-[0.5em] text-xl font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition-all"
+                        className="w-full min-h-[44px] bg-slate-50 dark:bg-slate-950 border border-indigo-400 dark:border-indigo-500/50 rounded-xl py-3 pl-10 pr-4 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-600 text-center tracking-[0.5em] text-xl font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition-colors"
                       />
                     </div>
                   </div>
@@ -390,7 +386,7 @@ export default function RegisterPage() {
                   <button
                     type="submit"
                     disabled={isVerifying || otp.length !== 6}
-                    className="w-full py-2.5 px-4 rounded-xl font-medium text-sm text-white bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 shadow-lg shadow-indigo-600/30 active:scale-[0.99] transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+                    className="w-full min-h-[44px] py-2.5 px-4 rounded-xl font-semibold text-sm text-white bg-indigo-600 hover:bg-indigo-500 shadow-sm active:scale-[0.99] transition-colors flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
                   >
                     {isVerifying ? (
                       <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -406,7 +402,7 @@ export default function RegisterPage() {
                     <button
                       type="button"
                       onClick={() => setStep(1)}
-                      className="text-xs text-slate-400 hover:text-slate-200 transition"
+                      className="text-xs text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 transition-colors cursor-pointer"
                     >
                       ← Edit info
                     </button>
@@ -415,9 +411,9 @@ export default function RegisterPage() {
                       type="button"
                       onClick={handleResendOtp}
                       disabled={resendCooldown > 0 || isResending}
-                      className="text-xs text-indigo-400 hover:text-indigo-300 transition flex items-center gap-1 disabled:opacity-50"
+                      className="text-xs text-indigo-600 dark:text-indigo-400 hover:text-indigo-500 dark:hover:text-indigo-300 transition-colors flex items-center gap-1 disabled:opacity-50 cursor-pointer"
                     >
-                      <RotateCcw className="w-3 h-3" />
+                      <RotateCcw className="w-3 h-3" aria-hidden="true" />
                       <span>{resendCooldown > 0 ? `Resend in ${resendCooldown}s` : "Resend code"}</span>
                     </button>
                   </div>
@@ -427,11 +423,11 @@ export default function RegisterPage() {
           </AnimatePresence>
 
           {/* Footer */}
-          <p className="text-center text-xs text-slate-400 mt-6 pt-4 border-t border-slate-800">
+          <p className="text-center text-xs text-slate-600 dark:text-slate-400 mt-6 pt-4 border-t border-slate-200 dark:border-slate-800">
             Already have an account?{" "}
             <Link
               href="/login"
-              className="text-indigo-400 font-semibold hover:text-indigo-300 transition-colors"
+              className="text-indigo-600 dark:text-indigo-400 font-semibold hover:text-indigo-500 dark:hover:text-indigo-300 transition-colors"
             >
               Sign In
             </Link>
