@@ -17,18 +17,24 @@ import {
   Trash2,
   Info,
   Eraser,
+  Search,
+  X,
 } from "lucide-react";
 
 interface ChatHeaderProps {
   conversation: ConversationItem;
   onBackMobile?: () => void;
   onInitiateCall: (callType: "audio" | "video") => void;
+  searchQuery?: string;
+  onSearchQueryChange?: (q: string) => void;
 }
 
 export function ChatHeader({
   conversation,
   onBackMobile,
   onInitiateCall,
+  searchQuery = "",
+  onSearchQueryChange,
 }: ChatHeaderProps) {
   const { data: session } = useSession();
   const currentUserId = session?.user?.id;
@@ -40,6 +46,7 @@ export function ChatHeader({
     typingUsers,
     toggleInfoPanel,
     setMessages,
+    syncMessages,
     setConversations,
     conversations,
     removeConversation,
@@ -53,8 +60,13 @@ export function ChatHeader({
   const [isClearing, setIsClearing] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [, setTimeTick] = useState(0);
   const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setIsSearchOpen(false);
+  }, [conversation.id]);
 
   // Re-render every 30s so relative "last seen" stays accurate in real time
   useEffect(() => {
@@ -146,7 +158,7 @@ export function ChatHeader({
       const msgRes = await fetch(`/api/conversations/${conversation.id}/messages?limit=50`);
       if (msgRes.ok) {
         const msgData = await msgRes.json();
-        setMessages(conversation.id, msgData.messages || []);
+        syncMessages(conversation.id, msgData.messages || [], msgData.nextCursor ?? null);
       }
       const convRes = await fetch("/api/conversations");
       if (convRes.ok) {
@@ -204,6 +216,7 @@ export function ChatHeader({
   const pinnedCount = conversation.pinnedMessages?.length || 0;
 
   return (
+    <>
     <header className="h-16 px-2 sm:px-4 border-b border-slate-200 dark:border-slate-800/60 bg-white/95 dark:bg-slate-950/95 backdrop-blur-xl flex items-center justify-between gap-1 z-30 shrink-0 sticky top-0 w-full transition-colors duration-200">
       <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 flex-1 mr-1">
         {/* Mobile Back Button */}
@@ -314,6 +327,22 @@ export function ChatHeader({
                 <Info className="w-4 h-4 text-slate-400" />
                 <span>{conversation.isGroup ? "Group info" : "Contact info"}</span>
               </button>
+
+              {onSearchQueryChange && (
+                <button
+                  onClick={() => {
+                    setShowMenu(false);
+                    setIsSearchOpen((prev) => {
+                      if (prev) onSearchQueryChange("");
+                      return !prev;
+                    });
+                  }}
+                  className="w-full px-4 py-2.5 text-xs text-left text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/60 flex items-center gap-2.5 transition"
+                >
+                  <Search className="w-4 h-4 text-slate-400" />
+                  <span>Search messages</span>
+                </button>
+              )}
 
               <button
                 onClick={() => {
@@ -466,5 +495,30 @@ export function ChatHeader({
           document.body
         )}
     </header>
+    {isSearchOpen && onSearchQueryChange && (
+      <div className="px-3 sm:px-4 py-2 border-b border-slate-200 dark:border-slate-800/60 bg-slate-50/95 dark:bg-slate-900/95 flex items-center gap-2 shrink-0">
+        <Search className="w-4 h-4 text-slate-400 shrink-0" />
+        <input
+          type="text"
+          value={searchQuery}
+          onChange={(e) => onSearchQueryChange(e.target.value)}
+          placeholder="Search messages in this chat..."
+          autoFocus
+          className="flex-1 bg-transparent text-xs sm:text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none"
+        />
+        <button
+          type="button"
+          onClick={() => {
+            onSearchQueryChange("");
+            setIsSearchOpen(false);
+          }}
+          title="Close search"
+          className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-800 transition"
+        >
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+    )}
+    </>
   );
 }

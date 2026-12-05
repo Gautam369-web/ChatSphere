@@ -394,7 +394,7 @@ export function MessageBubble({
         >
           {/* Sender Name in Group (for non-me) */}
           {!isMine && isGroup && (
-            <span className="text-[11px] font-semibold text-indigo-400 mb-0.5 px-1">
+            <span className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 mb-0.5 px-1">
               {message.sender?.name || message.sender?.username}
             </span>
           )}
@@ -403,10 +403,10 @@ export function MessageBubble({
           <div
             className={`relative max-w-full min-w-0 rounded-[7.5px] px-2 py-0.5 sm:px-2.5 sm:py-1 text-sm shadow-xs transition-all ${
               isDeleted
-                ? "bg-slate-100 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700/50 text-slate-400 italic"
+                ? "bg-slate-100 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700/50 text-slate-500 dark:text-slate-400 italic"
                 : isMine
                 ? `bg-indigo-600 dark:bg-[#005c4b] text-white shadow-xs ${!isSameSenderAsPrev ? "rounded-tr-none" : ""}`
-                : `bg-white dark:bg-[#202c33] text-slate-900 dark:text-[#e9edef] border border-slate-200/60 dark:border-transparent shadow-xs ${!isSameSenderAsPrev ? "rounded-tl-none" : ""}`
+                : `bg-white dark:bg-[#202c33] text-slate-900 dark:text-[#e9edef] border border-slate-200/80 dark:border-transparent shadow-xs ${!isSameSenderAsPrev ? "rounded-tl-none" : ""}`
             }`}
           >
           {/* Reply Quote Banner */}
@@ -415,13 +415,21 @@ export function MessageBubble({
               className={`mb-1 p-1.5 rounded-md text-xs border-l-3 ${
                 isMine
                   ? "bg-black/20 border-[#00a884] text-slate-100"
-                  : "bg-black/10 dark:bg-black/25 border-[#00a884] text-slate-200"
+                  : "bg-slate-100 dark:bg-black/25 border-[#00a884] text-slate-800 dark:text-slate-200"
               }`}
             >
-              <span className="font-semibold block text-[11.5px] text-[#53bdeb] truncate">
+              <span
+                className={`font-semibold block text-[11.5px] truncate ${
+                  isMine ? "text-cyan-200 dark:text-[#53bdeb]" : "text-indigo-700 dark:text-[#53bdeb]"
+                }`}
+              >
                 {message.replyTo.sender?.name || message.replyTo.sender?.username || "You"}
               </span>
-              <span className="line-clamp-1 opacity-85 text-[11px] text-slate-200 dark:text-slate-300">
+              <span
+                className={`line-clamp-1 opacity-90 text-[11px] ${
+                  isMine ? "text-slate-100 dark:text-slate-300" : "text-slate-600 dark:text-slate-300"
+                }`}
+              >
                 {message.replyTo.content || (message.replyTo.type === "IMAGE" ? "Photo" : "Attachment")}
               </span>
             </div>
@@ -518,7 +526,9 @@ export function MessageBubble({
                           style={{ height: `${height * 2.5}px` }}
                           className={`w-1 rounded-full transition-colors duration-150 ${
                             isPlayed
-                              ? "bg-white dark:bg-[#53bdeb]"
+                              ? isMine
+                                ? "bg-white dark:bg-[#53bdeb]"
+                                : "bg-indigo-600 dark:bg-[#53bdeb]"
                               : isPlayingAudio
                               ? isMine
                                 ? "bg-emerald-200/70"
@@ -559,7 +569,7 @@ export function MessageBubble({
                   </span>
                   <span
                     className={`inline-flex items-center gap-0.5 text-[10px] leading-none select-none shrink-0 whitespace-nowrap self-end pb-[0.5px] ml-auto ${
-                      isMine ? "text-emerald-100/80 dark:text-[#8696a0]" : "text-slate-400 dark:text-[#8696a0]"
+                      isMine ? "text-emerald-100/80 dark:text-[#8696a0]" : "text-slate-500 dark:text-[#8696a0]"
                     }`}
                   >
                     {message.editedAt && <span className="text-[8.5px] opacity-80">(edited)</span>}
@@ -597,7 +607,7 @@ export function MessageBubble({
           {(!(!message.type || message.type === "TEXT") || isDeleted) && (
             <div
               className={`flex items-center gap-1.5 mt-1 text-[10px] select-none ${
-                isMine ? "text-indigo-200 justify-end" : "text-slate-400 justify-start"
+                isMine ? "text-indigo-100 dark:text-[#8696a0] justify-end" : "text-slate-500 dark:text-[#8696a0] justify-start"
               }`}
             >
               {message.editedAt && <span>(edited)</span>}
@@ -631,10 +641,10 @@ export function MessageBubble({
               <button
                 key={emoji}
                 onClick={() => onReact(message.id, emoji)}
-                className={`px-2 py-0.5 rounded-full text-xs flex items-center gap-1 border transition-all ${
+                className={`px-2 py-0.5 rounded-full text-xs flex items-center gap-1 border transition-colors ${
                   data.hasReacted
-                    ? "bg-indigo-600/30 border-indigo-500 text-indigo-200"
-                    : "bg-slate-800/80 border-slate-700/60 text-slate-300 hover:bg-slate-700/80"
+                    ? "bg-indigo-100 dark:bg-indigo-600/30 border-indigo-400 dark:border-indigo-500 text-indigo-700 dark:text-indigo-200"
+                    : "bg-white dark:bg-slate-800/80 border-slate-200 dark:border-slate-700/60 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700/80"
                 }`}
                 title={data.names.join(", ")}
               >

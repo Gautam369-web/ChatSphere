@@ -83,3 +83,52 @@ export function resolveMessageStatus(
 
   return "SENT";
 }
+
+export function mergeChronologicalMessages<
+  T extends {
+    id: string;
+    senderId: string;
+    content?: string | null;
+    createdAt: Date | string;
+    isOptimistic?: boolean;
+  }
+>(
+  existing: T[],
+  incoming: T[],
+  options?: { mode?: "sync" | "prepend" }
+): T[] {
+  const mode = options?.mode ?? "sync";
+  const byId = new Map<string, T>();
+
+  if (mode === "prepend") {
+    for (const msg of incoming) byId.set(msg.id, msg);
+    for (const msg of existing) byId.set(msg.id, msg);
+  } else {
+    let newestIncomingTime = 0;
+    for (const msg of incoming) {
+      byId.set(msg.id, msg);
+      const ts = new Date(msg.createdAt).getTime();
+      if (ts > newestIncomingTime) newestIncomingTime = ts;
+    }
+
+    for (const msg of existing) {
+      if (byId.has(msg.id)) continue;
+      const msgTs = new Date(msg.createdAt).getTime();
+      const matchedCanonical = incoming.some(
+        (s) =>
+          msg.isOptimistic &&
+          s.senderId === msg.senderId &&
+          (s.content || "") === (msg.content || "") &&
+          Math.abs(new Date(s.createdAt).getTime() - msgTs) < 15000
+      );
+      if (matchedCanonical) continue;
+      if (msg.isOptimistic || msgTs > newestIncomingTime) {
+        byId.set(msg.id, msg);
+      }
+    }
+  }
+
+  return Array.from(byId.values()).sort(
+    (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+  );
+}

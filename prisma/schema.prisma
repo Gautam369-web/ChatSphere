@@ -197,6 +197,7 @@ model Conversation {
   pinnedMessages PinnedMessage[]
 
   @@index([createdAt])
+  @@index([updatedAt(sort: Desc)])
 }
 
 model ConversationMember {
@@ -214,6 +215,7 @@ model ConversationMember {
   @@unique([conversationId, userId])
   @@index([conversationId])
   @@index([userId])
+  @@index([userId, conversationId])
 }
 
 model Message {
@@ -248,6 +250,8 @@ model Message {
   reports      Report[]
 
   @@index([conversationId, createdAt])
+  @@index([conversationId, senderId, createdAt])
+  @@index([conversationId, isPinned])
   @@index([senderId])
   @@index([replyToId])
 }
@@ -265,6 +269,7 @@ model MessageStatus {
   @@unique([messageId, userId])
   @@index([messageId])
   @@index([userId])
+  @@index([userId, status])
 }
 
 model Reaction {

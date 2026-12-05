@@ -65,7 +65,10 @@ export function ChatLayout() {
     activeConversationId,
     setActiveConversationId,
     messages,
+    messageCursors,
+    hasMoreMessages,
     setMessages,
+    syncMessages,
     addMessage,
     updateMessage,
     removeMessage,
@@ -97,6 +100,9 @@ export function ChatLayout() {
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [isInitialConversationsLoading, setIsInitialConversationsLoading] = useState(true);
   const [isLoadingActiveMessages, setIsLoadingActiveMessages] = useState(false);
+  const [isLoadingMoreMessages, setIsLoadingMoreMessages] = useState(false);
+  const [chatSearchQuery, setChatSearchQuery] = useState("");
+  const [searchResults, setSearchResults] = useState<MessageItem[] | null>(null);
   const [editingMessage, setEditingMessage] = useState<MessageItem | null>(null);
   const [isDragOver, setIsDragOver] = useState(false);
   const [isDroppingFiles, setIsDroppingFiles] = useState(false);
@@ -370,8 +376,8 @@ export function ChatLayout() {
             fetch(`/api/conversations/${conv.id}/messages?limit=40`)
               .then((r) => (r.ok ? r.json() : null))
               .then((d) => {
-                if (d?.messages && !useChatStore.getState().messages[conv.id]) {
-                  setMessages(conv.id, d.messages);
+                if (d?.messages) {
+                  syncMessages(conv.id, d.messages, d.nextCursor ?? null);
                 }
               })
               .catch(() => {});
@@ -383,16 +389,18 @@ export function ChatLayout() {
     } finally {
       setIsInitialConversationsLoading(false);
     }
-  }, [setConversations, setActiveConversationId, setMessages]);
+  }, [setConversations, setActiveConversationId, syncMessages]);
 
   useEffect(() => {
     loadConversations();
   }, [loadConversations]);
 
-  // 2. Fetch messages strictly when active conversation ID changes
+  // 2. Fetch messages strictly when active conversation ID changes (merges safely without dropping optimistic/socket msgs)
   useEffect(() => {
     if (!activeConversationId) return;
 
+    setChatSearchQuery("");
+    setSearchResults(null);
     joinConversation(activeConversationId);
     markAsRead(activeConversationId);
     markConversationAsRead(activeConversationId);
@@ -402,11 +410,13 @@ export function ChatLayout() {
     if (!hasCachedMsgs) {
       setIsLoadingActiveMessages(true);
     }
-    fetch(`/api/conversations/${activeConversationId}/messages?limit=50`)
-      .then((res) => res.json())
+    fetch(`/api/conversations/${activeConversationId}/messages?limit=40`)
+      .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (isMounted) {
-          setMessages(activeConversationId, data.messages || []);
+        if (isMounted && data) {
+          syncMessages(activeConversationId, data.messages || [], data.nextCursor ?? null);
+          setIsLoadingActiveMessages(false);
+        } else if (isMounted) {
           setIsLoadingActiveMessages(false);
         }
       })
@@ -470,6 +480,7 @@ export function ChatLayout() {
       voiceDuration: payload.voiceDuration || null,
       isPinned: false,
       isStarred: false,
+      isOptimistic: true,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       sender: currentUser,
@@ -484,34 +495,97 @@ export function ChatLayout() {
     // 2. Instantly push to WebSocket room without waiting for DB roundtrip (<15ms!)
     emitSendMessage(instantMessage, memberIds);
 
-    // 3. Non-blocking asynchronous database persistence
-    fetch(`/api/conversations/${activeConversationId}/messages`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        content: payload.content,
-        type: payload.type,
-        replyToId: payload.replyToId,
-        mediaUrl: payload.mediaUrl,
-        fileName: payload.fileName,
-        fileSize: payload.fileSize,
-        voiceDuration: payload.voiceDuration,
-      }),
-    })
-      .then(async (res) => {
+    // 3. Reliable database persistence with 1 automatic retry so messages never disappear on reload
+    const targetConvId = activeConversationId;
+    const persistPayload = JSON.stringify({
+      content: payload.content,
+      type: payload.type,
+      replyToId: payload.replyToId,
+      mediaUrl: payload.mediaUrl,
+      fileName: payload.fileName,
+      fileSize: payload.fileSize,
+      voiceDuration: payload.voiceDuration,
+    });
+
+    const persistWithRetry = async (attempt = 0) => {
+      try {
+        const res = await fetch(`/api/conversations/${targetConvId}/messages`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: persistPayload,
+        });
         if (res.ok) {
           const data = await res.json();
-          // Silently update temporary client ID with permanent database ID and full replyTo
-          updateMessage(activeConversationId, instantId, {
+          updateMessage(targetConvId, instantId, {
             id: data.message.id,
+            isOptimistic: false,
             replyTo: data.message.replyTo || payload.replyTo || undefined,
           });
+          return;
         }
-      })
-      .catch((err) => {
-        console.error("Background message persist error:", err);
-      });
+        if (res.status >= 500 && attempt === 0) {
+          setTimeout(() => persistWithRetry(1), 800);
+          return;
+        }
+        updateMessage(targetConvId, instantId, { isOptimistic: false });
+      } catch (err) {
+        if (attempt === 0) {
+          setTimeout(() => persistWithRetry(1), 800);
+        } else {
+          console.error("Background message persist error:", err);
+          updateMessage(targetConvId, instantId, { isOptimistic: false });
+        }
+      }
+    };
+    persistWithRetry(0);
   };
+
+  // Load older message history cleanly via cursor pagination
+  const handleLoadMoreMessages = useCallback(async () => {
+    if (!activeConversationId || isLoadingMoreMessages) return;
+    const cursor = messageCursors[activeConversationId];
+    if (!cursor) return;
+
+    setIsLoadingMoreMessages(true);
+    try {
+      const res = await fetch(
+        `/api/conversations/${activeConversationId}/messages?limit=40&cursor=${encodeURIComponent(cursor)}`
+      );
+      if (res.ok) {
+        const data = await res.json();
+        syncMessages(activeConversationId, data.messages || [], data.nextCursor ?? null, true);
+      }
+    } catch (err) {
+      console.error("Failed to load older messages:", err);
+    } finally {
+      setIsLoadingMoreMessages(false);
+    }
+  }, [activeConversationId, isLoadingMoreMessages, messageCursors, syncMessages]);
+
+  // Search messages inside the active conversation via DB + local match
+  useEffect(() => {
+    const q = chatSearchQuery.trim();
+    if (!activeConversationId || !q) {
+      setSearchResults(null);
+      return;
+    }
+    let active = true;
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(
+          `/api/conversations/${activeConversationId}/messages?limit=50&q=${encodeURIComponent(q)}`
+        );
+        if (res.ok && active) {
+          const data = await res.json();
+          setSearchResults(data.messages || []);
+        }
+      } catch {}
+    }, 220);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [activeConversationId, chatSearchQuery]);
 
   // 4. Reactions
   const handleReact = async (messageId: string, emoji: string) => {
@@ -806,11 +880,17 @@ export function ChatLayout() {
                   conversation={activeConversation}
                   onBackMobile={handleBackMobile}
                   onInitiateCall={handleInitiateCall}
+                  searchQuery={chatSearchQuery}
+                  onSearchQueryChange={setChatSearchQuery}
                 />
 
                 <MessageList
-                  messages={activeMessages}
+                  conversationId={activeConversation.id}
+                  messages={searchResults !== null ? searchResults : activeMessages}
                   isLoading={isLoadingActiveMessages}
+                  isLoadingMore={isLoadingMoreMessages}
+                  hasMore={Boolean(searchResults === null && hasMoreMessages[activeConversation.id])}
+                  onLoadMore={handleLoadMoreMessages}
                   currentUser={currentUser}
                   isGroup={activeConversation.isGroup}
                   onReply={(msg) => setReplyingTo(msg)}
@@ -831,12 +911,12 @@ export function ChatLayout() {
                 />
               </>
             ) : (
-              <div className="flex-1 flex flex-col items-center justify-center text-center p-6 bg-slate-950/70">
-                <div className="w-16 h-16 rounded-3xl bg-indigo-600/10 border border-indigo-500/20 text-indigo-400 flex items-center justify-center mb-4 shadow-xl">
+              <div className="flex-1 flex flex-col items-center justify-center text-center p-6 bg-slate-50 dark:bg-slate-950/70">
+                <div className="w-16 h-16 rounded-3xl bg-indigo-600/10 border border-indigo-500/20 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mb-4 shadow-xl">
                   <MessageSquare className="w-8 h-8" />
                 </div>
-                <h3 className="text-xl font-bold text-white">Select a conversation</h3>
-                <p className="text-sm text-slate-400 mt-1 max-w-sm">
+                <h3 className="text-xl font-bold text-slate-900 dark:text-white">Select a conversation</h3>
+                <p className="text-sm text-slate-600 dark:text-slate-400 mt-1 max-w-sm">
                   Choose a chat from the sidebar or click the plus button to start a new direct message or group channel.
                 </p>
                 <button

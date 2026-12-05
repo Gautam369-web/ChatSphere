@@ -15,7 +15,9 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
   const { id: conversationId } = await context.params;
   const { searchParams } = new URL(req.url);
   const cursor = searchParams.get("cursor");
-  const limit = parseInt(searchParams.get("limit") || "30", 10);
+  const q = searchParams.get("q")?.trim() || "";
+  const rawLimit = parseInt(searchParams.get("limit") || "40", 10);
+  const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(rawLimit, 1), 100) : 40;
 
   try {
     // Verify membership
@@ -40,6 +42,13 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
     const messages = await prisma.message.findMany({
       where: {
         conversationId,
+        ...(q && {
+          deletedAt: null,
+          OR: [
+            { content: { contains: q, mode: "insensitive" } },
+            { fileName: { contains: q, mode: "insensitive" } },
+          ],
+        }),
         // Exclude messages deleted for this user
         NOT: {
           deletedFor: {
@@ -52,7 +61,7 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
         cursor: { id: cursor },
         skip: 1,
       }),
-      orderBy: { createdAt: "desc" },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       include: {
         sender: {
           select: {
@@ -102,8 +111,8 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
 
     let nextCursor: string | null = null;
     if (messages.length > limit) {
-      const nextItem = messages.pop();
-      nextCursor = nextItem?.id || null;
+      messages.pop(); // drop extra lookahead row; cursor is the oldest row actually returned
+      nextCursor = messages[messages.length - 1]?.id || null;
     }
 
     // Return messages in chronological ascending order with resolved tick status

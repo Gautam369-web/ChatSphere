@@ -46,7 +46,7 @@ export function ConversationList({
   const {
     conversations,
     setConversations,
-    setMessages,
+    syncMessages,
     upsertConversation,
     removeConversation,
     setActiveConversationId,
@@ -134,7 +134,7 @@ export function ConversationList({
         const msgRes = await fetch(`/api/conversations/${activeConversationId}/messages?limit=50`);
         if (msgRes.ok) {
           const msgData = await msgRes.json();
-          setMessages(activeConversationId, msgData.messages || []);
+          syncMessages(activeConversationId, msgData.messages || [], msgData.nextCursor ?? null);
         }
       }
     } catch (err) {

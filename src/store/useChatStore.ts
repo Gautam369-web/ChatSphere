@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { ConversationItem, MessageItem, UserSummary } from "@/types";
+import { mergeChronologicalMessages } from "@/lib/utils";
 
 export interface ActiveCallState {
   caller: {
@@ -18,6 +19,8 @@ interface ChatStore {
   conversations: ConversationItem[];
   activeConversationId: string | null;
   messages: Record<string, MessageItem[]>; // conversationId -> messages
+  messageCursors: Record<string, string | null>;
+  hasMoreMessages: Record<string, boolean>;
   onlineUsers: Set<string>;
   userLastSeen: Record<string, string>;
   presenceSynced: boolean;
@@ -32,6 +35,12 @@ interface ChatStore {
   upsertConversation: (conversation: ConversationItem) => void;
   setActiveConversationId: (id: string | null) => void;
   setMessages: (conversationId: string, messages: MessageItem[]) => void;
+  syncMessages: (
+    conversationId: string,
+    messages: MessageItem[],
+    nextCursor?: string | null,
+    prepend?: boolean
+  ) => void;
   addMessage: (conversationId: string, message: MessageItem) => void;
   updateMessage: (conversationId: string, messageId: string, updates: Partial<MessageItem>) => void;
   removeMessage: (conversationId: string, messageId: string) => void;
@@ -53,6 +62,8 @@ export const useChatStore = create<ChatStore>((set, get) => ({
   conversations: [],
   activeConversationId: null,
   messages: {},
+  messageCursors: {},
+  hasMoreMessages: {},
   onlineUsers: new Set(),
   userLastSeen: {},
   presenceSynced: false,
@@ -99,6 +110,30 @@ export const useChatStore = create<ChatStore>((set, get) => ({
         [conversationId]: messages,
       },
     })),
+
+  syncMessages: (conversationId, incoming, nextCursor, prepend = false) =>
+    set((state) => {
+      const existing = state.messages[conversationId] || [];
+      const merged = mergeChronologicalMessages(existing, incoming, {
+        mode: prepend ? "prepend" : "sync",
+      });
+      return {
+        messages: {
+          ...state.messages,
+          [conversationId]: merged,
+        },
+        ...(nextCursor !== undefined && {
+          messageCursors: {
+            ...state.messageCursors,
+            [conversationId]: nextCursor,
+          },
+          hasMoreMessages: {
+            ...state.hasMoreMessages,
+            [conversationId]: Boolean(nextCursor),
+          },
+        }),
+      };
+    }),
 
   addMessage: (conversationId, message) =>
     set((state) => {

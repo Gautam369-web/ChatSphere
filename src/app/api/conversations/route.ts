@@ -40,6 +40,11 @@ export async function GET() {
           },
         },
         messages: {
+          where: {
+            NOT: {
+              deletedFor: { has: userId },
+            },
+          },
           take: 1,
           orderBy: { createdAt: "desc" },
           include: {
@@ -80,38 +85,23 @@ export async function GET() {
       orderBy: { updatedAt: "desc" },
     });
 
-    // Calculate unread counts in a single batch query instead of N+1 per-conversation counts
-    const convLastReadMap = new Map<string, number>();
-    let minLastRead = new Date();
-    const convIds: string[] = [];
-
-    for (const conv of conversations) {
-      convIds.push(conv.id);
-      const myMember = conv.members.find((m) => m.userId === userId);
-      const lr = myMember?.lastReadAt ? new Date(myMember.lastReadAt) : new Date(0);
-      convLastReadMap.set(conv.id, lr.getTime());
-      if (lr < minLastRead) minLastRead = lr;
-    }
-
+    // Aggregate unread counts directly in PostgreSQL via indexed GROUP BY (avoids scanning full history in JS)
     const unreadCountsMap = new Map<string, number>();
-    if (convIds.length > 0) {
-      const recentUnreadCandidates = await prisma.message.findMany({
-        where: {
-          conversationId: { in: convIds },
-          createdAt: { gt: minLastRead },
-          senderId: { not: userId },
-        },
-        select: {
-          conversationId: true,
-          createdAt: true,
-        },
-      });
-
-      for (const msg of recentUnreadCandidates) {
-        const threshold = convLastReadMap.get(msg.conversationId) ?? 0;
-        if (msg.createdAt.getTime() > threshold) {
-          unreadCountsMap.set(msg.conversationId, (unreadCountsMap.get(msg.conversationId) || 0) + 1);
-        }
+    if (conversations.length > 0) {
+      const unreadRows = await prisma.$queryRaw<Array<{ conversationId: string; unread: bigint }>>`
+        SELECT m."conversationId", COUNT(*)::bigint AS unread
+        FROM "Message" m
+        INNER JOIN "ConversationMember" cm
+          ON cm."conversationId" = m."conversationId"
+         AND cm."userId" = ${userId}
+        WHERE m."senderId" <> ${userId}
+          AND m."createdAt" > cm."lastReadAt"
+          AND m."deletedAt" IS NULL
+          AND NOT (${userId} = ANY(m."deletedFor"))
+        GROUP BY m."conversationId"
+      `;
+      for (const row of unreadRows) {
+        unreadCountsMap.set(row.conversationId, Number(row.unread));
       }
     }
 
