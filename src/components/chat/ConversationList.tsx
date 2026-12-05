@@ -317,7 +317,8 @@ export function ConversationList({
       <div className="p-3.5 sm:p-4 border-b border-slate-200 dark:border-slate-800/70 flex flex-col gap-2.5 shrink-0">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2 text-balance">
-            Messages
+            <img src="/icons/logo.png" alt="ChatSphere" className="size-6 object-contain shrink-0 !outline-none" />
+            <span>Messages</span>
             <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium tabular-nums">
               {conversations.length}
             </span>

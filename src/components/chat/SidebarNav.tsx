@@ -39,7 +39,12 @@ export function SidebarNav({ currentTab, onTabChange, unreadTotal, isChatOpen }:
       {/* 1. Desktop Vertical Navigation Sidebar */}
       <aside className="hidden md:flex md:w-20 bg-slate-100/80 dark:bg-slate-950/90 border-r border-slate-200 dark:border-slate-800/60 flex-col items-center py-5 justify-between select-none z-20 shrink-0 h-full transition-colors duration-200">
         {/* Top Logo & Avatar */}
-        <div className="flex flex-col items-center gap-6">
+        <div className="flex flex-col items-center gap-5">
+          <img
+            src="/icons/logo.png"
+            alt="ChatSphere"
+            className="size-8 object-contain !outline-none"
+          />
           <button
             type="button"
             onClick={() => onTabChange("settings")}

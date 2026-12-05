@@ -197,9 +197,11 @@ export default function RegisterPage() {
         <div className="bg-white dark:bg-slate-900 p-6 sm:p-8 rounded-3xl shadow-xl border border-slate-200/90 dark:border-slate-800">
           {/* Logo & Header */}
           <div className="flex flex-col items-center text-center mb-6">
-            <div className="size-14 rounded-2xl bg-indigo-600 flex items-center justify-center shadow-sm mb-3">
-              <MessageSquare className="w-7 h-7 text-white" aria-hidden="true" />
-            </div>
+            <img
+              src="/icons/logo.png"
+              alt="ChatSphere"
+              className="size-14 object-contain mb-3 !outline-none"
+            />
             <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white text-balance">
               {step === 1 ? "Create Account" : "Verify Your Email"}
             </h1>

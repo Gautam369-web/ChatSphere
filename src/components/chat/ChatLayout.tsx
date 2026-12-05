@@ -989,9 +989,11 @@ export function ChatLayout() {
               </>
             ) : (
               <div className="flex-1 flex flex-col items-center justify-center text-center p-6 bg-slate-50 dark:bg-slate-950/70">
-                <div className="w-16 h-16 rounded-3xl bg-indigo-600/10 border border-indigo-500/20 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mb-4 shadow-xl">
-                  <MessageSquare className="w-8 h-8" />
-                </div>
+                <img
+                  src="/icons/logo.png"
+                  alt="ChatSphere"
+                  className="size-16 object-contain mb-4 !outline-none"
+                />
                 <h3 className="text-xl font-bold text-slate-900 dark:text-white">Select a conversation</h3>
                 <p className="text-sm text-slate-600 dark:text-slate-400 mt-1 max-w-sm">
                   Choose a chat from the sidebar or click the plus button to start a new direct message or group channel.

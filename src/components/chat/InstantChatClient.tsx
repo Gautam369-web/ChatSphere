@@ -711,9 +711,11 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
           </div>
 
           <div className="text-center space-y-2.5">
-            <div className="size-14 mx-auto rounded-2xl bg-emerald-600 flex items-center justify-center shadow-sm">
-              <Sparkles className="w-7 h-7 text-white" aria-hidden="true" />
-            </div>
+            <img
+              src="/icons/logo.png"
+              alt="ChatSphere"
+              className="size-14 mx-auto object-contain !outline-none"
+            />
             <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white text-balance">
               Instant Chat by ID
             </h1>
@@ -1089,9 +1091,11 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
         {messages.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center text-center p-3 sm:p-6">
             <div className="w-full max-w-xs sm:max-w-sm bg-white/95 dark:bg-[#1f2c34]/95 border border-slate-200/80 dark:border-slate-700/80 rounded-3xl p-5 sm:p-6 shadow-xl space-y-4">
-              <div className="w-12 h-12 mx-auto rounded-2xl bg-emerald-600/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center ring-1 ring-emerald-500/25">
-                <MessageSquare className="w-6 h-6" />
-              </div>
+              <img
+                src="/icons/logo.png"
+                alt="ChatSphere"
+                className="size-12 mx-auto object-contain !outline-none"
+              />
 
               <div className="space-y-1.5">
                 <h3 className="text-base font-bold text-slate-900 dark:text-white">
