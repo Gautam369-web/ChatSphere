@@ -68,7 +68,7 @@ export function MessageList({
   };
 
   return (
-    <div className="relative flex-1 overflow-hidden whatsapp-doodle-bg transition-colors duration-200">
+    <div className="relative flex-1 min-h-0 overflow-hidden whatsapp-doodle-bg transition-colors duration-200">
       <div
         ref={containerRef}
         onScroll={handleScroll}

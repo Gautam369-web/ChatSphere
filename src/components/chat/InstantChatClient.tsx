@@ -130,6 +130,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
   const [lightboxMedia, setLightboxMedia] = useState<InstantMessage | null>(null);
   const [replyingTo, setReplyingTo] = useState<InstantMessage | null>(null);
   const [showMenu, setShowMenu] = useState(false);
+  const [showParticipants, setShowParticipants] = useState(false);
   const [isRecordingVoice, setIsRecordingVoice] = useState(false);
   const [recordingSeconds, setRecordingSeconds] = useState(0);
   const [playingAudioId, setPlayingAudioId] = useState<string | null>(null);
@@ -277,6 +278,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
       setAttachmentError(null);
       setIsDragOver(false);
       setLightboxMedia(null);
+      setShowParticipants(false);
       setErrorMsg("The admin ended this instant chat room.");
       if (typeof window !== "undefined") {
         sessionStorage.removeItem("chatsphere_instant_active_room");
@@ -602,6 +604,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
     setAttachmentError(null);
     setIsDragOver(false);
     setLightboxMedia(null);
+    setShowParticipants(false);
     if (typeof window !== "undefined") {
       sessionStorage.removeItem("chatsphere_instant_active_room");
       window.history.replaceState(null, "", "/instant");
@@ -611,8 +614,8 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
   // Joining / Reconnecting Skeleton State
   if (!activeRoomId && isJoining) {
     return (
-      <div className="h-[100dvh] w-full flex flex-col bg-slate-100 dark:bg-[#0b141a]">
-        <header className="px-3 sm:px-5 py-2.5 bg-white dark:bg-[#1f2c34] border-b border-slate-200 dark:border-slate-800/80 flex items-center justify-between gap-2 shrink-0">
+      <div className="fixed inset-0 w-full flex flex-col overflow-hidden bg-slate-100 dark:bg-[#0b141a]">
+        <header className="px-3 sm:px-5 py-2.5 bg-white dark:bg-[#111b21] border-b border-slate-200 dark:border-slate-800/80 flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <Skeleton className="w-10 h-10 rounded-full shrink-0" />
             <div className="space-y-1.5">
@@ -625,7 +628,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
             <Skeleton className="h-9 w-9 rounded-xl" />
           </div>
         </header>
-        <div className="flex-1 overflow-hidden whatsapp-doodle-bg">
+        <div className="flex-1 min-h-0 overflow-hidden whatsapp-doodle-bg">
           <MessageListSkeleton />
         </div>
       </div>
@@ -635,7 +638,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
   // Entry Screen (Create or Join by ID without Login)
   if (!activeRoomId) {
     return (
-      <div className="min-h-screen w-full flex items-center justify-center p-4 sm:p-6 bg-slate-50 dark:bg-[#0b141a] relative overflow-y-auto">
+      <div className="min-h-[100dvh] w-full flex items-center justify-center p-4 sm:p-6 bg-slate-50 dark:bg-[#0b141a] relative overflow-y-auto">
         <div className="w-full max-w-md bg-white dark:bg-[#111b21] border border-slate-200/90 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl shadow-slate-900/5 dark:shadow-black/40 space-y-6">
           <div className="flex items-center justify-between gap-2">
             <Link
@@ -847,7 +850,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
       onDragOver={handleRoomDragOver}
       onDragLeave={handleRoomDragLeave}
       onDrop={handleRoomDrop}
-      className="relative flex flex-col h-screen h-[100dvh] w-full overflow-hidden overflow-x-hidden bg-slate-100 dark:bg-slate-950 select-none"
+      className="fixed inset-0 flex flex-col w-full overflow-hidden bg-slate-100 dark:bg-[#0b141a] select-none"
     >
       <DropzoneOverlay visible={isDragOver} accent="emerald" />
       <MediaLightbox
@@ -857,64 +860,75 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
         onClose={() => setLightboxMedia(null)}
       />
       {/* Sticky WhatsApp-Style Header */}
-      <header className="h-16 px-3 sm:px-4 border-b border-slate-200 dark:border-slate-800/60 bg-white/95 dark:bg-slate-950/95 backdrop-blur-xl flex items-center justify-between gap-2 z-30 shrink-0">
-        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+      <header className="h-15 sm:h-16 px-2.5 sm:px-4 border-b border-slate-200 dark:border-slate-800/80 bg-white/95 dark:bg-[#111b21]/95 backdrop-blur-xl flex items-center justify-between gap-1.5 z-30 shrink-0">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
           <button
             type="button"
             onClick={handleLeaveRoom}
-            className="min-h-[40px] min-w-[40px] -ml-1 flex items-center justify-center rounded-xl text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
+            className="min-h-[38px] min-w-[38px] -ml-1 flex items-center justify-center rounded-xl text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
             title="Leave room"
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
 
-          <div className="w-10 h-10 rounded-full bg-emerald-600 text-white flex items-center justify-center font-bold text-sm shrink-0">
-            <Hash className="w-5 h-5" />
-          </div>
-
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2 min-w-0">
-              <h2 className="text-sm font-bold text-slate-900 dark:text-white font-mono truncate tabular-nums">
-                ID: {activeRoomId}
-              </h2>
-              {isAdmin && (
-                <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 font-bold uppercase shrink-0">
-                  Admin
-                </span>
-              )}
+          <button
+            type="button"
+            onClick={() => setShowParticipants((v) => !v)}
+            className="flex items-center gap-2.5 min-w-0 flex-1 text-left rounded-xl py-1 pr-1 hover:bg-slate-100/70 dark:hover:bg-slate-800/50 transition-colors cursor-pointer"
+            title="View online participants"
+          >
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-emerald-600 text-white flex items-center justify-center font-bold text-sm shrink-0 shadow-sm">
+              <Hash className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-              {typingNames.length > 0 ? (
-                <span className="text-emerald-600 dark:text-emerald-400 italic font-medium">
-                  {typingNames.join(", ")} typing...
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 tabular-nums max-w-full truncate">
-                  <Users className="w-3 h-3 shrink-0" />
-                  <span className="truncate">
-                    {participants.length} online ({participants.map((p) => p.name).join(", ") || adminName})
+
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <h2 className="text-sm font-bold text-slate-900 dark:text-white font-mono truncate tabular-nums">
+                  {activeRoomId}
+                </h2>
+                {isAdmin && (
+                  <span className="text-[9.5px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 font-bold uppercase shrink-0">
+                    Admin
                   </span>
-                </span>
-              )}
-            </p>
-          </div>
+                )}
+              </div>
+              <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 truncate">
+                {typingNames.length > 0 ? (
+                  <span className="text-emerald-600 dark:text-emerald-400 italic font-medium">
+                    {typingNames.join(", ")} typing...
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 tabular-nums max-w-full truncate">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                    <span>{participants.length || 1} online</span>
+                    <span className="hidden sm:inline truncate text-slate-400 dark:text-slate-500">
+                      • {participants.map((p) => p.name).join(", ") || adminName}
+                    </span>
+                    <span className="sm:hidden text-slate-400 dark:text-slate-500">
+                      • Tap for list
+                    </span>
+                  </span>
+                )}
+              </p>
+            </div>
+          </button>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
           <button
             type="button"
             onClick={handleCopyId}
-            className="min-h-[40px] px-3 rounded-xl bg-emerald-600/15 hover:bg-emerald-600/25 text-emerald-700 dark:text-emerald-300 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="min-h-[38px] min-w-[38px] sm:px-3 rounded-xl bg-emerald-600/15 hover:bg-emerald-600/25 text-emerald-700 dark:text-emerald-300 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
             title="Copy Room ID"
           >
-            {copiedId ? <Check className="w-3.5 h-3.5 shrink-0" /> : <Copy className="w-3.5 h-3.5 shrink-0" />}
+            {copiedId ? <Check className="w-4 h-4 shrink-0" /> : <Copy className="w-4 h-4 shrink-0" />}
             <span className="hidden sm:inline">{copiedId ? "Copied ID" : "Copy ID"}</span>
           </button>
 
           <button
             type="button"
             onClick={handleCopyLink}
-            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
+            className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
             title="Copy Share Link"
           >
             {copiedLink ? <Check className="w-4 h-4 text-emerald-500" /> : <Share2 className="w-4 h-4" />}
@@ -924,7 +938,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
             <button
               type="button"
               onClick={() => setShowMenu(!showMenu)}
-              className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
               title="Room options"
             >
               <MoreVertical className="w-4 h-4" />
@@ -973,35 +987,72 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
         </div>
       </header>
 
+      {/* Expandable Online Participants Bar */}
+      {showParticipants && (
+        <div className="px-3 sm:px-4 py-2 bg-white/95 dark:bg-[#111b21]/95 border-b border-slate-200 dark:border-slate-800/80 flex items-center gap-2 overflow-x-auto no-scrollbar shrink-0 z-20">
+          <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 shrink-0 flex items-center gap-1">
+            <Users className="w-3.5 h-3.5 text-emerald-500" />
+            Online:
+          </span>
+          {(participants.length > 0 ? participants : [{ id: guestId, name: displayName || adminName, isAdmin }]).map(
+            (p) => (
+              <span
+                key={p.id}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-[#202c33] text-xs font-medium text-slate-800 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700/60 shrink-0"
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                <span className="max-w-[120px] truncate">{p.name}</span>
+                {p.isAdmin && (
+                  <span className="text-[9px] font-bold uppercase text-emerald-600 dark:text-emerald-400">
+                    Admin
+                  </span>
+                )}
+              </span>
+            )
+          )}
+        </div>
+      )}
+
       {/* Message Stream */}
-      <div className="flex-1 overflow-y-auto whatsapp-doodle-bg px-2 sm:px-4 py-3">
+      <div className="flex-1 min-h-0 overflow-y-auto whatsapp-doodle-bg px-2.5 sm:px-4 py-3">
         {messages.length === 0 ? (
-          <div className="h-full flex flex-col items-center justify-center text-center p-6">
-            <div className="bg-white/90 dark:bg-[#1f2c34]/95 border border-slate-200 dark:border-slate-700/80 rounded-2xl p-5 max-w-sm shadow-lg space-y-3">
-              <p className="text-sm font-bold text-slate-900 dark:text-white">
-                Instant Room Ready!
-              </p>
-              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                Share Room ID <strong className="font-mono text-emerald-600 dark:text-emerald-400">{activeRoomId}</strong> or the invite link so others can join immediately without logging in.
-              </p>
-              <div className="flex items-center justify-center gap-2 pt-1">
+          <div className="h-full flex flex-col items-center justify-center text-center p-3 sm:p-6">
+            <div className="w-full max-w-xs sm:max-w-sm bg-white/95 dark:bg-[#1f2c34]/95 border border-slate-200/80 dark:border-slate-700/80 rounded-3xl p-5 sm:p-6 shadow-xl space-y-4">
+              <div className="w-12 h-12 mx-auto rounded-2xl bg-emerald-600/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center ring-1 ring-emerald-500/25">
+                <MessageSquare className="w-6 h-6" />
+              </div>
+
+              <div className="space-y-1.5">
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                  Instant Room Ready
+                </h3>
+                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                  Share Room ID <strong className="font-mono text-emerald-600 dark:text-emerald-400">#{activeRoomId}</strong> or the invite link so anyone can join cleanly.
+                </p>
+              </div>
+
+              <div className="flex items-center justify-center gap-2 pt-0.5">
                 <button
                   type="button"
                   onClick={handleCopyId}
-                  className="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                  className="flex-1 min-h-[40px] px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-sm"
                 >
-                  {copiedId ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copiedId ? <Check className="w-3.5 h-3.5 shrink-0" /> : <Copy className="w-3.5 h-3.5 shrink-0" />}
                   <span>{copiedId ? "Copied!" : "Copy ID"}</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleCopyLink}
-                  className="px-3 py-1.5 rounded-xl bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                  className="flex-1 min-h-[40px] px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-700/80 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                 >
-                  <Share2 className="w-3.5 h-3.5" />
-                  <span>{copiedLink ? "Link Copied!" : "Copy Link"}</span>
+                  {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" /> : <Share2 className="w-3.5 h-3.5 shrink-0" />}
+                  <span>{copiedLink ? "Copied!" : "Copy Link"}</span>
                 </button>
               </div>
+
+              <p className="text-[11px] text-slate-400 dark:text-slate-500">
+                Send a message, picture, document, or folder below
+              </p>
             </div>
           </div>
         ) : (
@@ -1209,7 +1260,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
       </div>
 
       {/* Bottom Input Bar */}
-      <div className="w-full min-w-0 p-2.5 sm:p-3 pb-[max(0.625rem,env(safe-area-inset-bottom))] border-t border-slate-200 dark:border-slate-800/60 bg-white/95 dark:bg-slate-950/90 backdrop-blur-xl shrink-0">
+      <div className="w-full min-w-0 px-2.5 sm:px-4 py-2 sm:py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] border-t border-slate-200 dark:border-slate-800/80 bg-white/95 dark:bg-[#111b21]/95 backdrop-blur-xl shrink-0">
         {replyingTo && (
           <div className="mb-2 p-2 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 text-xs">
             <div className="truncate min-w-0 flex-1">
@@ -1290,9 +1341,9 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
               placeholder={
                 stagedAttachments.length > 0
                   ? "Add a caption (optional)..."
-                  : "Type a message or drop files & folders..."
+                  : "Message or drop files..."
               }
-              className="flex-1 min-w-0 min-h-[42px] bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl py-2.5 px-4 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+              className="flex-1 min-w-0 min-h-[42px] bg-slate-100 dark:bg-[#202c33] border border-slate-200/80 dark:border-slate-700/60 rounded-full py-2.5 px-4 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-emerald-500 select-text"
             />
 
             {text.trim() || stagedAttachments.length > 0 ? (
