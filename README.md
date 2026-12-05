@@ -241,3 +241,6 @@ This starts:
 | `CLOUDINARY_API_SECRET`| *(Optional)* Cloudinary API Secret | Found in Cloudinary dashboard |
 | `SENDGRID_API_KEY` | *(Optional)* SendGrid API Key for reset emails | Found in Twilio SendGrid |
 | `EMAIL_FROM` | *(Optional)* Sender address for emails | `noreply@chatsphere.io` |
+| `METERED_DOMAIN` / `METERED_SECRET_KEY` | *(Optional)* Metered dynamic WebRTC TURN relay credentials | `yourapp.metered.live` |
+| `CLOUDFLARE_TURN_TOKEN_ID` / `CLOUDFLARE_TURN_API_TOKEN` | *(Optional)* Cloudflare Calls TURN relay API credentials | From Cloudflare Dashboard |
+| `TURN_URL` / `TURN_USERNAME` / `TURN_CREDENTIAL` | *(Optional)* Static TURN server URL(s) for NAT traversal | `turn:host:3478,turns:host:443` |

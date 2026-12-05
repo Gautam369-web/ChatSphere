@@ -303,6 +303,17 @@ io.on("connection", (socket) => {
     });
   });
 
+  // Fallback media relay for NAT/firewall-blocked WebRTC connections
+  socket.on("call_media_relay", ({ to, kind, data, sampleRate }) => {
+    if (!to || !kind) return;
+    io.to(`user:${to}`).volatile.emit("call_media_relay", {
+      from: userId,
+      kind,
+      data,
+      sampleRate,
+    });
+  });
+
   socket.on("call_accept", ({ to, answer }) => {
     if (!to) return;
     pendingCallSignals.delete(`${to}->${userId}`);

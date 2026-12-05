@@ -330,6 +330,12 @@ export function useSocket() {
       }
     });
 
+    socket.on("call_media_relay", (payload: any) => {
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("chatsphere:call_media_relay", { detail: payload }));
+      }
+    });
+
     return () => {
       // Keep persistent singleton across page switches unless unauthenticated
     };
@@ -490,6 +496,18 @@ export function useSocket() {
     (socketInstance || socketRef.current)?.emit("call_request_pending", { callerId });
   }, []);
 
+  const sendCallMediaRelay = useCallback(
+    (to: string, kind: "relay_start" | "audio" | "video", data?: ArrayBuffer | null, sampleRate?: number) => {
+      (socketInstance || socketRef.current)?.volatile.emit("call_media_relay", {
+        to,
+        kind,
+        data: data || null,
+        sampleRate,
+      });
+    },
+    []
+  );
+
   return useMemo(
     () => ({
       socket: socket || socketInstance || socketRef.current,
@@ -510,6 +528,7 @@ export function useSocket() {
       acceptCall,
       rejectCall,
       requestPendingCallSignals,
+      sendCallMediaRelay,
     }),
     [
       joinConversation,
@@ -529,6 +548,7 @@ export function useSocket() {
       acceptCall,
       rejectCall,
       requestPendingCallSignals,
+      sendCallMediaRelay,
     ]
   );
 }

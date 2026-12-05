@@ -7,6 +7,13 @@ import { useChatStore } from "@/store/useChatStore";
 import { useSocket } from "@/hooks/useSocket";
 import { callSounds } from "@/lib/callSounds";
 import {
+  captureVideoFrameJpeg,
+  downsampleFloat32ToInt16,
+  int16BytesToFloat32,
+  normalizeBinaryPayload,
+  TARGET_RELAY_SAMPLE_RATE,
+} from "@/lib/callRelay";
+import {
   Phone,
   PhoneOff,
   Mic,
@@ -72,7 +79,7 @@ async function resolveIceConfiguration(): Promise<RTCConfiguration> {
 
 export function CallModal() {
   const { activeCall, setActiveCall } = useChatStore();
-  const { acceptCall, rejectCall, endCall, sendCallSignal, requestPendingCallSignals } = useSocket();
+  const { acceptCall, rejectCall, endCall, sendCallSignal, requestPendingCallSignals, sendCallMediaRelay } = useSocket();
 
   const [callDuration, setCallDuration] = useState(0);
   const [isMuted, setIsMuted] = useState(false);
@@ -83,6 +90,8 @@ export function CallModal() {
   const [isScreenSharing, setIsScreenSharing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [iceStatus, setIceStatus] = useState<"idle" | "connecting" | "connected" | "reconnecting" | "failed">("idle");
+  const [isRelayFallback, setIsRelayFallback] = useState(false);
+  const [relayRemoteVideoUrl, setRelayRemoteVideoUrl] = useState<string | null>(null);
   const [hasRemoteVideo, setHasRemoteVideo] = useState(false);
   const [facingMode, setFacingMode] = useState<"user" | "environment">("user");
 
@@ -114,15 +123,30 @@ export function CallModal() {
   const signalChainRef = useRef<Promise<void>>(Promise.resolve());
   const activeCallRef = useRef(activeCall);
   activeCallRef.current = activeCall;
+  const relayCaptureCtxRef = useRef<AudioContext | null>(null);
+  const relayProcessorRef = useRef<ScriptProcessorNode | null>(null);
+  const relayPlayCtxRef = useRef<AudioContext | null>(null);
+  const relayNextPlayTimeRef = useRef(0);
+  const relayVideoCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const prevRelayUrlRef = useRef<string | null>(null);
+  const isMutedRef = useRef(isMuted);
+  isMutedRef.current = isMuted;
+  const isVideoOffRef = useRef(isVideoOff);
+  isVideoOffRef.current = isVideoOff;
+  const isSpeakerMutedRef = useRef(isSpeakerMuted);
+  isSpeakerMutedRef.current = isSpeakerMuted;
 
   const isIncoming = activeCall?.status === "incoming";
   const isAccepted = activeCall?.status === "connected";
-  const isMediaConnected = isAccepted && iceStatus === "connected";
+  const isP2PConnected = iceStatus === "connected";
+  const isMediaConnected = isAccepted && (isP2PConnected || isRelayFallback);
   const isVideoCall = activeCall?.callType === "video";
   const localHasActiveVideo = Boolean(
     localStream?.getVideoTracks().some((t) => t.readyState === "live" && t.enabled) && !isVideoOff
   );
-  const showVideoLayout = Boolean(isVideoCall || hasRemoteVideo || localHasActiveVideo);
+  const showVideoLayout = Boolean(isVideoCall || hasRemoteVideo || relayRemoteVideoUrl || localHasActiveVideo);
+  const showVideoLayoutRef = useRef(showVideoLayout);
+  showVideoLayoutRef.current = showVideoLayout;
 
   // Pre-warm ICE/TURN config on mount
   useEffect(() => {
@@ -154,6 +178,27 @@ export function CallModal() {
     setLocalStream(null);
     setRemoteStream(null);
     setHasRemoteVideo(false);
+    setIsRelayFallback(false);
+    if (prevRelayUrlRef.current) {
+      URL.revokeObjectURL(prevRelayUrlRef.current);
+      prevRelayUrlRef.current = null;
+    }
+    setRelayRemoteVideoUrl(null);
+    if (relayProcessorRef.current) {
+      try {
+        relayProcessorRef.current.disconnect();
+      } catch {}
+      relayProcessorRef.current = null;
+    }
+    if (relayCaptureCtxRef.current) {
+      relayCaptureCtxRef.current.close().catch(() => {});
+      relayCaptureCtxRef.current = null;
+    }
+    if (relayPlayCtxRef.current) {
+      relayPlayCtxRef.current.close().catch(() => {});
+      relayPlayCtxRef.current = null;
+    }
+    relayNextPlayTimeRef.current = 0;
     setIsMuted(false);
     setIsVideoOff(false);
     setIsSpeakerMuted(false);
@@ -248,35 +293,191 @@ export function CallModal() {
     [sendCallSignal]
   );
 
-  // Auto ICE-restart watchdog (caller triggers restart at 7s; shows clear TURN diagnostic at 14s)
+  // Auto ICE-restart & Automatic Socket.IO Media Relay Fallback across NAT/firewalls
   useEffect(() => {
-    if (!isAccepted || iceStatus === "connected") return;
+    if (!isAccepted || isP2PConnected) {
+      if (isP2PConnected && isRelayFallback) {
+        setIsRelayFallback(false);
+        setRelayRemoteVideoUrl(null);
+      }
+      return;
+    }
+
+    if (iceStatus === "failed") {
+      setIsRelayFallback(true);
+      setErrorMessage(null);
+      const current = useChatStore.getState().activeCall || activeCallRef.current;
+      if (current) sendCallMediaRelay(current.caller.id, "relay_start");
+      return;
+    }
+
+    const relayTimer = setTimeout(() => {
+      const pc = pcRef.current;
+      if (pc && (pc.iceConnectionState === "connected" || pc.iceConnectionState === "completed")) return;
+      setIsRelayFallback(true);
+      setErrorMessage(null);
+      const current = useChatStore.getState().activeCall || activeCallRef.current;
+      if (current) sendCallMediaRelay(current.caller.id, "relay_start");
+    }, 6000);
 
     const restartTimer = setTimeout(() => {
       const pc = pcRef.current;
       if (!pc || pc.iceConnectionState === "connected" || pc.iceConnectionState === "completed") return;
       if (isCallerRef.current) {
-        triggerIceRestart("Slow network — retrying peer connection...");
+        triggerIceRestart();
       }
-    }, 7000);
-
-    const diagTimer = setTimeout(() => {
-      const pc = pcRef.current;
-      if (!pc || pc.iceConnectionState === "connected" || pc.iceConnectionState === "completed") return;
-      if (candidateStatsRef.current.relay === 0) {
-        setErrorMessage(
-          "Direct peer connection blocked by mobile/Wi-Fi NAT (no TURN relay configured). Try same Wi-Fi or configure TURN env keys."
-        );
-      } else {
-        setErrorMessage("Network connection stalled. Tap Retry below.");
-      }
-    }, 15000);
+    }, 7500);
 
     return () => {
+      clearTimeout(relayTimer);
       clearTimeout(restartTimer);
-      clearTimeout(diagTimer);
     };
-  }, [isAccepted, iceStatus, triggerIceRestart]);
+  }, [isAccepted, isP2PConnected, isRelayFallback, iceStatus, sendCallMediaRelay, triggerIceRestart]);
+
+  // Relay streaming sender loops (runs ONLY when WebRTC P2P couldn't connect directly)
+  useEffect(() => {
+    if (!isRelayFallback || !isAccepted || isP2PConnected || !activeCall?.caller?.id) {
+      if (relayProcessorRef.current) {
+        try {
+          relayProcessorRef.current.disconnect();
+        } catch {}
+        relayProcessorRef.current = null;
+      }
+      if (relayCaptureCtxRef.current) {
+        relayCaptureCtxRef.current.close().catch(() => {});
+        relayCaptureCtxRef.current = null;
+      }
+      return;
+    }
+
+    const peerId = activeCall.caller.id;
+
+    // 1. Microphone PCM relay loop
+    if (localStream && localStream.getAudioTracks().length > 0 && typeof window !== "undefined") {
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (AudioCtx) {
+        try {
+          const ctx = new AudioCtx();
+          relayCaptureCtxRef.current = ctx;
+          const source = ctx.createMediaStreamSource(localStream);
+          const processor = ctx.createScriptProcessor(2048, 1, 1);
+          const muteSink = ctx.createGain();
+          muteSink.gain.value = 0;
+
+          processor.onaudioprocess = (ev) => {
+            if (isMutedRef.current) return;
+            const input = ev.inputBuffer.getChannelData(0);
+            const { buffer, rms } = downsampleFloat32ToInt16(input, ctx.sampleRate, TARGET_RELAY_SAMPLE_RATE);
+            if (rms >= 0.0015) {
+              sendCallMediaRelay(peerId, "audio", buffer, TARGET_RELAY_SAMPLE_RATE);
+            }
+          };
+
+          source.connect(processor);
+          processor.connect(muteSink);
+          muteSink.connect(ctx.destination);
+          relayProcessorRef.current = processor;
+        } catch {}
+      }
+    }
+
+    // 2. Video JPEG relay loop (~6.6 fps adaptive low-latency frames)
+    let encoding = false;
+    const videoInterval = setInterval(async () => {
+      if (encoding || !showVideoLayoutRef.current || isVideoOffRef.current) return;
+      const videoEl = localVideoRef.current;
+      if (!videoEl) return;
+      if (!relayVideoCanvasRef.current && typeof document !== "undefined") {
+        relayVideoCanvasRef.current = document.createElement("canvas");
+      }
+      const canvas = relayVideoCanvasRef.current;
+      if (!canvas) return;
+
+      encoding = true;
+      try {
+        const jpegBuffer = await captureVideoFrameJpeg(videoEl, canvas, 320, 0.55);
+        if (jpegBuffer) {
+          sendCallMediaRelay(peerId, "video", jpegBuffer);
+        }
+      } finally {
+        encoding = false;
+      }
+    }, 150);
+
+    return () => {
+      clearInterval(videoInterval);
+      if (relayProcessorRef.current) {
+        try {
+          relayProcessorRef.current.disconnect();
+        } catch {}
+        relayProcessorRef.current = null;
+      }
+      if (relayCaptureCtxRef.current) {
+        relayCaptureCtxRef.current.close().catch(() => {});
+        relayCaptureCtxRef.current = null;
+      }
+    };
+  }, [isRelayFallback, isAccepted, isP2PConnected, activeCall?.caller?.id, localStream, sendCallMediaRelay]);
+
+  // Receive relayed audio/video frames cleanly from peer
+  useEffect(() => {
+    const handleMediaRelay = (e: Event) => {
+      const detail = (e as CustomEvent).detail || {};
+      const { kind, data, sampleRate } = detail;
+      const current = useChatStore.getState().activeCall || activeCallRef.current;
+      if (!current || current.status !== "connected") return;
+
+      // Auto-enter relay mode on receiver side if peer already switched
+      if (!isP2PConnected) {
+        setIsRelayFallback(true);
+        setErrorMessage(null);
+      }
+
+      if (kind === "video") {
+        const bytes = normalizeBinaryPayload(data);
+        if (!bytes || bytes.byteLength === 0) return;
+        const url = URL.createObjectURL(new Blob([bytes], { type: "image/jpeg" }));
+        if (prevRelayUrlRef.current) {
+          URL.revokeObjectURL(prevRelayUrlRef.current);
+        }
+        prevRelayUrlRef.current = url;
+        setRelayRemoteVideoUrl(url);
+      } else if (kind === "audio" && !isSpeakerMutedRef.current) {
+        const bytes = normalizeBinaryPayload(data);
+        if (!bytes || bytes.byteLength < 2 || typeof window === "undefined") return;
+        const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        if (!AudioCtx) return;
+
+        if (!relayPlayCtxRef.current || relayPlayCtxRef.current.state === "closed") {
+          relayPlayCtxRef.current = new AudioCtx();
+          relayNextPlayTimeRef.current = 0;
+        }
+        const ctx = relayPlayCtxRef.current;
+        if (ctx.state === "suspended") {
+          ctx.resume().catch(() => setIsAudioBlocked(true));
+        }
+
+        const floatSamples = int16BytesToFloat32(bytes);
+        const rate = typeof sampleRate === "number" && sampleRate >= 8000 ? sampleRate : TARGET_RELAY_SAMPLE_RATE;
+        const audioBuffer = ctx.createBuffer(1, floatSamples.length, rate);
+        audioBuffer.copyToChannel(floatSamples, 0);
+
+        const source = ctx.createBufferSource();
+        source.buffer = audioBuffer;
+        source.connect(ctx.destination);
+
+        const now = ctx.currentTime;
+        if (relayNextPlayTimeRef.current < now || relayNextPlayTimeRef.current - now > 0.35) {
+          relayNextPlayTimeRef.current = now + 0.05;
+        }
+        source.start(relayNextPlayTimeRef.current);
+        relayNextPlayTimeRef.current += audioBuffer.duration;
+      }
+    };
+
+    window.addEventListener("chatsphere:call_media_relay", handleMediaRelay);
+    return () => window.removeEventListener("chatsphere:call_media_relay", handleMediaRelay);
+  }, [isP2PConnected]);
 
   // Attach local stream cleanly without unnecessary resets
   useEffect(() => {
@@ -323,6 +524,12 @@ export function CallModal() {
       remoteAudioRef.current.volume = isSpeakerMuted ? 0 : 1;
       remoteAudioRef.current
         .play()
+        .then(() => setIsAudioBlocked(false))
+        .catch(() => {});
+    }
+    if (relayPlayCtxRef.current && relayPlayCtxRef.current.state === "suspended") {
+      relayPlayCtxRef.current
+        .resume()
         .then(() => setIsAudioBlocked(false))
         .catch(() => {});
     }
@@ -503,13 +710,8 @@ export function CallModal() {
           setErrorMessage("Connection unstable. Reconnecting...");
         } else if (ice === "failed" || conn === "failed") {
           setIceStatus("failed");
-          if (candidateStatsRef.current.relay === 0) {
-            setErrorMessage(
-              "Direct peer connection blocked by network NAT (no TURN relay configured). Try same Wi-Fi or configure TURN."
-            );
-          } else {
-            setErrorMessage("Connection failed. Tap Retry to reconnect.");
-          }
+          setIsRelayFallback(true);
+          setErrorMessage(null);
           if (isCallerRef.current) {
             try {
               pc.restartIce();
@@ -1044,7 +1246,9 @@ export function CallModal() {
             />
             <span className="text-xs font-semibold text-white/90 uppercase tracking-wider truncate tabular-nums">
               {isMediaConnected
-                ? `${showVideoLayout ? "Video" : "Voice"} • ${formatDuration(callDuration)}`
+                ? `${showVideoLayout ? "Video" : "Voice"} • ${formatDuration(callDuration)}${
+                    isRelayFallback && !isP2PConnected ? " (Relay)" : ""
+                  }`
                 : showVideoLayout
                 ? "Video Call"
                 : "Voice Call"}
@@ -1098,7 +1302,7 @@ export function CallModal() {
             ref={videoAreaRef}
             className="relative flex-1 min-h-0 w-full h-full flex items-center justify-center overflow-hidden bg-slate-950"
           >
-            {/* Remote Video Stream */}
+            {/* Remote Video Stream (Native WebRTC P2P / TURN) */}
             <video
               ref={remoteVideoRef}
               autoPlay
@@ -1112,12 +1316,21 @@ export function CallModal() {
                 remoteVideoRef.current?.play().catch(() => {});
               }}
               className={`w-full h-full object-cover transition-opacity duration-300 ${
-                hasRemoteVideo && isMediaConnected ? "opacity-100" : "opacity-0 absolute"
+                hasRemoteVideo && isP2PConnected ? "opacity-100" : "opacity-0 absolute"
               }`}
             />
 
+            {/* Fallback Relayed Video Stream (when NAT/firewall blocks direct WebRTC UDP) */}
+            {!isP2PConnected && isRelayFallback && relayRemoteVideoUrl && (
+              <img
+                src={relayRemoteVideoUrl}
+                alt={activeCall.caller.name || "Remote video"}
+                className="w-full h-full object-cover"
+              />
+            )}
+
             {/* Connecting / Remote Camera Off Overlay */}
-            {(!hasRemoteVideo || !isMediaConnected) && (
+            {(!isMediaConnected || (!hasRemoteVideo && !(isRelayFallback && relayRemoteVideoUrl))) && (
               <div className="flex flex-col items-center justify-center p-6 text-center z-10 space-y-4">
                 <div className="relative">
                   <div className="w-24 h-24 sm:w-32 sm:h-32 rounded-full overflow-hidden ring-4 ring-emerald-500/40 shadow-2xl bg-slate-800">
