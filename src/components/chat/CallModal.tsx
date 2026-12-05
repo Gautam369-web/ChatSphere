@@ -72,7 +72,7 @@ async function resolveIceConfiguration(): Promise<RTCConfiguration> {
 
 export function CallModal() {
   const { activeCall, setActiveCall } = useChatStore();
-  const { acceptCall, rejectCall, endCall, sendCallSignal } = useSocket();
+  const { acceptCall, rejectCall, endCall, sendCallSignal, requestPendingCallSignals } = useSocket();
 
   const [callDuration, setCallDuration] = useState(0);
   const [isMuted, setIsMuted] = useState(false);
@@ -102,6 +102,13 @@ export function CallModal() {
   const remoteStreamRef = useRef<MediaStream | null>(null);
   const queuedCandidatesRef = useRef<RTCIceCandidateInit[]>([]);
   const pendingIncomingOfferRef = useRef<{ from: string; offer: RTCSessionDescriptionInit } | null>(null);
+  const earlySignalsRef = useRef<Record<string, Array<{ from: string; signal: any }>>>({});
+  const candidateStatsRef = useRef<{ host: number; srflx: number; relay: number }>({
+    host: 0,
+    srflx: 0,
+    relay: 0,
+  });
+  const isCallerRef = useRef(false);
   const hasStartedOutgoingRef = useRef(false);
   const hasCreatedOfferRef = useRef(false);
   const signalChainRef = useRef<Promise<void>>(Promise.resolve());
@@ -112,6 +119,10 @@ export function CallModal() {
   const isAccepted = activeCall?.status === "connected";
   const isMediaConnected = isAccepted && iceStatus === "connected";
   const isVideoCall = activeCall?.callType === "video";
+  const localHasActiveVideo = Boolean(
+    localStream?.getVideoTracks().some((t) => t.readyState === "live" && t.enabled) && !isVideoOff
+  );
+  const showVideoLayout = Boolean(isVideoCall || hasRemoteVideo || localHasActiveVideo);
 
   // Pre-warm ICE/TURN config on mount
   useEffect(() => {
@@ -133,6 +144,9 @@ export function CallModal() {
     remoteStreamRef.current = null;
     pendingIncomingOfferRef.current = null;
     queuedCandidatesRef.current = [];
+    earlySignalsRef.current = {};
+    candidateStatsRef.current = { host: 0, srflx: 0, relay: 0 };
+    isCallerRef.current = false;
     hasStartedOutgoingRef.current = false;
     hasCreatedOfferRef.current = false;
     signalChainRef.current = Promise.resolve();
@@ -173,7 +187,7 @@ export function CallModal() {
     return () => clearInterval(interval);
   }, [isMediaConnected, isAccepted]);
 
-  // Audio ringtones + Outgoing 45s ring timeout
+  // Audio ringtones + Outgoing 45s ring timeout + Incoming request for cached offer/candidates
   useEffect(() => {
     if (!activeCall) {
       cleanupMediaAndPeer();
@@ -181,6 +195,7 @@ export function CallModal() {
     }
 
     if (activeCall.status === "outgoing") {
+      isCallerRef.current = true;
       callSounds.startOutgoingRinging();
       const timeoutId = setTimeout(() => {
         if (activeCallRef.current?.status === "outgoing") {
@@ -200,6 +215,8 @@ export function CallModal() {
     }
 
     if (activeCall.status === "incoming") {
+      isCallerRef.current = false;
+      requestPendingCallSignals(activeCall.caller.id);
       callSounds.startIncomingRingtone();
     } else if (activeCall.status === "connected") {
       callSounds.playConnectedTone();
@@ -208,17 +225,14 @@ export function CallModal() {
     return () => {
       callSounds.stop();
     };
-  }, [activeCall?.status, cleanupMediaAndPeer, endCall, setActiveCall]);
+  }, [activeCall?.status, activeCall?.caller?.id, cleanupMediaAndPeer, endCall, requestPendingCallSignals, setActiveCall]);
 
-  // Auto ICE-restart watchdog if connection stalls in "connecting" > 8 seconds
-  useEffect(() => {
-    if (!isAccepted || iceStatus === "connected") return;
-    const watchdog = setTimeout(async () => {
+  // Helper to manually or automatically retry ICE negotiation (caller only for restarts to avoid glare)
+  const triggerIceRestart = useCallback(
+    async (forceMessage?: string) => {
       const pc = pcRef.current;
-      const current = activeCallRef.current;
-      if (!pc || !current || pc.iceConnectionState === "connected" || pc.iceConnectionState === "completed") {
-        return;
-      }
+      const current = useChatStore.getState().activeCall || activeCallRef.current;
+      if (!pc || !current) return;
       try {
         pc.restartIce();
         if (pc.signalingState === "stable") {
@@ -226,11 +240,43 @@ export function CallModal() {
           await pc.setLocalDescription(offer);
           sendCallSignal(current.caller.id, { type: "offer", offer });
         }
-        setErrorMessage("Slow network — retrying peer connection...");
+        if (forceMessage) {
+          setErrorMessage(forceMessage);
+        }
       } catch {}
-    }, 8000);
-    return () => clearTimeout(watchdog);
-  }, [isAccepted, iceStatus, sendCallSignal]);
+    },
+    [sendCallSignal]
+  );
+
+  // Auto ICE-restart watchdog (caller triggers restart at 7s; shows clear TURN diagnostic at 14s)
+  useEffect(() => {
+    if (!isAccepted || iceStatus === "connected") return;
+
+    const restartTimer = setTimeout(() => {
+      const pc = pcRef.current;
+      if (!pc || pc.iceConnectionState === "connected" || pc.iceConnectionState === "completed") return;
+      if (isCallerRef.current) {
+        triggerIceRestart("Slow network — retrying peer connection...");
+      }
+    }, 7000);
+
+    const diagTimer = setTimeout(() => {
+      const pc = pcRef.current;
+      if (!pc || pc.iceConnectionState === "connected" || pc.iceConnectionState === "completed") return;
+      if (candidateStatsRef.current.relay === 0) {
+        setErrorMessage(
+          "Direct peer connection blocked by mobile/Wi-Fi NAT (no TURN relay configured). Try same Wi-Fi or configure TURN env keys."
+        );
+      } else {
+        setErrorMessage("Network connection stalled. Tap Retry below.");
+      }
+    }, 15000);
+
+    return () => {
+      clearTimeout(restartTimer);
+      clearTimeout(diagTimer);
+    };
+  }, [isAccepted, iceStatus, triggerIceRestart]);
 
   // Attach local stream cleanly without unnecessary resets
   useEffect(() => {
@@ -241,7 +287,7 @@ export function CallModal() {
       }
       videoEl.play().catch(() => {});
     }
-  }, [localStream, isVideoCall, isAccepted, isVideoOff]);
+  }, [localStream, showVideoLayout, isAccepted, isVideoOff]);
 
   // Attach remote stream to remote video element (isolated from speaker mute state!)
   useEffect(() => {
@@ -252,7 +298,7 @@ export function CallModal() {
       }
       videoEl.play().catch(() => {});
     }
-  }, [remoteStream, isAccepted, isVideoCall]);
+  }, [remoteStream, isAccepted, showVideoLayout]);
 
   // Attach remote stream & mute controls to audio element cleanly
   useEffect(() => {
@@ -296,7 +342,7 @@ export function CallModal() {
     }
   }, []);
 
-  // Deduplicated local media acquisition (prevents hardware lock from concurrent getUserMedia calls)
+  // Deduplicated local media acquisition
   const acquireLocalMedia = useCallback(async (wantVideo: boolean): Promise<MediaStream | null> => {
     if (localStreamRef.current) return localStreamRef.current;
     if (mediaPromiseRef.current) return mediaPromiseRef.current;
@@ -347,7 +393,6 @@ export function CallModal() {
     return promise;
   }, []);
 
-  // Helper to find active video sender safely across all browsers
   const findVideoSender = (pc: RTCPeerConnection): RTCRtpSender | undefined => {
     const byTrack = pc.getSenders().find((s) => s.track?.kind === "video");
     if (byTrack) return byTrack;
@@ -357,30 +402,45 @@ export function CallModal() {
       ?.sender;
   };
 
-  // Helper to create or get peer connection
+  // Attach local tracks onto an RTCPeerConnection safely without duplicating senders
+  const attachLocalTracks = useCallback((pc: RTCPeerConnection, localMedia: MediaStream | null) => {
+    if (!localMedia) return;
+    const existingTracks = new Set(pc.getSenders().map((s) => s.track).filter(Boolean));
+    localMedia.getTracks().forEach((track) => {
+      if (!existingTracks.has(track)) {
+        pc.addTrack(track, localMedia);
+      }
+    });
+  }, []);
+
+  // Create/return base RTCPeerConnection (Note: Answerer attaches tracks AFTER setRemoteDescription!)
   const getOrCreatePeerConnection = useCallback(
-    async (targetUserId: string, localMedia: MediaStream | null, wantVideo: boolean) => {
+    async (
+      targetUserId: string,
+      options: { localMedia: MediaStream | null; wantVideo: boolean; isOfferer: boolean }
+    ) => {
       if (pcRef.current) return pcRef.current;
 
       const config = await resolveIceConfiguration();
-      // Abort cleanly if call ended while resolving ICE config
-      if (!activeCallRef.current) return null;
+      const latestCall = useChatStore.getState().activeCall || activeCallRef.current;
+      if (!latestCall) return null;
 
       const pc = new RTCPeerConnection(config);
       pcRef.current = pc;
       setIceStatus("connecting");
 
-      if (localMedia && localMedia.getTracks().length > 0) {
-        localMedia.getTracks().forEach((track) => {
-          pc.addTrack(track, localMedia);
-        });
-        if (wantVideo && localMedia.getVideoTracks().length === 0) {
-          pc.addTransceiver("video", { direction: "recvonly" });
-        }
-      } else {
-        pc.addTransceiver("audio", { direction: "recvonly" });
-        if (wantVideo) {
-          pc.addTransceiver("video", { direction: "recvonly" });
+      // Only add local tracks upfront for the Offerer (Answerer adds tracks after setRemoteDescription)
+      if (options.isOfferer) {
+        if (options.localMedia && options.localMedia.getTracks().length > 0) {
+          attachLocalTracks(pc, options.localMedia);
+          if (options.wantVideo && options.localMedia.getVideoTracks().length === 0) {
+            pc.addTransceiver("video", { direction: "recvonly" });
+          }
+        } else {
+          pc.addTransceiver("audio", { direction: "recvonly" });
+          if (options.wantVideo) {
+            pc.addTransceiver("video", { direction: "recvonly" });
+          }
         }
       }
 
@@ -410,6 +470,11 @@ export function CallModal() {
 
       pc.onicecandidate = (event) => {
         if (event.candidate) {
+          const cStr = event.candidate.candidate || "";
+          if (cStr.includes(" typ relay")) candidateStatsRef.current.relay += 1;
+          else if (cStr.includes(" typ srflx")) candidateStatsRef.current.srflx += 1;
+          else candidateStatsRef.current.host += 1;
+
           sendCallSignal(targetUserId, {
             type: "candidate",
             candidate: event.candidate.toJSON(),
@@ -423,7 +488,13 @@ export function CallModal() {
         if (ice === "connected" || ice === "completed" || conn === "connected") {
           setIceStatus("connected");
           setErrorMessage((prev) =>
-            prev && (prev.includes("Reconnecting") || prev.includes("retrying")) ? null : prev
+            prev &&
+            (prev.includes("Reconnecting") ||
+              prev.includes("retrying") ||
+              prev.includes("NAT") ||
+              prev.includes("stalled"))
+              ? null
+              : prev
           );
         } else if (ice === "checking" || conn === "connecting") {
           setIceStatus("connecting");
@@ -432,10 +503,18 @@ export function CallModal() {
           setErrorMessage("Connection unstable. Reconnecting...");
         } else if (ice === "failed" || conn === "failed") {
           setIceStatus("failed");
-          setErrorMessage("Connection blocked by network/firewall — retrying...");
-          try {
-            pc.restartIce();
-          } catch {}
+          if (candidateStatsRef.current.relay === 0) {
+            setErrorMessage(
+              "Direct peer connection blocked by network NAT (no TURN relay configured). Try same Wi-Fi or configure TURN."
+            );
+          } else {
+            setErrorMessage("Connection failed. Tap Retry to reconnect.");
+          }
+          if (isCallerRef.current) {
+            try {
+              pc.restartIce();
+            } catch {}
+          }
         }
       };
 
@@ -444,23 +523,57 @@ export function CallModal() {
 
       return pc;
     },
-    [sendCallSignal]
+    [attachLocalTracks, sendCallSignal]
   );
 
-  // OUTGOING CALLER: Pre-acquire media, create Offer, and pre-gather ICE IMMEDIATELY while ringing!
+  // Clean Answerer SDP flow: setRemoteDescription(offer) FIRST -> then attach local tracks -> then createAnswer
+  const answerRemoteOffer = useCallback(
+    async (
+      peerId: string,
+      offer: RTCSessionDescriptionInit,
+      stream: MediaStream | null,
+      wantVideo: boolean
+    ): Promise<RTCSessionDescriptionInit | null> => {
+      const pc = await getOrCreatePeerConnection(peerId, {
+        localMedia: stream,
+        wantVideo,
+        isOfferer: false,
+      });
+      if (!pc) return null;
+
+      if (pc.signalingState !== "stable") {
+        await pc.setLocalDescription({ type: "rollback" });
+      }
+
+      await pc.setRemoteDescription(new RTCSessionDescription(offer));
+      attachLocalTracks(pc, stream);
+      await flushQueuedCandidates(pc);
+
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+      return answer;
+    },
+    [attachLocalTracks, flushQueuedCandidates, getOrCreatePeerConnection]
+  );
+
+  // OUTGOING CALLER: Pre-acquire media, create Offer, and pre-gather ICE IMMEDIATELY while ringing
   useEffect(() => {
     if (!activeCall || activeCall.status !== "outgoing" || hasStartedOutgoingRef.current) return;
     hasStartedOutgoingRef.current = true;
 
     signalChainRef.current = signalChainRef.current.then(async () => {
-      const current = activeCallRef.current;
-      if (!current || current.status !== "outgoing" || hasCreatedOfferRef.current) return;
+      const current = useChatStore.getState().activeCall || activeCallRef.current;
+      if (!current || hasCreatedOfferRef.current) return;
 
       const wantVideo = current.callType === "video";
       const stream = await acquireLocalMedia(wantVideo);
-      if (!activeCallRef.current) return;
+      if (!useChatStore.getState().activeCall) return;
 
-      const pc = await getOrCreatePeerConnection(current.caller.id, stream, wantVideo);
+      const pc = await getOrCreatePeerConnection(current.caller.id, {
+        localMedia: stream,
+        wantVideo,
+        isOfferer: true,
+      });
       if (!pc || pc.signalingState !== "stable" || hasCreatedOfferRef.current) return;
 
       try {
@@ -475,9 +588,9 @@ export function CallModal() {
     });
   }, [activeCall, acquireLocalMedia, getOrCreatePeerConnection, sendCallSignal]);
 
-  // RECIPIENT: Accept Incoming Call (uses pre-received Offer if ready -> connects in ~200ms!)
+  // RECIPIENT: Accept Incoming Call (uses pre-received Offer if ready -> connects immediately)
   const handleAcceptIncomingCall = async () => {
-    const current = activeCallRef.current;
+    const current = useChatStore.getState().activeCall || activeCallRef.current;
     if (!current) return;
     callSounds.stop();
 
@@ -485,29 +598,32 @@ export function CallModal() {
       try {
         const wantVideo = current.callType === "video";
         const stream = await acquireLocalMedia(wantVideo);
-        const pendingOffer = pendingIncomingOfferRef.current;
 
+        // Drain any early buffered signals if they arrived before component render
+        const earlyList = earlySignalsRef.current[current.caller.id] || [];
+        delete earlySignalsRef.current[current.caller.id];
+        for (const item of earlyList) {
+          if (item.signal?.type === "offer" && item.signal.offer) {
+            pendingIncomingOfferRef.current = { from: item.from, offer: item.signal.offer };
+          } else if (item.signal?.type === "candidate" && item.signal.candidate) {
+            queuedCandidatesRef.current.push(item.signal.candidate);
+          }
+        }
+
+        const pendingOffer = pendingIncomingOfferRef.current;
         if (pendingOffer) {
           pendingIncomingOfferRef.current = null;
           const peerId = pendingOffer.from || current.caller.id;
-          const pc = await getOrCreatePeerConnection(peerId, stream, wantVideo);
-          if (!pc) return;
-
-          if (pc.signalingState !== "stable") {
-            await pc.setLocalDescription({ type: "rollback" });
+          const answer = await answerRemoteOffer(peerId, pendingOffer.offer, stream, wantVideo);
+          if (answer) {
+            acceptCall(peerId, answer);
+            sendCallSignal(peerId, { type: "answer", answer });
+          } else {
+            acceptCall(peerId);
           }
-
-          await pc.setRemoteDescription(new RTCSessionDescription(pendingOffer.offer));
-          await flushQueuedCandidates(pc);
-
-          const answer = await pc.createAnswer();
-          await pc.setLocalDescription(answer);
-
-          acceptCall(peerId, answer);
-          sendCallSignal(peerId, { type: "answer", answer });
           setActiveCall({ ...current, status: "connected" });
         } else {
-          // Fallback if caller's offer is still in flight
+          // Fallback: notify caller immediately so caller ensures offer delivery
           acceptCall(current.caller.id);
           setActiveCall({ ...current, status: "connected" });
         }
@@ -531,12 +647,11 @@ export function CallModal() {
 
       signalChainRef.current = signalChainRef.current.then(async () => {
         callSounds.stop();
-        const currentCall = activeCallRef.current;
+        const currentCall = useChatStore.getState().activeCall || activeCallRef.current;
         if (!currentCall) return;
 
         try {
           const peerId = from || currentCall.caller.id;
-          // If Recipient already replied with SDP answer directly in call_accept, apply it instantly!
           if (answer && pcRef.current && pcRef.current.signalingState === "have-local-offer") {
             await pcRef.current.setRemoteDescription(new RTCSessionDescription(answer));
             await flushQueuedCandidates(pcRef.current);
@@ -544,11 +659,14 @@ export function CallModal() {
             return;
           }
 
-          // Otherwise if upfront offer wasn't sent yet, create and send offer now
           if (!hasCreatedOfferRef.current) {
             const wantVideo = currentCall.callType === "video";
             const stream = await acquireLocalMedia(wantVideo);
-            const pc = await getOrCreatePeerConnection(peerId, stream, wantVideo);
+            const pc = await getOrCreatePeerConnection(peerId, {
+              localMedia: stream,
+              wantVideo,
+              isOfferer: true,
+            });
             if (!pc || pc.signalingState !== "stable") return;
 
             hasCreatedOfferRef.current = true;
@@ -572,39 +690,32 @@ export function CallModal() {
       if (!signal) return;
 
       signalChainRef.current = signalChainRef.current.then(async () => {
-        const currentCall = activeCallRef.current;
-        if (!currentCall) return;
+        const currentCall = useChatStore.getState().activeCall || activeCallRef.current;
+
+        // Buffer signals cleanly if incoming_call hasn't hydrated yet
+        if (!currentCall) {
+          if (from) {
+            if (!earlySignalsRef.current[from]) earlySignalsRef.current[from] = [];
+            earlySignalsRef.current[from].push({ from, signal });
+          }
+          return;
+        }
 
         try {
           const wantVideo = currentCall.callType === "video";
           const peerId = from || currentCall.caller.id;
 
           if (signal.type === "offer" && signal.offer) {
-            // While phone is still ringing ("incoming"), cache the offer without prompting camera/mic yet!
             if (currentCall.status === "incoming") {
               pendingIncomingOfferRef.current = { from: peerId, offer: signal.offer };
               return;
             }
 
             const stream = await acquireLocalMedia(wantVideo);
-            const pc = await getOrCreatePeerConnection(peerId, stream, wantVideo);
-            if (!pc) return;
+            const answer = await answerRemoteOffer(peerId, signal.offer, stream, wantVideo);
+            if (!answer) return;
 
-            if (pc.signalingState !== "stable") {
-              await pc.setLocalDescription({ type: "rollback" });
-            }
-
-            await pc.setRemoteDescription(new RTCSessionDescription(signal.offer));
-            await flushQueuedCandidates(pc);
-
-            const answer = await pc.createAnswer();
-            await pc.setLocalDescription(answer);
-
-            sendCallSignal(peerId, {
-              type: "answer",
-              answer,
-            });
-
+            sendCallSignal(peerId, { type: "answer", answer });
             setActiveCall({ ...currentCall, status: "connected" });
           } else if (signal.type === "answer" && signal.answer) {
             const pc = pcRef.current;
@@ -667,6 +778,7 @@ export function CallModal() {
     };
   }, [
     acquireLocalMedia,
+    answerRemoteOffer,
     getOrCreatePeerConnection,
     flushQueuedCandidates,
     sendCallSignal,
@@ -693,7 +805,7 @@ export function CallModal() {
     setIsMuted(nextMuted);
   };
 
-  // Toggle Camera
+  // Toggle Camera (works cleanly for both Video Call & mid-Voice Call video upgrade)
   const toggleCamera = async () => {
     const currentStream = localStreamRef.current;
     const videoTracks = currentStream?.getVideoTracks() || [];
@@ -730,8 +842,9 @@ export function CallModal() {
         }
         const offer = await pcRef.current.createOffer();
         await pcRef.current.setLocalDescription(offer);
-        if (activeCall) {
-          sendCallSignal(activeCall.caller.id, { type: "offer", offer });
+        const current = useChatStore.getState().activeCall || activeCallRef.current;
+        if (current) {
+          sendCallSignal(current.caller.id, { type: "offer", offer });
         }
       }
       setIsVideoOff(false);
@@ -889,8 +1002,8 @@ export function CallModal() {
     ? iceStatus === "reconnecting"
       ? "Reconnecting..."
       : iceStatus === "failed"
-      ? "Retrying connection..."
-      : isVideoCall
+      ? "Connection failed"
+      : showVideoLayout
       ? "Connecting video..."
       : "Connecting audio..."
     : "Calling...";
@@ -909,7 +1022,7 @@ export function CallModal() {
         className={`relative w-full ${
           isFullscreen
             ? "h-full rounded-none"
-            : isVideoCall
+            : showVideoLayout
             ? "max-w-4xl h-[92dvh] sm:h-[88dvh] max-h-[760px] rounded-3xl"
             : "max-w-sm rounded-3xl"
         } bg-[#111b21] dark:bg-[#0b141a] border border-slate-800 shadow-2xl flex flex-col items-center justify-between overflow-hidden animate-in zoom-in-95`}
@@ -931,8 +1044,8 @@ export function CallModal() {
             />
             <span className="text-xs font-semibold text-white/90 uppercase tracking-wider truncate tabular-nums">
               {isMediaConnected
-                ? `${isVideoCall ? "Video" : "Voice"} • ${formatDuration(callDuration)}`
-                : isVideoCall
+                ? `${showVideoLayout ? "Video" : "Voice"} • ${formatDuration(callDuration)}`
+                : showVideoLayout
                 ? "Video Call"
                 : "Voice Call"}
             </span>
@@ -949,7 +1062,7 @@ export function CallModal() {
                 <span>Tap for Audio</span>
               </button>
             )}
-            {isVideoCall && (
+            {showVideoLayout && (
               <button
                 type="button"
                 onClick={() => setIsFullscreen(!isFullscreen)}
@@ -962,16 +1075,25 @@ export function CallModal() {
           </div>
         </div>
 
-        {/* Notification / Error alert */}
+        {/* Notification / Error + Retry alert */}
         {errorMessage && (
-          <div className="absolute top-14 left-1/2 -translate-x-1/2 z-30 max-w-[90%] px-3.5 py-2 rounded-xl bg-amber-500/20 border border-amber-500/40 text-amber-200 text-xs flex items-center gap-2 text-center animate-in fade-in">
+          <div className="absolute top-14 left-1/2 -translate-x-1/2 z-30 max-w-[92%] px-3.5 py-2 rounded-xl bg-amber-500/20 border border-amber-500/40 text-amber-200 text-xs flex items-center gap-2 text-center animate-in fade-in">
             <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
             <span className="leading-snug">{errorMessage}</span>
+            {isAccepted && !isMediaConnected && (
+              <button
+                type="button"
+                onClick={() => triggerIceRestart("Retrying peer connection...")}
+                className="px-2 py-1 rounded-lg bg-amber-400 text-slate-950 font-bold text-[11px] shrink-0 cursor-pointer hover:bg-amber-300"
+              >
+                Retry
+              </button>
+            )}
           </div>
         )}
 
         {/* Center Content */}
-        {isVideoCall ? (
+        {showVideoLayout ? (
           <div
             ref={videoAreaRef}
             className="relative flex-1 min-h-0 w-full h-full flex items-center justify-center overflow-hidden bg-slate-950"
@@ -1030,7 +1152,7 @@ export function CallModal() {
               dragMomentum={false}
               whileDrag={{ scale: 1.05 }}
               className={`absolute bottom-4 right-3 sm:bottom-6 sm:right-6 w-28 h-40 sm:w-40 sm:h-56 rounded-2xl overflow-hidden border-2 border-white/30 shadow-2xl bg-black z-30 cursor-grab active:cursor-grabbing touch-none transition-opacity ${
-                isVideoOff ? "opacity-0 pointer-events-none" : "opacity-100"
+                isVideoOff || !localHasActiveVideo ? "opacity-0 pointer-events-none" : "opacity-100"
               }`}
               title="Drag to move camera view"
             >
@@ -1133,7 +1255,7 @@ export function CallModal() {
               </button>
 
               {/* Flip Camera */}
-              {isVideoCall && (
+              {showVideoLayout && (
                 <button
                   type="button"
                   onClick={flipCamera}
@@ -1145,7 +1267,7 @@ export function CallModal() {
               )}
 
               {/* Screen Share (Desktop) */}
-              {isVideoCall &&
+              {showVideoLayout &&
                 typeof navigator !== "undefined" &&
                 navigator.mediaDevices &&
                 "getDisplayMedia" in navigator.mediaDevices && (

@@ -67,14 +67,20 @@ export async function GET() {
     } catch {}
   }
 
-  // 3. Optional static TURN env configuration
+  // 3. Optional static TURN env configuration (supports comma-separated URLs)
   const staticTurnUrl = process.env.TURN_URL || process.env.NEXT_PUBLIC_TURN_URL;
   if (staticTurnUrl) {
-    servers.unshift({
-      urls: staticTurnUrl,
-      username: process.env.TURN_USERNAME || process.env.NEXT_PUBLIC_TURN_USERNAME || undefined,
-      credential: process.env.TURN_CREDENTIAL || process.env.NEXT_PUBLIC_TURN_CREDENTIAL || undefined,
-    });
+    const urls = staticTurnUrl
+      .split(",")
+      .map((u) => u.trim())
+      .filter(Boolean);
+    if (urls.length > 0) {
+      servers.unshift({
+        urls: urls.length === 1 ? urls[0] : urls,
+        username: process.env.TURN_USERNAME || process.env.NEXT_PUBLIC_TURN_USERNAME || undefined,
+        credential: process.env.TURN_CREDENTIAL || process.env.NEXT_PUBLIC_TURN_CREDENTIAL || undefined,
+      });
+    }
   }
 
   return NextResponse.json({ iceServers: servers });

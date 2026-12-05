@@ -35,6 +35,8 @@ const socketToUser = new Map();
 const userLastSeen = new Map();
 // Map of normalized roomId -> Instant Guest Chat Room state
 const instantRooms = new Map();
+// Map of `${callerId}->${recipientId}` -> cached pre-offer signals while ringing
+const pendingCallSignals = new Map();
 
 function normalizeRoomId(id) {
   return String(id || "")
@@ -270,6 +272,16 @@ io.on("connection", (socket) => {
       return;
     }
 
+    const now = Date.now();
+    for (const [k, v] of pendingCallSignals.entries()) {
+      if (now - v.createdAt > 120000) pendingCallSignals.delete(k);
+    }
+    const callKey = `${userId}->${recipientId}`;
+    pendingCallSignals.set(callKey, {
+      signals: offer ? [{ from: userId, signal: { type: "offer", offer } }] : [],
+      createdAt: now,
+    });
+
     io.to(`user:${recipientId}`).emit("incoming_call", {
       caller,
       callType,
@@ -280,6 +292,11 @@ io.on("connection", (socket) => {
 
   socket.on("call_signal", ({ to, signal }) => {
     if (!to || !signal) return;
+    const outgoingKey = `${userId}->${to}`;
+    const entry = pendingCallSignals.get(outgoingKey);
+    if (entry && entry.signals.length < 40) {
+      entry.signals.push({ from: userId, signal });
+    }
     io.to(`user:${to}`).emit("call_signal", {
       from: userId,
       signal,
@@ -288,6 +305,7 @@ io.on("connection", (socket) => {
 
   socket.on("call_accept", ({ to, answer }) => {
     if (!to) return;
+    pendingCallSignals.delete(`${to}->${userId}`);
     io.to(`user:${to}`).emit("call_accept_ack", { from: userId });
     io.to(`user:${to}`).emit("call_accepted", {
       from: userId,
@@ -295,8 +313,20 @@ io.on("connection", (socket) => {
     });
   });
 
+  socket.on("call_request_pending", ({ callerId }) => {
+    if (!callerId) return;
+    const entry = pendingCallSignals.get(`${callerId}->${userId}`);
+    if (entry?.signals?.length) {
+      entry.signals.forEach((item) => {
+        socket.emit("call_signal", item);
+      });
+    }
+  });
+
   socket.on("call_reject", ({ to }) => {
     if (!to) return;
+    pendingCallSignals.delete(`${to}->${userId}`);
+    pendingCallSignals.delete(`${userId}->${to}`);
     io.to(`user:${to}`).emit("call_rejected", {
       from: userId,
     });
@@ -304,6 +334,8 @@ io.on("connection", (socket) => {
 
   socket.on("call_end", ({ to, conversationId }) => {
     if (!to) return;
+    pendingCallSignals.delete(`${to}->${userId}`);
+    pendingCallSignals.delete(`${userId}->${to}`);
     io.to(`user:${to}`).emit("call_ended", {
       from: userId,
       conversationId,

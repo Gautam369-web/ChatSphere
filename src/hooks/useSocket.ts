@@ -486,6 +486,10 @@ export function useSocket() {
     setActiveCall(null);
   }, [setActiveCall]);
 
+  const requestPendingCallSignals = useCallback((callerId: string) => {
+    (socketInstance || socketRef.current)?.emit("call_request_pending", { callerId });
+  }, []);
+
   return useMemo(
     () => ({
       socket: socket || socketInstance || socketRef.current,
@@ -505,6 +509,7 @@ export function useSocket() {
       endCall,
       acceptCall,
       rejectCall,
+      requestPendingCallSignals,
     }),
     [
       joinConversation,
@@ -523,6 +528,7 @@ export function useSocket() {
       endCall,
       acceptCall,
       rejectCall,
+      requestPendingCallSignals,
     ]
   );
 }
