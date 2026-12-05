@@ -43,24 +43,37 @@ test("prepend merges older page without duplicating boundary IDs", () => {
   );
 });
 
-test("syncTextareaHeight hides scrollbars while growing up to maxHeight and enables scroll above it", () => {
-  const shortEl = {
-    offsetHeight: 42,
-    clientHeight: 40,
+test("syncTextareaHeight hides scrollbars, ignores placeholder wrapping, and caps at maxHeight", () => {
+  const emptyEl = {
+    value: "",
+    offsetHeight: 38,
+    clientHeight: 36,
     scrollHeight: 64,
     style: { height: "", overflowY: "" },
   };
-  syncTextareaHeight(shortEl, 128);
-  assert.equal(shortEl.style.height, "66px");
+  syncTextareaHeight(emptyEl, 96);
+  assert.equal(emptyEl.style.height, "auto");
+  assert.equal(emptyEl.style.overflowY, "hidden");
+
+  const shortEl = {
+    value: "hello\nworld",
+    offsetHeight: 38,
+    clientHeight: 36,
+    scrollHeight: 60,
+    style: { height: "", overflowY: "" },
+  };
+  syncTextareaHeight(shortEl, 96);
+  assert.equal(shortEl.style.height, "62px");
   assert.equal(shortEl.style.overflowY, "hidden");
 
   const longEl = {
-    offsetHeight: 42,
-    clientHeight: 40,
-    scrollHeight: 180,
+    value: "a\nb\nc\nd\ne\nf",
+    offsetHeight: 38,
+    clientHeight: 36,
+    scrollHeight: 150,
     style: { height: "", overflowY: "" },
   };
-  syncTextareaHeight(longEl, 128);
-  assert.equal(longEl.style.height, "128px");
+  syncTextareaHeight(longEl, 96);
+  assert.equal(longEl.style.height, "96px");
   assert.equal(longEl.style.overflowY, "auto");
 });

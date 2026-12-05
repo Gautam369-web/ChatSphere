@@ -320,7 +320,7 @@ export function ChatInput({
   };
 
   return (
-    <div className="relative w-full min-w-0 p-2.5 sm:p-3 pb-[max(0.625rem,env(safe-area-inset-bottom))] border-t border-slate-200 dark:border-slate-800/60 bg-white/90 dark:bg-slate-950/80 backdrop-blur-xl shrink-0 z-20 transition-colors duration-200">
+    <div className="relative w-full min-w-0 px-2 py-1.5 sm:px-3 sm:py-2 pb-[max(0.375rem,env(safe-area-inset-bottom))] border-t border-slate-200 dark:border-slate-800/60 bg-white/90 dark:bg-slate-950/80 backdrop-blur-xl shrink-0 z-20 transition-colors duration-200">
       {/* Replying Banner */}
       {replyingTo && (
         <div className="mb-2 p-2.5 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 text-xs">
@@ -399,14 +399,13 @@ export function ChatInput({
           </div>
         </div>
       ) : (
-        <div className="flex items-end gap-2">
+        <div className="flex items-end gap-1.5 sm:gap-2">
           {/* Unified Attachment Picker Menu (Pictures, All Files/Docs, Folder ZIP) */}
-          <div className="flex items-center mb-0.5">
-            <AttachmentMenu
-              onAttachmentsReady={handleAttachmentsResult}
-              onProcessingChange={setIsProcessingFiles}
-            />
-          </div>
+          <AttachmentMenu
+            onAttachmentsReady={handleAttachmentsResult}
+            onProcessingChange={setIsProcessingFiles}
+            buttonClassName="min-h-[38px] min-w-[38px]"
+          />
 
           {/* Text input area */}
           <div className="flex-1 relative min-w-0">
@@ -421,44 +420,40 @@ export function ChatInput({
               autoCapitalize="sentences"
               autoCorrect="on"
               placeholder={
-                stagedAttachments.length > 0
-                  ? "Add a caption (optional)..."
-                  : "Type a message or drop files & folders..."
+                stagedAttachments.length > 0 ? "Add a caption..." : "Message"
               }
-              className="w-full max-h-32 min-h-[42px] bg-slate-100 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-2xl py-2 sm:py-2.5 px-3.5 sm:px-4 text-base sm:text-sm leading-6 sm:leading-5 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 resize-none overflow-hidden focus:outline-none focus:ring-1 focus:ring-indigo-500/80 transition-colors select-text"
+              className="block w-full max-h-24 min-h-[38px] bg-slate-100 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-[20px] py-[7px] sm:py-2 px-3.5 text-base sm:text-sm leading-[22px] sm:leading-5 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 resize-none overflow-hidden focus:outline-none focus:ring-1 focus:ring-indigo-500/80 transition-colors select-text"
             />
           </div>
 
           {/* Send or Voice Record Button */}
-          <div className="mb-0.5">
-            {content.trim() || stagedAttachments.length > 0 ? (
-              <button
-                type="button"
-                onMouseDown={(e) => e.preventDefault()}
-                onTouchStart={() => {
-                  textareaRef.current?.focus();
-                }}
-                onClick={(e) => {
-                  e.preventDefault();
-                  handleSend();
-                }}
-                title="Send Message"
-                className="min-h-[42px] min-w-[42px] flex items-center justify-center rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-600/30 active:scale-95 transition-transform cursor-pointer"
-              >
-                <Send className="w-5 h-5" />
-              </button>
-            ) : (
-              <button
-                type="button"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={startVoiceRecording}
-                title="Record Voice Note"
-                className="min-h-[42px] min-w-[42px] flex items-center justify-center rounded-2xl text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/80 active:scale-95 transition-colors cursor-pointer"
-              >
-                <Mic className="w-5 h-5" />
-              </button>
-            )}
-          </div>
+          {content.trim() || stagedAttachments.length > 0 ? (
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onTouchStart={() => {
+                textareaRef.current?.focus();
+              }}
+              onClick={(e) => {
+                e.preventDefault();
+                handleSend();
+              }}
+              title="Send Message"
+              className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-full bg-indigo-600 hover:bg-indigo-500 text-white shadow-md shadow-indigo-600/25 active:scale-95 transition-transform cursor-pointer shrink-0"
+            >
+              <Send className="w-4 h-4" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={startVoiceRecording}
+              title="Record Voice Note"
+              className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-full text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/80 active:scale-95 transition-colors cursor-pointer shrink-0"
+            >
+              <Mic className="w-4 h-4" />
+            </button>
+          )}
         </div>
       )}
     </div>

@@ -1307,7 +1307,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
       </div>
 
       {/* Bottom Input Bar */}
-      <div className="w-full min-w-0 px-2.5 sm:px-4 py-2 sm:py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] border-t border-slate-200 dark:border-slate-800/80 bg-white/95 dark:bg-[#111b21]/95 backdrop-blur-xl shrink-0">
+      <div className="w-full min-w-0 px-2 sm:px-3 py-1.5 sm:py-2 pb-[max(0.375rem,env(safe-area-inset-bottom))] border-t border-slate-200 dark:border-slate-800/80 bg-white/95 dark:bg-[#111b21]/95 backdrop-blur-xl shrink-0">
         {replyingTo && (
           <div className="mb-2 p-2 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 text-xs">
             <div className="truncate min-w-0 flex-1">
@@ -1374,13 +1374,12 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
             </div>
           </div>
         ) : (
-          <form onSubmit={handleSendText} className="flex items-end gap-2">
-            <div className="mb-0.5">
-              <AttachmentMenu
-                onAttachmentsReady={handleAttachmentsResult}
-                onProcessingChange={setIsProcessingFiles}
-              />
-            </div>
+          <form onSubmit={handleSendText} className="flex items-end gap-1.5 sm:gap-2">
+            <AttachmentMenu
+              onAttachmentsReady={handleAttachmentsResult}
+              onProcessingChange={setIsProcessingFiles}
+              buttonClassName="min-h-[38px] min-w-[38px]"
+            />
 
             <textarea
               ref={instantTextareaRef}
@@ -1398,11 +1397,9 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
               autoCapitalize="sentences"
               autoCorrect="on"
               placeholder={
-                stagedAttachments.length > 0
-                  ? "Add a caption (optional)..."
-                  : "Message or drop files..."
+                stagedAttachments.length > 0 ? "Add a caption..." : "Message"
               }
-              className="flex-1 min-w-0 max-h-32 min-h-[42px] bg-slate-100 dark:bg-[#202c33] border border-slate-200/80 dark:border-slate-700/60 rounded-2xl py-2 sm:py-2.5 px-3.5 sm:px-4 text-base sm:text-sm leading-6 sm:leading-5 text-slate-900 dark:text-white placeholder-slate-400 resize-none overflow-hidden focus:outline-none focus:ring-1 focus:ring-emerald-500 select-text"
+              className="block flex-1 min-w-0 max-h-24 min-h-[38px] bg-slate-100 dark:bg-[#202c33] border border-slate-200/80 dark:border-slate-700/60 rounded-[20px] py-[7px] sm:py-2 px-3.5 text-base sm:text-sm leading-[22px] sm:leading-5 text-slate-900 dark:text-white placeholder-slate-400 resize-none overflow-hidden focus:outline-none focus:ring-1 focus:ring-emerald-500 select-text"
             />
 
             {text.trim() || stagedAttachments.length > 0 ? (
@@ -1410,19 +1407,19 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
                 type="submit"
                 onMouseDown={(e) => e.preventDefault()}
                 onTouchStart={() => instantTextareaRef.current?.focus()}
-                className="mb-0.5 min-h-[42px] min-w-[42px] flex items-center justify-center rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white shadow-md transition-transform active:scale-95 cursor-pointer shrink-0"
+                className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-full bg-emerald-600 hover:bg-emerald-500 text-white shadow-md transition-transform active:scale-95 cursor-pointer shrink-0"
                 title="Send"
               >
-                <Send className="w-5 h-5" />
+                <Send className="w-4 h-4" />
               </button>
             ) : (
               <button
                 type="button"
                 onClick={startVoiceRecording}
-                className="mb-0.5 min-h-[42px] min-w-[42px] flex items-center justify-center rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-emerald-500 transition-colors cursor-pointer shrink-0"
+                className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-emerald-500 transition-colors cursor-pointer shrink-0"
                 title="Record Voice Note"
               >
-                <Mic className="w-5 h-5" />
+                <Mic className="w-4 h-4" />
               </button>
             )}
           </form>

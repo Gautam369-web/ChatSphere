@@ -133,10 +133,14 @@ export function mergeChronologicalMessages<
   );
 }
 
-/** Auto-expands a chat textarea cleanly without internal scrollbars until maxHeight. */
-export function syncTextareaHeight(el: HTMLTextAreaElement | null, maxHeight = 128) {
+/** Auto-expands a chat textarea cleanly without inflating for placeholders. */
+export function syncTextareaHeight(el: HTMLTextAreaElement | null, maxHeight = 96) {
   if (!el) return;
   el.style.height = "auto";
+  if (!el.value) {
+    el.style.overflowY = "hidden";
+    return;
+  }
   const border = Math.max(0, el.offsetHeight - el.clientHeight);
   const contentHeight = el.scrollHeight + border;
   el.style.height = `${Math.min(contentHeight, maxHeight)}px`;
