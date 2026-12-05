@@ -146,3 +146,28 @@ export function syncTextareaHeight(el: HTMLTextAreaElement | null, maxHeight = 9
   el.style.height = `${Math.min(contentHeight, maxHeight)}px`;
   el.style.overflowY = contentHeight > maxHeight ? "auto" : "hidden";
 }
+
+export function formatPushPreview(
+  type: string,
+  content?: string | null,
+  fileName?: string | null
+): string {
+  const trimmed = content?.trim();
+  if (trimmed && !trimmed.startsWith("Sent ") && trimmed !== "Voice note") {
+    return trimmed.length > 140 ? `${trimmed.slice(0, 137)}...` : trimmed;
+  }
+  switch (type) {
+    case "IMAGE":
+      return "Sent a photo";
+    case "VIDEO":
+      return "Sent a video";
+    case "VOICE":
+      return "Sent a voice note";
+    case "AUDIO":
+      return fileName ? `Audio: ${fileName}` : "Sent an audio file";
+    case "FILE":
+      return fileName ? `File: ${fileName}` : "Sent an attachment";
+    default:
+      return trimmed || "New message";
+  }
+}

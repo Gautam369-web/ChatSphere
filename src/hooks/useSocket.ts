@@ -6,6 +6,11 @@ import { io, Socket } from "socket.io-client";
 import { useChatStore } from "@/store/useChatStore";
 import { MessageItem } from "@/types";
 import { sounds } from "@/lib/sound";
+import { formatPushPreview } from "@/lib/utils";
+import {
+  showDeviceNotification,
+  syncPushSubscriptionOnLoad,
+} from "@/lib/notifications";
 
 let socketInstance: Socket | null = null;
 let socketUserId: string | null = null;
@@ -118,10 +123,8 @@ export function useSocket() {
       setUserTyping(conversationId, username, isTyping);
     });
 
-    // Ask for Notification permission on mount if supported
-    if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "default") {
-      Notification.requestPermission().catch(() => {});
-    }
+    // Register Service Worker & sync hardware/OS Web Push subscription
+    syncPushSubscriptionOnLoad().catch(() => {});
 
     socket.on("receive_message", (message: MessageItem) => {
       sounds.playReceived();
@@ -158,15 +161,15 @@ export function useSocket() {
           }
         }, 4500);
 
-        // System notification if app in background
-        if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
-          try {
-            new Notification(message.sender?.name || message.sender?.username || "New Message", {
-              body: message.content || (message.type === "IMAGE" ? "Photo" : "Attachment"),
-              icon: message.sender?.image || "/icons/icon-192x192.png",
-            });
-          } catch {}
-        }
+        // OS / Hardware-level tray notification when app is backgrounded or user isn't viewing
+        showDeviceNotification({
+          title: message.sender?.name || message.sender?.username || "New Message",
+          body: formatPushPreview(message.type, message.content, message.fileName),
+          icon: message.sender?.image,
+          tag: `conv-${message.conversationId}`,
+          url: `/chat?c=${encodeURIComponent(message.conversationId)}`,
+          conversationId: message.conversationId,
+        });
       }
     });
 
@@ -179,6 +182,16 @@ export function useSocket() {
             useChatStore.getState().setLiveNotification(null);
           }
         }, 4500);
+      }
+      if (typeof document !== "undefined" && document.hidden) {
+        showDeviceNotification({
+          title: message.sender?.name || message.sender?.username || "New Message",
+          body: formatPushPreview(message.type, message.content, message.fileName),
+          icon: message.sender?.image,
+          tag: `conv-${message.conversationId}`,
+          url: `/chat?c=${encodeURIComponent(message.conversationId)}`,
+          conversationId: message.conversationId,
+        });
       }
     });
 
@@ -352,6 +365,19 @@ export function useSocket() {
     setUserTyping,
     setActiveCall,
   ]);
+
+  useEffect(() => {
+    if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
+    const handleSwMessage = (event: MessageEvent) => {
+      if (event.data?.type === "open_conversation" && event.data.conversationId) {
+        useChatStore.getState().setActiveConversationId(event.data.conversationId);
+      }
+    };
+    navigator.serviceWorker.addEventListener("message", handleSwMessage);
+    return () => {
+      navigator.serviceWorker.removeEventListener("message", handleSwMessage);
+    };
+  }, []);
 
   const joinConversation = useCallback((conversationId: string) => {
     (socketInstance || socketRef.current)?.emit("join_conversation", conversationId);

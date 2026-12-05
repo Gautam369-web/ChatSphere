@@ -12,8 +12,9 @@ import { ChatHeader } from "./ChatHeader";
 import { MessageList } from "./MessageList";
 import { ChatInput } from "./ChatInput";
 import { MessageItem, UserSummary } from "@/types";
-import { MessageSquare, Sparkles, X } from "lucide-react";
+import { MessageSquare, Sparkles, X, Bell } from "lucide-react";
 import { sounds } from "@/lib/sound";
+import { requestAndEnableDeviceNotifications } from "@/lib/notifications";
 import { DropzoneOverlay } from "./DropzoneOverlay";
 import {
   extractAttachmentsFromDataTransfer,
@@ -108,7 +109,27 @@ export function ChatLayout() {
   const [isDragOver, setIsDragOver] = useState(false);
   const [isDroppingFiles, setIsDroppingFiles] = useState(false);
   const [droppedBatch, setDroppedBatch] = useState<{ id: number; result: ExtractResult } | null>(null);
+  const [showNotifPrompt, setShowNotifPrompt] = useState(false);
   const dragDepthRef = React.useRef(0);
+
+  // Open deep-linked conversation (?c=...) when launched from an OS tray notification
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const convParam = params.get("c");
+    if (convParam) {
+      setActiveConversationId(convParam);
+      setCurrentTab("chats");
+      window.history.replaceState(window.history.state, "", "/chat");
+    }
+    if (
+      "Notification" in window &&
+      Notification.permission === "default" &&
+      !localStorage.getItem("chatsphere_notif_prompt_dismissed")
+    ) {
+      setShowNotifPrompt(true);
+    }
+  }, [setActiveConversationId]);
 
   const isPopStateRef = React.useRef(false);
 
@@ -789,6 +810,44 @@ export function ChatLayout() {
       }
       className="fixed inset-0 flex w-full overflow-hidden bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans transition-colors duration-200 select-none"
     >
+      {/* 1-Tap Device Notification Prompt (for mobile OS / lock-screen alerts) */}
+      {showNotifPrompt && !liveNotification && (
+        <div className="fixed bottom-20 md:bottom-5 right-4 z-50 max-w-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-xl p-3 flex items-center gap-2.5">
+          <div className="size-9 rounded-xl bg-indigo-600/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+            <Bell className="w-4 h-4" aria-hidden="true" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-semibold text-slate-900 dark:text-white truncate">
+              Enable device alerts
+            </p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+              Get notifications outside the app
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={async () => {
+              await requestAndEnableDeviceNotifications();
+              setShowNotifPrompt(false);
+            }}
+            className="min-h-[32px] px-2.5 py-1 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shrink-0 cursor-pointer transition-colors"
+          >
+            Allow
+          </button>
+          <button
+            type="button"
+            aria-label="Dismiss notification prompt"
+            onClick={() => {
+              localStorage.setItem("chatsphere_notif_prompt_dismissed", "1");
+              setShowNotifPrompt(false);
+            }}
+            className="size-7 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer shrink-0"
+          >
+            <X className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
       {/* WhatsApp-Style Live In-App Dropdown Notification Banner */}
       {liveNotification && (
         <div

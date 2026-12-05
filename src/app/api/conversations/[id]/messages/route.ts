@@ -1,10 +1,11 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { getServerSession } from "next-auth";
 import sanitizeHtml from "sanitize-html";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { sendMessageSchema } from "@/lib/validations/message";
 import { resolveMessageStatus } from "@/lib/utils";
+import { sendPushToConversationRecipients } from "@/lib/webpush";
 
 export async function GET(req: Request, context: { params: Promise<{ id: string }> }) {
   const session = await getServerSession(authOptions);
@@ -241,6 +242,23 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
         },
       },
       data: { lastReadAt: new Date() },
+    });
+
+    after(async () => {
+      try {
+        await sendPushToConversationRecipients({
+          conversationId,
+          senderId: userId,
+          senderName: message.sender?.name || message.sender?.username || "ChatSphere",
+          senderAvatar: message.sender?.image || null,
+          messageType: type,
+          content: sanitizedContent,
+          fileName: fileName || null,
+          messageId: message.id,
+        });
+      } catch (pushErr) {
+        console.error("Background Web Push error:", pushErr);
+      }
     });
 
     return NextResponse.json({ message }, { status: 201 });

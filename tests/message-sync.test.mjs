@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mergeChronologicalMessages, syncTextareaHeight } from "../src/lib/utils.ts";
+import { mergeChronologicalMessages, syncTextareaHeight, formatPushPreview } from "../src/lib/utils.ts";
 
 test("sync preserves unsent optimistic and newer real-time messages while deduplicating matched DB rows", () => {
   const existing = [
@@ -76,4 +76,12 @@ test("syncTextareaHeight hides scrollbars, ignores placeholder wrapping, and cap
   syncTextareaHeight(longEl, 96);
   assert.equal(longEl.style.height, "96px");
   assert.equal(longEl.style.overflowY, "auto");
+});
+
+test("formatPushPreview formats media fallbacks and truncates long text cleanly", () => {
+  assert.equal(formatPushPreview("IMAGE", "Sent pic.png", "pic.png"), "Sent a photo");
+  assert.equal(formatPushPreview("VOICE", "Voice note", null), "Sent a voice note");
+  assert.equal(formatPushPreview("FILE", null, "report.pdf"), "File: report.pdf");
+  const longMsg = "x".repeat(150);
+  assert.equal(formatPushPreview("TEXT", longMsg), `${"x".repeat(137)}...`);
 });

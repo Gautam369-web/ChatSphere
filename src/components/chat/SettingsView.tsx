@@ -5,6 +5,10 @@ import { createPortal } from "react-dom";
 import { useSession } from "next-auth/react";
 import { useTheme } from "@/components/providers/ThemeProvider";
 import { fastLogout } from "@/lib/logout";
+import {
+  requestAndEnableDeviceNotifications,
+  unsubscribeFromDevicePush,
+} from "@/lib/notifications";
 import { SettingsSkeleton } from "@/components/ui/Skeleton";
 import {
   User,
@@ -17,6 +21,7 @@ import {
   Save,
   LogOut,
   Trash2,
+  Bell,
 } from "lucide-react";
 
 export function SettingsView() {
@@ -40,7 +45,16 @@ export function SettingsView() {
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [showDeleteAccountModal, setShowDeleteAccountModal] = useState(false);
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
+  const [deviceNotifPerm, setDeviceNotifPerm] = useState<string>("default");
   const [status, setStatus] = useState<{ type: "success" | "error"; message: string } | null>(null);
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && "Notification" in window) {
+      setDeviceNotifPerm(Notification.permission);
+    } else {
+      setDeviceNotifPerm("unsupported");
+    }
+  }, []);
 
   useEffect(() => {
     // Load initial profile data
@@ -279,8 +293,54 @@ export function SettingsView() {
         <div className="p-6 rounded-3xl bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
           <h2 className="text-sm font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 flex items-center gap-2">
             <Shield className="w-4 h-4" />
-            <span>Privacy & Read Receipts</span>
+            <span>Notifications &amp; Privacy</span>
           </h2>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
+                <Bell className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" aria-hidden="true" />
+                <span>Device OS Notifications</span>
+              </p>
+              <p className="text-xs text-slate-500 dark:text-slate-400 text-pretty">
+                {deviceNotifPerm === "granted"
+                  ? "Show alerts in your mobile/desktop notification tray even when ChatSphere is closed"
+                  : deviceNotifPerm === "denied"
+                  ? "Blocked by browser settings — allow notifications for this site to get OS alerts"
+                  : "Enable outside-app alerts and hardware vibration for new messages"}
+              </p>
+            </div>
+            <div className="flex items-center gap-2.5 shrink-0">
+              {deviceNotifPerm !== "granted" && deviceNotifPerm !== "unsupported" && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const perm = await requestAndEnableDeviceNotifications();
+                    setDeviceNotifPerm(perm);
+                  }}
+                  className="min-h-[34px] px-3 py-1 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold cursor-pointer transition-colors"
+                >
+                  Enable Device Alerts
+                </button>
+              )}
+              <input
+                type="checkbox"
+                aria-label="Enable message notifications"
+                checked={formData.notificationsEnabled}
+                onChange={async (e) => {
+                  const next = e.target.checked;
+                  setFormData({ ...formData, notificationsEnabled: next });
+                  if (next) {
+                    const perm = await requestAndEnableDeviceNotifications();
+                    setDeviceNotifPerm(perm);
+                  } else {
+                    await unsubscribeFromDevicePush();
+                  }
+                }}
+                className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500"
+              />
+            </div>
+          </div>
 
           <div className="flex items-center justify-between p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
             <div>

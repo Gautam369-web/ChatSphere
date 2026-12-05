@@ -4,8 +4,9 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { io, Socket } from "socket.io-client";
-import { formatTime, syncTextareaHeight } from "@/lib/utils";
+import { formatTime, syncTextareaHeight, formatPushPreview } from "@/lib/utils";
 import { useMobileViewport } from "@/hooks/useMobileViewport";
+import { showDeviceNotification, registerNotificationServiceWorker } from "@/lib/notifications";
 import { sounds } from "@/lib/sound";
 import { MessageListSkeleton, Skeleton } from "@/components/ui/Skeleton";
 import { AttachmentMenu } from "./AttachmentMenu";
@@ -159,8 +160,9 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
   const displayNameRef = useRef(displayName);
   displayNameRef.current = displayName;
 
-  // Initialize unique per-tab identity
+  // Initialize unique per-tab identity & register service worker for background notifications
   useEffect(() => {
+    registerNotificationServiceWorker().catch(() => {});
     const identity = getPerTabIdentity(session?.user as any);
     setGuestId(identity.id);
     if (identity.name && !displayName) {
@@ -264,6 +266,15 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
       });
       if (message.senderId !== guestId) {
         sounds.playReceived();
+        if (typeof document !== "undefined" && document.hidden) {
+          const roomCode = activeRoomIdRef.current;
+          showDeviceNotification({
+            title: message.senderName || "Instant Room",
+            body: formatPushPreview(message.type, message.content, message.fileName),
+            tag: `instant-${roomCode || "room"}`,
+            url: roomCode ? `/instant/${encodeURIComponent(roomCode)}` : "/instant",
+          });
+        }
       }
     });
 
