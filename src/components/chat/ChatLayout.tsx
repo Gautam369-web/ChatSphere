@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { useSession } from "next-auth/react";
 import { useChatStore } from "@/store/useChatStore";
 import { useSocket } from "@/hooks/useSocket";
+import { useMobileViewport } from "@/hooks/useMobileViewport";
 import { SidebarNav } from "./SidebarNav";
 import { ConversationList } from "./ConversationList";
 import { ChatHeader } from "./ChatHeader";
@@ -769,13 +770,25 @@ export function ChatLayout() {
     }
   };
 
+  const mobileViewport = useMobileViewport();
   const activeConversation = conversations.find((c) => c.id === activeConversationId);
   const activeMessages = (activeConversationId && messages[activeConversationId]) || [];
 
   const unreadTotal = conversations.reduce((acc, c) => acc + (c.unreadCount || 0), 0);
 
   return (
-    <div className="fixed inset-0 flex w-full overflow-hidden bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans transition-colors duration-200 select-none">
+    <div
+      style={
+        mobileViewport.height
+          ? {
+              height: `${mobileViewport.height}px`,
+              top: `${mobileViewport.offsetTop}px`,
+              bottom: "auto",
+            }
+          : undefined
+      }
+      className="fixed inset-0 flex w-full overflow-hidden bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans transition-colors duration-200 select-none"
+    >
       {/* WhatsApp-Style Live In-App Dropdown Notification Banner */}
       {liveNotification && (
         <div

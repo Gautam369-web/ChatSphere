@@ -132,3 +132,13 @@ export function mergeChronologicalMessages<
     (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
   );
 }
+
+/** Auto-expands a chat textarea cleanly without internal scrollbars until maxHeight. */
+export function syncTextareaHeight(el: HTMLTextAreaElement | null, maxHeight = 128) {
+  if (!el) return;
+  el.style.height = "auto";
+  const border = Math.max(0, el.offsetHeight - el.clientHeight);
+  const contentHeight = el.scrollHeight + border;
+  el.style.height = `${Math.min(contentHeight, maxHeight)}px`;
+  el.style.overflowY = contentHeight > maxHeight ? "auto" : "hidden";
+}

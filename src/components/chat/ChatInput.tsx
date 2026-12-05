@@ -3,6 +3,7 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import { useChatStore } from "@/store/useChatStore";
 import { MessageItem } from "@/types";
+import { syncTextareaHeight } from "@/lib/utils";
 import { AttachmentMenu } from "./AttachmentMenu";
 import { AttachmentTray } from "./AttachmentTray";
 import {
@@ -107,6 +108,10 @@ export function ChatInput({
     setAttachmentError(null);
   }, [conversationId]);
 
+  useEffect(() => {
+    syncTextareaHeight(textareaRef.current);
+  }, [content, conversationId]);
+
   // Handle typing debounce
   const handleInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     setContent(e.target.value);
@@ -156,6 +161,7 @@ export function ChatInput({
     // Reset textarea height and keep focused so mobile keyboard never closes
     if (textareaRef.current) {
       textareaRef.current.style.height = "auto";
+      textareaRef.current.style.overflowY = "hidden";
       textareaRef.current.focus();
       requestAnimationFrame(() => {
         textareaRef.current?.focus();
@@ -419,7 +425,7 @@ export function ChatInput({
                   ? "Add a caption (optional)..."
                   : "Type a message or drop files & folders..."
               }
-              className="w-full max-h-32 min-h-[42px] bg-slate-100 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-2xl py-2.5 px-3.5 sm:px-4 text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 resize-none focus:outline-none focus:ring-1 focus:ring-indigo-500/80 transition-colors select-text"
+              className="w-full max-h-32 min-h-[42px] bg-slate-100 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-2xl py-2 sm:py-2.5 px-3.5 sm:px-4 text-base sm:text-sm leading-6 sm:leading-5 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 resize-none overflow-hidden focus:outline-none focus:ring-1 focus:ring-indigo-500/80 transition-colors select-text"
             />
           </div>
 

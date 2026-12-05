@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mergeChronologicalMessages } from "../src/lib/utils.ts";
+import { mergeChronologicalMessages, syncTextareaHeight } from "../src/lib/utils.ts";
 
 test("sync preserves unsent optimistic and newer real-time messages while deduplicating matched DB rows", () => {
   const existing = [
@@ -41,4 +41,26 @@ test("prepend merges older page without duplicating boundary IDs", () => {
     merged.map((m) => m.id),
     ["m1", "m2", "m3", "m4"]
   );
+});
+
+test("syncTextareaHeight hides scrollbars while growing up to maxHeight and enables scroll above it", () => {
+  const shortEl = {
+    offsetHeight: 42,
+    clientHeight: 40,
+    scrollHeight: 64,
+    style: { height: "", overflowY: "" },
+  };
+  syncTextareaHeight(shortEl, 128);
+  assert.equal(shortEl.style.height, "66px");
+  assert.equal(shortEl.style.overflowY, "hidden");
+
+  const longEl = {
+    offsetHeight: 42,
+    clientHeight: 40,
+    scrollHeight: 180,
+    style: { height: "", overflowY: "" },
+  };
+  syncTextareaHeight(longEl, 128);
+  assert.equal(longEl.style.height, "128px");
+  assert.equal(longEl.style.overflowY, "auto");
 });

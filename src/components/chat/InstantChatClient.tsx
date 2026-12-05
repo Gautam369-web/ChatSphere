@@ -4,7 +4,8 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { io, Socket } from "socket.io-client";
-import { formatTime } from "@/lib/utils";
+import { formatTime, syncTextareaHeight } from "@/lib/utils";
+import { useMobileViewport } from "@/hooks/useMobileViewport";
 import { sounds } from "@/lib/sound";
 import { MessageListSkeleton, Skeleton } from "@/components/ui/Skeleton";
 import { AttachmentMenu } from "./AttachmentMenu";
@@ -137,7 +138,13 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
 
   const socketRef = useRef<Socket | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const instantTextareaRef = useRef<HTMLTextAreaElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const mobileViewport = useMobileViewport();
+
+  useEffect(() => {
+    syncTextareaHeight(instantTextareaRef.current);
+  }, [text, activeRoomId]);
   const dragDepthRef = useRef(0);
   const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -444,6 +451,11 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
     setText("");
     setAttachmentError(null);
     setReplyingTo(null);
+    if (instantTextareaRef.current) {
+      instantTextareaRef.current.style.height = "auto";
+      instantTextareaRef.current.style.overflowY = "hidden";
+      instantTextareaRef.current.focus();
+    }
     if (activeRoomId && socketRef.current) {
       socketRef.current.emit("instant_typing", {
         roomId: activeRoomId,
@@ -471,7 +483,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
     }, 1800);
   };
 
-  const handleInstantPaste = async (e: React.ClipboardEvent<HTMLInputElement>) => {
+  const handleInstantPaste = async (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
     const files: File[] = [];
     const items = e.clipboardData?.items;
     if (items) {
@@ -876,6 +888,15 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
       onDragOver={handleRoomDragOver}
       onDragLeave={handleRoomDragLeave}
       onDrop={handleRoomDrop}
+      style={
+        mobileViewport.height
+          ? {
+              height: `${mobileViewport.height}px`,
+              top: `${mobileViewport.offsetTop}px`,
+              bottom: "auto",
+            }
+          : undefined
+      }
       className="fixed inset-0 flex flex-col w-full overflow-hidden bg-slate-100 dark:bg-[#0b141a] select-none"
     >
       <DropzoneOverlay visible={isDragOver} accent="emerald" />
@@ -1353,29 +1374,43 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
             </div>
           </div>
         ) : (
-          <form onSubmit={handleSendText} className="flex items-center gap-2">
-            <AttachmentMenu
-              onAttachmentsReady={handleAttachmentsResult}
-              onProcessingChange={setIsProcessingFiles}
-            />
+          <form onSubmit={handleSendText} className="flex items-end gap-2">
+            <div className="mb-0.5">
+              <AttachmentMenu
+                onAttachmentsReady={handleAttachmentsResult}
+                onProcessingChange={setIsProcessingFiles}
+              />
+            </div>
 
-            <input
-              type="text"
+            <textarea
+              ref={instantTextareaRef}
+              rows={1}
               value={text}
               onChange={(e) => handleTextChange(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  handleSendText();
+                }
+              }}
               onPaste={handleInstantPaste}
+              enterKeyHint="send"
+              autoCapitalize="sentences"
+              autoCorrect="on"
               placeholder={
                 stagedAttachments.length > 0
                   ? "Add a caption (optional)..."
                   : "Message or drop files..."
               }
-              className="flex-1 min-w-0 min-h-[42px] bg-slate-100 dark:bg-[#202c33] border border-slate-200/80 dark:border-slate-700/60 rounded-full py-2.5 px-4 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-emerald-500 select-text"
+              className="flex-1 min-w-0 max-h-32 min-h-[42px] bg-slate-100 dark:bg-[#202c33] border border-slate-200/80 dark:border-slate-700/60 rounded-2xl py-2 sm:py-2.5 px-3.5 sm:px-4 text-base sm:text-sm leading-6 sm:leading-5 text-slate-900 dark:text-white placeholder-slate-400 resize-none overflow-hidden focus:outline-none focus:ring-1 focus:ring-emerald-500 select-text"
             />
 
             {text.trim() || stagedAttachments.length > 0 ? (
               <button
                 type="submit"
-                className="min-h-[42px] min-w-[42px] flex items-center justify-center rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white shadow-md transition-transform active:scale-95 cursor-pointer shrink-0"
+                onMouseDown={(e) => e.preventDefault()}
+                onTouchStart={() => instantTextareaRef.current?.focus()}
+                className="mb-0.5 min-h-[42px] min-w-[42px] flex items-center justify-center rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white shadow-md transition-transform active:scale-95 cursor-pointer shrink-0"
                 title="Send"
               >
                 <Send className="w-5 h-5" />
@@ -1384,7 +1419,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
               <button
                 type="button"
                 onClick={startVoiceRecording}
-                className="min-h-[42px] min-w-[42px] flex items-center justify-center rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-emerald-500 transition-colors cursor-pointer shrink-0"
+                className="mb-0.5 min-h-[42px] min-w-[42px] flex items-center justify-center rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-emerald-500 transition-colors cursor-pointer shrink-0"
                 title="Record Voice Note"
               >
                 <Mic className="w-5 h-5" />

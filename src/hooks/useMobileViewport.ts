@@ -1,0 +1,46 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+// Locks fixed full-screen chat containers to the visual viewport when the mobile keyboard opens.
+export function useMobileViewport() {
+  const [viewport, setViewport] = useState<{ height?: number; offsetTop: number }>({
+    offsetTop: 0,
+  });
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const vv = window.visualViewport;
+    if (!vv) return;
+
+    const sync = () => {
+      if (window.innerWidth >= 768) {
+        setViewport((prev) =>
+          prev.height === undefined && prev.offsetTop === 0 ? prev : { offsetTop: 0 }
+        );
+        return;
+      }
+      if (window.scrollY !== 0 || window.scrollX !== 0) {
+        window.scrollTo(0, 0);
+      }
+      const keyboardOpen = window.innerHeight - vv.height > 40 || vv.offsetTop > 0;
+      setViewport(
+        keyboardOpen
+          ? { height: Math.round(vv.height), offsetTop: Math.round(vv.offsetTop) }
+          : { offsetTop: 0 }
+      );
+    };
+
+    sync();
+    vv.addEventListener("resize", sync);
+    vv.addEventListener("scroll", sync);
+    window.addEventListener("focusin", sync);
+    return () => {
+      vv.removeEventListener("resize", sync);
+      vv.removeEventListener("scroll", sync);
+      window.removeEventListener("focusin", sync);
+    };
+  }, []);
+
+  return viewport;
+}
