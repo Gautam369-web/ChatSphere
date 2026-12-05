@@ -2,6 +2,7 @@
 
 let swRegistrationPromise: Promise<ServiceWorkerRegistration | null> | null = null;
 let autoPermissionRequested = false;
+let syncListenersBound = false;
 
 export function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
@@ -15,15 +16,31 @@ export function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuf
   return output;
 }
 
+function keysMatch(existing: ArrayBuffer | null | undefined, expected: Uint8Array): boolean {
+  if (!existing) return false;
+  const view = new Uint8Array(existing);
+  if (view.length !== expected.length) return false;
+  for (let i = 0; i < view.length; i++) {
+    if (view[i] !== expected[i]) return false;
+  }
+  return true;
+}
+
 export async function registerNotificationServiceWorker(): Promise<ServiceWorkerRegistration | null> {
   if (typeof window === "undefined" || !("serviceWorker" in navigator)) {
     return null;
   }
   if (!swRegistrationPromise) {
     swRegistrationPromise = navigator.serviceWorker
-      .register("/sw.js")
-      .then(() => navigator.serviceWorker.ready)
-      .catch(() => null);
+      .register("/sw.js", { scope: "/" })
+      .then((reg) => {
+        reg.update().catch(() => {});
+        return navigator.serviceWorker.ready;
+      })
+      .catch(() => {
+        swRegistrationPromise = null;
+        return null;
+      });
   }
   return swRegistrationPromise;
 }
@@ -45,11 +62,18 @@ export async function subscribeToDevicePush(): Promise<NotificationPermission | 
     const { publicKey } = await keyRes.json();
     if (!publicKey) return "granted";
 
+    const expectedKey = urlBase64ToUint8Array(publicKey);
     let subscription = await registration.pushManager.getSubscription();
+
+    if (subscription && !keysMatch(subscription.options?.applicationServerKey, expectedKey)) {
+      await subscription.unsubscribe().catch(() => {});
+      subscription = null;
+    }
+
     if (!subscription) {
       subscription = await registration.pushManager.subscribe({
         userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(publicKey),
+        applicationServerKey: expectedKey,
       });
     }
 
@@ -65,10 +89,10 @@ export async function subscribeToDevicePush(): Promise<NotificationPermission | 
             auth: subJson.keys.auth,
           },
         }),
-      }).catch(() => {});
+      });
     }
-  } catch {
-    // Graceful noop if Push API is restricted by browser privacy mode
+  } catch (err) {
+    console.warn("Push subscription sync skipped:", err);
   }
   return Notification.permission;
 }
@@ -92,8 +116,23 @@ export async function syncPushSubscriptionOnLoad(): Promise<void> {
   await registerNotificationServiceWorker();
   if (typeof window === "undefined" || !("Notification" in window)) return;
 
+  if (!syncListenersBound) {
+    syncListenersBound = true;
+    const resync = () => {
+      if (Notification.permission === "granted") {
+        subscribeToDevicePush().catch(() => {});
+      }
+      window.dispatchEvent(new CustomEvent("chatsphere:push_status"));
+    };
+    window.addEventListener("focus", resync);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) resync();
+    });
+  }
+
   if (Notification.permission === "granted") {
     await subscribeToDevicePush();
+    window.dispatchEvent(new CustomEvent("chatsphere:push_status"));
     return;
   }
 
@@ -104,6 +143,7 @@ export async function syncPushSubscriptionOnLoad(): Promise<void> {
       if (perm === "granted") {
         await subscribeToDevicePush();
       }
+      window.dispatchEvent(new CustomEvent("chatsphere:push_status"));
     } catch {}
   }
 }
@@ -120,6 +160,7 @@ export async function requestAndEnableDeviceNotifications(): Promise<Notificatio
     if (perm === "granted") {
       await subscribeToDevicePush();
     }
+    window.dispatchEvent(new CustomEvent("chatsphere:push_status"));
     return perm;
   } catch {
     return Notification.permission;
@@ -138,13 +179,14 @@ export async function showDeviceNotification(params: {
   if (Notification.permission !== "granted") return;
 
   const icon = params.icon || "/icons/icon-192x192.png";
-  const options: NotificationOptions & { vibrate?: number[]; renotify?: boolean } = {
+  const uniqueTag = params.tag || `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  const baseOptions: NotificationOptions = {
     body: params.body,
     icon,
     badge: "/icons/icon-192x192.png",
-    tag: params.tag || "chatsphere-message",
-    renotify: true,
-    vibrate: [200, 100, 200],
+    tag: uniqueTag,
+    requireInteraction: true,
+    silent: false,
     data: {
       url: params.url || "/chat",
       conversationId: params.conversationId || null,
@@ -152,15 +194,22 @@ export async function showDeviceNotification(params: {
   };
 
   try {
-    // Mobile Android Chrome rejects new Notification() and requires ServiceWorkerRegistration.showNotification()
     const registration = await registerNotificationServiceWorker();
     if (registration) {
-      await registration.showNotification(params.title, options);
+      await registration.showNotification(params.title, {
+        ...baseOptions,
+        renotify: true,
+        vibrate: [250, 100, 250, 100, 250],
+        actions: [
+          { action: "open", title: "Open Chat" },
+          { action: "dismiss", title: "Dismiss" },
+        ],
+      } as NotificationOptions);
       return;
     }
   } catch {}
 
   try {
-    new Notification(params.title, options);
+    new Notification(params.title, baseOptions);
   } catch {}
 }

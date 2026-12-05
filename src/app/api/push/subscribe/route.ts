@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { sendTestPushToUser } from "@/lib/webpush";
 
 const subscribeSchema = z.object({
   endpoint: z.string().url().max(2000),
@@ -73,5 +74,26 @@ export async function DELETE(req: Request) {
   } catch (err) {
     console.error("Failed to delete push subscription:", err);
     return NextResponse.json({ error: "Failed to unsubscribe" }, { status: 500 });
+  }
+}
+
+export async function PUT() {
+  const session = await getServerSession(authOptions);
+  if (!session?.user?.id) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  try {
+    const result = await sendTestPushToUser(session.user.id);
+    if (result.noSubscription) {
+      return NextResponse.json(
+        { error: "No push subscription registered for this device yet." },
+        { status: 400 }
+      );
+    }
+    return NextResponse.json(result);
+  } catch (err) {
+    console.error("Test push error:", err);
+    return NextResponse.json({ error: "Failed to send test push" }, { status: 500 });
   }
 }

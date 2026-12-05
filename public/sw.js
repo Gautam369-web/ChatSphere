@@ -24,20 +24,26 @@ self.addEventListener("push", (event) => {
     self.clients
       .matchAll({ type: "window", includeUncontrolled: true })
       .then((clientList) => {
-        // Avoid duplicating OS alerts when the user already has the app focused in foreground.
         const isForegroundFocused = clientList.some(
           (client) => client.visibilityState === "visible" && client.focused
         );
-        if (isForegroundFocused) return;
+        const isTest = typeof data.tag === "string" && data.tag.startsWith("test-");
+        if (isForegroundFocused && !isTest) return;
 
         const options = {
           body: data.body || "New message received",
           icon: data.icon || "/icons/icon-192x192.png",
           badge: data.badge || "/icons/icon-192x192.png",
-          tag: data.tag || "chatsphere-message",
+          tag: data.tag || `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           renotify: true,
-          vibrate: [200, 100, 200],
+          silent: false,
+          requireInteraction: true,
+          vibrate: [250, 100, 250, 100, 250],
           timestamp: data.timestamp || Date.now(),
+          actions: [
+            { action: "open", title: "Open Chat" },
+            { action: "dismiss", title: "Dismiss" },
+          ],
           data: {
             url: data.url || "/chat",
             conversationId: data.conversationId || null,
@@ -51,6 +57,8 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
+  if (event.action === "dismiss") return;
+
   const targetUrl = event.notification.data?.url || "/chat";
   const conversationId = event.notification.data?.conversationId || null;
 

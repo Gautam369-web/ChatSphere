@@ -7,7 +7,9 @@ import { useTheme } from "@/components/providers/ThemeProvider";
 import { fastLogout } from "@/lib/logout";
 import {
   requestAndEnableDeviceNotifications,
+  subscribeToDevicePush,
   unsubscribeFromDevicePush,
+  showDeviceNotification,
 } from "@/lib/notifications";
 import { SettingsSkeleton } from "@/components/ui/Skeleton";
 import { InstallAppPrompt } from "@/components/ui/InstallAppPrompt";
@@ -50,11 +52,18 @@ export function SettingsView() {
   const [status, setStatus] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
   useEffect(() => {
-    if (typeof window !== "undefined" && "Notification" in window) {
-      setDeviceNotifPerm(Notification.permission);
-    } else {
-      setDeviceNotifPerm("unsupported");
-    }
+    const syncPerm = () => {
+      if (typeof window !== "undefined" && "Notification" in window) {
+        setDeviceNotifPerm(Notification.permission);
+      } else {
+        setDeviceNotifPerm("unsupported");
+      }
+    };
+    syncPerm();
+    window.addEventListener("chatsphere:push_status", syncPerm);
+    return () => {
+      window.removeEventListener("chatsphere:push_status", syncPerm);
+    };
   }, []);
 
   useEffect(() => {
@@ -311,7 +320,28 @@ export function SettingsView() {
                   : "Enable outside-app alerts and hardware vibration for new messages"}
               </p>
             </div>
-            <div className="flex items-center gap-2.5 shrink-0">
+            <div className="flex items-center gap-2 shrink-0">
+              {deviceNotifPerm === "granted" && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await subscribeToDevicePush();
+                    const res = await fetch("/api/push/subscribe", { method: "PUT" }).catch(() => null);
+                    if (res?.ok) {
+                      setStatus({ type: "success", message: "Test push sent to your device notification bar!" });
+                    } else {
+                      await showDeviceNotification({
+                        title: "ChatSphere Alerts Active",
+                        body: "Device notification bar & vibration are working.",
+                      });
+                      setStatus({ type: "success", message: "Triggered local device alert check!" });
+                    }
+                  }}
+                  className="min-h-[34px] px-3 py-1 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-xs font-semibold cursor-pointer transition-colors"
+                >
+                  Test Push
+                </button>
+              )}
               {deviceNotifPerm !== "granted" && deviceNotifPerm !== "unsupported" && (
                 <button
                   type="button"

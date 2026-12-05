@@ -166,7 +166,7 @@ export function useSocket() {
           title: message.sender?.name || message.sender?.username || "New Message",
           body: formatPushPreview(message.type, message.content, message.fileName),
           icon: message.sender?.image,
-          tag: `conv-${message.conversationId}`,
+          tag: `msg-${message.id}`,
           url: `/chat?c=${encodeURIComponent(message.conversationId)}`,
           conversationId: message.conversationId,
         });
@@ -188,7 +188,7 @@ export function useSocket() {
           title: message.sender?.name || message.sender?.username || "New Message",
           body: formatPushPreview(message.type, message.content, message.fileName),
           icon: message.sender?.image,
-          tag: `conv-${message.conversationId}`,
+          tag: `msg-${message.id}`,
           url: `/chat?c=${encodeURIComponent(message.conversationId)}`,
           conversationId: message.conversationId,
         });

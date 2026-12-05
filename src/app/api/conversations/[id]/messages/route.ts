@@ -1,4 +1,4 @@
-import { NextResponse, after } from "next/server";
+import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import sanitizeHtml from "sanitize-html";
 import { authOptions } from "@/lib/auth";
@@ -244,22 +244,22 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
       data: { lastReadAt: new Date() },
     });
 
-    after(async () => {
-      try {
-        await sendPushToConversationRecipients({
-          conversationId,
-          senderId: userId,
-          senderName: message.sender?.name || message.sender?.username || "ChatSphere",
-          senderAvatar: message.sender?.image || null,
-          messageType: type,
-          content: sanitizedContent,
-          fileName: fileName || null,
-          messageId: message.id,
-        });
-      } catch (pushErr) {
-        console.error("Background Web Push error:", pushErr);
-      }
-    });
+    // Dispatch Web Push synchronously with a 3s ceiling before serverless exit so closed devices always wake
+    await Promise.race([
+      sendPushToConversationRecipients({
+        conversationId,
+        senderId: userId,
+        senderName: message.sender?.name || message.sender?.username || "ChatSphere",
+        senderAvatar: message.sender?.image || null,
+        messageType: type,
+        content: sanitizedContent,
+        fileName: fileName || null,
+        messageId: message.id,
+      }).catch((pushErr) => {
+        console.error("Web Push send error:", pushErr);
+      }),
+      new Promise((resolve) => setTimeout(resolve, 3000)),
+    ]);
 
     return NextResponse.json({ message }, { status: 201 });
   } catch (error: any) {

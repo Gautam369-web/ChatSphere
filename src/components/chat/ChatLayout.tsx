@@ -122,13 +122,18 @@ export function ChatLayout() {
       setCurrentTab("chats");
       window.history.replaceState(window.history.state, "", "/chat");
     }
-    if (
-      "Notification" in window &&
-      Notification.permission === "default" &&
-      !localStorage.getItem("chatsphere_notif_prompt_dismissed")
-    ) {
-      setShowNotifPrompt(true);
-    }
+    const updatePrompt = () => {
+      setShowNotifPrompt(
+        "Notification" in window &&
+          Notification.permission === "default" &&
+          !localStorage.getItem("chatsphere_notif_prompt_dismissed")
+      );
+    };
+    updatePrompt();
+    window.addEventListener("chatsphere:push_status", updatePrompt);
+    return () => {
+      window.removeEventListener("chatsphere:push_status", updatePrompt);
+    };
   }, [setActiveConversationId]);
 
   const isPopStateRef = React.useRef(false);

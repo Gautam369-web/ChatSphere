@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState, useMemo, useRef } from "react";
+import React, { useState, useMemo, useRef, useEffect } from "react";
 import { useSession, signOut } from "next-auth/react";
 import { formatTime, formatDateDivider } from "@/lib/utils";
+import { requestAndEnableDeviceNotifications } from "@/lib/notifications";
 import { useChatStore } from "@/store/useChatStore";
 import { ConversationItem } from "@/types";
 import { InstallAppPrompt } from "@/components/ui/InstallAppPrompt";
@@ -24,6 +25,7 @@ import {
   Trash2,
   MoreVertical,
   BellOff,
+  Bell,
   Mail,
   X,
   AlertTriangle,
@@ -65,6 +67,22 @@ export function ConversationList({
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [connectStatus, setConnectStatus] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [notifPerm, setNotifPerm] = useState<string>("granted");
+
+  useEffect(() => {
+    const syncPerm = () => {
+      if (typeof window !== "undefined" && "Notification" in window) {
+        setNotifPerm(Notification.permission);
+      } else {
+        setNotifPerm("unsupported");
+      }
+    };
+    syncPerm();
+    window.addEventListener("chatsphere:push_status", syncPerm);
+    return () => {
+      window.removeEventListener("chatsphere:push_status", syncPerm);
+    };
+  }, []);
 
   // WhatsApp-style long-press context menu & delete dialog state
   const [selectedConvForMenu, setSelectedConvForMenu] = useState<ConversationItem | null>(null);
@@ -415,6 +433,30 @@ export function ConversationList({
 
       {/* Conversation List Scroll Area */}
       <div className="flex-1 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/40 p-2 space-y-0.5">
+        {notifPerm !== "granted" && notifPerm !== "unsupported" && (
+          <div className="mb-2 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 p-2.5 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0 flex-1">
+              <Bell className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
+              <p className="text-[11px] font-medium text-amber-900 dark:text-amber-200 text-pretty leading-snug">
+                {notifPerm === "denied"
+                  ? "Notifications blocked — allow site notifications in browser settings."
+                  : "Enable alerts so messages appear in your notification bar even when closed."}
+              </p>
+            </div>
+            {notifPerm === "default" && (
+              <button
+                type="button"
+                onClick={async () => {
+                  const p = await requestAndEnableDeviceNotifications();
+                  setNotifPerm(p);
+                }}
+                className="min-h-[32px] px-3 py-1 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold shrink-0 cursor-pointer transition-colors"
+              >
+                Enable
+              </button>
+            )}
+          </div>
+        )}
         <InstallAppPrompt className="mb-2" />
         {isLoading && conversations.length === 0 ? (
           <ConversationListSkeleton count={6} />

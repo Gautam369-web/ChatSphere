@@ -8,6 +8,13 @@ interface VapidConfig {
   subject: string;
 }
 
+interface StoredSubscription {
+  id: string;
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+}
+
 let cachedVapid: VapidConfig | null = null;
 
 export async function getVapidConfig(): Promise<VapidConfig> {
@@ -51,6 +58,51 @@ export async function getVapidConfig(): Promise<VapidConfig> {
   return cachedVapid;
 }
 
+async function dispatchPushToSubscriptions(
+  subscriptions: StoredSubscription[],
+  payloadObj: Record<string, unknown>,
+  vapid: VapidConfig
+): Promise<{ sent: number; failed: number }> {
+  if (subscriptions.length === 0) return { sent: 0, failed: 0 };
+
+  setVapidDetails(vapid.subject, vapid.publicKey, vapid.privateKey);
+  const payload = JSON.stringify(payloadObj);
+  const staleIds: string[] = [];
+  let sent = 0;
+  let failed = 0;
+
+  await Promise.allSettled(
+    subscriptions.map(async (sub) => {
+      try {
+        await sendNotification(
+          {
+            endpoint: sub.endpoint,
+            keys: { p256dh: sub.p256dh, auth: sub.auth },
+          },
+          payload,
+          { TTL: 86400, urgency: "high" }
+        );
+        sent += 1;
+      } catch (err: any) {
+        failed += 1;
+        if (err?.statusCode === 404 || err?.statusCode === 410) {
+          staleIds.push(sub.id);
+        } else {
+          console.error("Web Push delivery failed:", err?.statusCode, err?.body || err?.message);
+        }
+      }
+    })
+  );
+
+  if (staleIds.length > 0) {
+    await prisma.pushSubscription.deleteMany({
+      where: { id: { in: staleIds } },
+    });
+  }
+
+  return { sent, failed };
+}
+
 export async function sendPushToConversationRecipients(params: {
   conversationId: string;
   senderId: string;
@@ -90,51 +142,54 @@ export async function sendPushToConversationRecipients(params: {
     .filter((m) => m.user.profile?.notificationsEnabled !== false)
     .flatMap((m) => m.user.pushSubscriptions);
 
-  if (subscriptions.length === 0) return;
-
-  setVapidDetails(vapid.subject, vapid.publicKey, vapid.privateKey);
-
   const title =
     conversation?.isGroup && conversation.name
       ? `${params.senderName} • ${conversation.name}`
       : params.senderName;
 
-  const payload = JSON.stringify({
-    title,
-    body: formatPushPreview(params.messageType, params.content, params.fileName),
-    icon: params.senderAvatar || "/icons/icon-192x192.png",
-    badge: "/icons/icon-192x192.png",
-    tag: `conv-${params.conversationId}`,
-    url: `/chat?c=${encodeURIComponent(params.conversationId)}`,
-    conversationId: params.conversationId,
-    messageId: params.messageId,
-    timestamp: Date.now(),
-  });
+  return dispatchPushToSubscriptions(
+    subscriptions,
+    {
+      title,
+      body: formatPushPreview(params.messageType, params.content, params.fileName),
+      icon: params.senderAvatar || "/icons/icon-192x192.png",
+      badge: "/icons/icon-192x192.png",
+      tag: `msg-${params.messageId}`,
+      url: `/chat?c=${encodeURIComponent(params.conversationId)}`,
+      conversationId: params.conversationId,
+      messageId: params.messageId,
+      timestamp: Date.now(),
+    },
+    vapid
+  );
+}
 
-  const staleIds: string[] = [];
+export async function sendTestPushToUser(userId: string) {
+  const [subscriptions, vapid] = await Promise.all([
+    prisma.pushSubscription.findMany({
+      where: { userId },
+      select: { id: true, endpoint: true, p256dh: true, auth: true },
+    }),
+    getVapidConfig(),
+  ]);
 
-  await Promise.allSettled(
-    subscriptions.map(async (sub) => {
-      try {
-        await sendNotification(
-          {
-            endpoint: sub.endpoint,
-            keys: { p256dh: sub.p256dh, auth: sub.auth },
-          },
-          payload,
-          { TTL: 86400, urgency: "high" }
-        );
-      } catch (err: any) {
-        if (err?.statusCode === 404 || err?.statusCode === 410) {
-          staleIds.push(sub.id);
-        }
-      }
-    })
+  if (subscriptions.length === 0) {
+    return { sent: 0, failed: 0, noSubscription: true };
+  }
+
+  const res = await dispatchPushToSubscriptions(
+    subscriptions,
+    {
+      title: "ChatSphere Alerts Active",
+      body: "Device & lock-screen notifications are working properly.",
+      icon: "/icons/icon-192x192.png",
+      badge: "/icons/icon-192x192.png",
+      tag: `test-${Date.now()}`,
+      url: "/chat",
+      timestamp: Date.now(),
+    },
+    vapid
   );
 
-  if (staleIds.length > 0) {
-    await prisma.pushSubscription.deleteMany({
-      where: { id: { in: staleIds } },
-    });
-  }
+  return { ...res, noSubscription: false };
 }
