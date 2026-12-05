@@ -14,6 +14,7 @@ import { AttachmentTray } from "./AttachmentTray";
 import { AttachmentBadgeCard } from "./AttachmentBadgeCard";
 import { DropzoneOverlay } from "./DropzoneOverlay";
 import { MediaLightbox } from "./MediaLightbox";
+import { InstallAppPrompt } from "@/components/ui/InstallAppPrompt";
 import {
   extractAttachmentsFromDataTransfer,
   ExtractResult,
@@ -889,6 +890,8 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
               </Link>
             </div>
           )}
+
+          <InstallAppPrompt />
         </div>
       </div>
     );

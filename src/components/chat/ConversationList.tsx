@@ -5,6 +5,7 @@ import { useSession, signOut } from "next-auth/react";
 import { formatTime, formatDateDivider } from "@/lib/utils";
 import { useChatStore } from "@/store/useChatStore";
 import { ConversationItem } from "@/types";
+import { InstallAppPrompt } from "@/components/ui/InstallAppPrompt";
 import {
   Search,
   Plus,
@@ -414,6 +415,7 @@ export function ConversationList({
 
       {/* Conversation List Scroll Area */}
       <div className="flex-1 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/40 p-2 space-y-0.5">
+        <InstallAppPrompt className="mb-2" />
         {isLoading && conversations.length === 0 ? (
           <ConversationListSkeleton count={6} />
         ) : filteredConversations.length === 0 ? (

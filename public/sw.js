@@ -6,6 +6,10 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(self.clients.claim());
 });
 
+self.addEventListener("fetch", () => {
+  // Keeps all network requests live while satisfying Android WebAPK install checks.
+});
+
 self.addEventListener("push", (event) => {
   if (!event.data) return;
 

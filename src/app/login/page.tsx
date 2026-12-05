@@ -17,6 +17,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { GoogleButton } from "@/components/auth/GoogleButton";
+import { InstallAppPrompt } from "@/components/ui/InstallAppPrompt";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -359,6 +360,8 @@ export default function LoginPage() {
               </Link>
             </div>
           </div>
+
+          <InstallAppPrompt className="mt-4" />
 
           {/* Footer Navigation */}
           <p className="text-center text-xs text-slate-600 dark:text-slate-400 mt-5 pt-4 border-t border-slate-200 dark:border-slate-800">

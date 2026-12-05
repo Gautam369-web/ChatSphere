@@ -6,8 +6,16 @@ export const metadata: Metadata = {
   title: "ChatSphere - Modern Real-Time Collaboration & Messaging",
   description: "Next-generation real-time team chat, voice messages, group channels, and calls.",
   manifest: "/manifest.json",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "ChatSphere",
+  },
   icons: {
-    icon: "/favicon.ico",
+    icon: [
+      { url: "/favicon.ico" },
+      { url: "/icons/icon-192x192.png", sizes: "192x192", type: "image/png" },
+    ],
     apple: "/icons/icon-192x192.png",
   },
 };

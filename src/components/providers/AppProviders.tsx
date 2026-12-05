@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { SessionProvider } from "next-auth/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ThemeProvider, useTheme } from "./ThemeProvider";
+import { registerNotificationServiceWorker } from "@/lib/notifications";
 
 export { useTheme };
 
@@ -19,6 +20,10 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
         },
       })
   );
+
+  useEffect(() => {
+    registerNotificationServiceWorker().catch(() => {});
+  }, []);
 
   return (
     <SessionProvider>

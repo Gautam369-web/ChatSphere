@@ -10,6 +10,7 @@ import {
   unsubscribeFromDevicePush,
 } from "@/lib/notifications";
 import { SettingsSkeleton } from "@/components/ui/Skeleton";
+import { InstallAppPrompt } from "@/components/ui/InstallAppPrompt";
 import {
   User,
   Moon,
@@ -341,6 +342,8 @@ export function SettingsView() {
               />
             </div>
           </div>
+
+          <InstallAppPrompt alwaysShow />
 
           <div className="flex items-center justify-between p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
             <div>
