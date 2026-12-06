@@ -56,9 +56,9 @@ const AdminView = dynamic(() => import("./AdminView").then((m) => m.AdminView), 
   ),
 });
 
-export function ChatLayout() {
+export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
   const { data: session } = useSession();
-  const currentUser = session?.user as unknown as UserSummary;
+  const currentUser = (session?.user as unknown as UserSummary) || initialUser;
 
   const {
     conversations,
@@ -853,10 +853,11 @@ export function ChatLayout() {
         </div>
       )}
 
-      {/* WhatsApp-Style Live In-App Dropdown Notification Banner */}
+      {/* WhatsApp-Style Crisp Live In-App Banner (z-50 above headers, zero behind-header blur) */}
       {liveNotification && (
         <div
-          className="fixed top-3 left-1/2 -translate-x-1/2 z-60 w-[94%] sm:w-[420px] max-w-md bg-white/95 dark:bg-[#1f2c34]/95 backdrop-blur-xl border border-slate-200/80 dark:border-slate-700/80 rounded-2xl shadow-2xl p-3 flex items-center justify-between gap-3 cursor-pointer transition-all duration-300 animate-in slide-in-from-top-4"
+          role="status"
+          className="fixed top-[max(0.75rem,env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-50 w-[94%] sm:w-[420px] max-w-md bg-white dark:bg-[#1c1c1e] border border-slate-200 dark:border-white/15 rounded-2xl shadow-2xl p-3 flex items-center justify-between gap-3 cursor-pointer animate-in slide-in-from-top-4 duration-200"
           onClick={() => {
             setActiveConversationId(liveNotification.conversationId);
             setCurrentTab("chats");
@@ -865,7 +866,7 @@ export function ChatLayout() {
         >
           <div className="flex items-center gap-3 min-w-0 flex-1">
             <div className="relative shrink-0">
-              <div className="w-10 h-10 rounded-full overflow-hidden bg-slate-200 dark:bg-slate-700 ring-2 ring-emerald-500/50">
+              <div className="size-10 rounded-full overflow-hidden bg-slate-200 dark:bg-slate-700 ring-2 ring-[#25D366]/60">
                 <img
                   src={
                     liveNotification.sender?.image ||
@@ -875,32 +876,34 @@ export function ChatLayout() {
                   className="w-full h-full object-cover"
                 />
               </div>
-              <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#1f2c34]" />
+              <span className="absolute -bottom-0.5 -right-0.5 size-3 rounded-full bg-[#25D366] ring-2 ring-white dark:ring-[#1c1c1e]" />
             </div>
 
             <div className="flex-1 min-w-0">
               <div className="flex items-center justify-between gap-1 mb-0.5">
-                <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                <span className="text-xs font-bold text-slate-950 dark:text-white truncate">
                   {liveNotification.sender?.name || liveNotification.sender?.username || "Chat"}
                 </span>
-                <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold shrink-0">
+                <span className="text-[10px] text-[#15803d] dark:text-[#25D366] font-semibold shrink-0">
                   Now
                 </span>
               </div>
               <p className="text-xs text-slate-600 dark:text-slate-300 truncate">
-                {liveNotification.content || (liveNotification.type === "IMAGE" ? "📷 Photo" : "📎 Attachment")}
+                {liveNotification.content || (liveNotification.type === "IMAGE" ? "Photo" : "Attachment")}
               </p>
             </div>
           </div>
 
           <button
+            type="button"
+            aria-label="Dismiss notification"
             onClick={(e) => {
               e.stopPropagation();
               setLiveNotification(null);
             }}
-            className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0"
+            className="size-8 flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-full hover:bg-slate-100 dark:hover:bg-white/10 transition-colors shrink-0 cursor-pointer"
           >
-            <X className="w-4 h-4" />
+            <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
       )}

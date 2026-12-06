@@ -127,10 +127,13 @@ export function useSocket() {
     syncPushSubscriptionOnLoad().catch(() => {});
 
     socket.on("receive_message", (message: MessageItem) => {
-      sounds.playReceived();
-      addMessage(message.conversationId, message);
-
       const state = useChatStore.getState();
+      const alreadyInStore = (state.messages[message.conversationId] || []).some((m) => m.id === message.id);
+      if (!alreadyInStore) {
+        sounds.playReceived();
+      }
+      addMessage(message.conversationId, message, session.user.id);
+
       const isViewing =
         state.activeConversationId === message.conversationId &&
         typeof document !== "undefined" &&
@@ -174,8 +177,33 @@ export function useSocket() {
     });
 
     socket.on("new_message_notification", (message: MessageItem) => {
+      if (!message?.conversationId || message.senderId === session.user.id) return;
       const state = useChatStore.getState();
+      const alreadyInStore = (state.messages[message.conversationId] || []).some((m) => m.id === message.id);
+
+      // Persist message and update conversation preview immediately even when viewing another chat or list
+      addMessage(message.conversationId, message, session.user.id);
+
+      if (!state.conversations.some((c) => c.id === message.conversationId)) {
+        fetch("/api/conversations")
+          .then((r) => (r.ok ? r.json() : null))
+          .then((d) => {
+            if (d?.conversations) {
+              useChatStore.getState().setConversations(d.conversations);
+            }
+          })
+          .catch(() => {});
+      }
+
       if (state.activeConversationId !== message.conversationId) {
+        if (!alreadyInStore) {
+          sounds.playReceived();
+          socket.emit("message_delivered", {
+            conversationId: message.conversationId,
+            messageId: message.id,
+            senderId: message.senderId,
+          });
+        }
         state.setLiveNotification(message);
         setTimeout(() => {
           if (useChatStore.getState().liveNotification?.id === message.id) {

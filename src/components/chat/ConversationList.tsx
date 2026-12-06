@@ -495,23 +495,23 @@ export function ConversationList({
             </div>
           )}
 
-          {/* Glass Search Bar with Meta AI Ring Inline */}
+          {/* Glass Search Bar */}
           <div className="relative flex items-center gap-2 rounded-full bg-white/80 dark:bg-white/[0.09] backdrop-blur-xl border border-slate-200/80 dark:border-white/10 px-3 min-h-[42px] shadow-xs focus-within:ring-2 focus-within:ring-[#25D366]/50 transition-shadow">
             <button
               type="button"
               onClick={() => onOpenCommandPalette?.()}
-              aria-label="Ask Meta AI or quick search"
-              title="Ask Meta AI or Quick Jump (Ctrl+K)"
-              className="size-5 rounded-full p-[2px] bg-gradient-to-tr from-[#0088ff] via-[#25D366] to-[#7c3aed] shrink-0 cursor-pointer transition-transform active:scale-95"
+              aria-label="Quick jump search"
+              title="Quick Jump (Ctrl+K)"
+              className="size-6 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-white shrink-0 cursor-pointer transition-colors"
             >
-              <span className="block w-full h-full rounded-full bg-white dark:bg-[#0b141a]" />
+              <Search className="w-4 h-4" aria-hidden="true" />
             </button>
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              aria-label="Ask Meta AI or search chats"
-              placeholder="Ask Meta AI or search"
+              aria-label="Search chats or messages"
+              placeholder="Search chats or messages"
               className="flex-1 min-w-0 bg-transparent text-base sm:text-sm text-slate-900 dark:text-white placeholder-slate-500 dark:placeholder-slate-400 focus:outline-none"
             />
             {searchQuery ? (

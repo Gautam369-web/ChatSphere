@@ -28,7 +28,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   return (
     <SessionProvider>
       <QueryClientProvider client={queryClient}>
-        <ThemeProvider defaultTheme="dark">
+        <ThemeProvider defaultTheme="system">
           {children}
         </ThemeProvider>
       </QueryClientProvider>

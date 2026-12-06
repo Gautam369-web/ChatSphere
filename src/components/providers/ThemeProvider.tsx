@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
 
 type Theme = "dark" | "light" | "system";
 
@@ -10,47 +10,68 @@ interface ThemeContextType {
 }
 
 const ThemeContext = createContext<ThemeContextType>({
-  theme: "dark",
+  theme: "system",
   setTheme: () => {},
 });
 
+function syncThemeColorMeta(isDark: boolean) {
+  if (typeof document === "undefined") return;
+  const color = isDark ? "#0b141a" : "#f6f7f8";
+  document.querySelectorAll('meta[name="theme-color"]').forEach((el) => {
+    el.setAttribute("content", color);
+  });
+}
+
 export function ThemeProvider({
   children,
-  defaultTheme = "dark",
+  defaultTheme = "system",
 }: {
   children: React.ReactNode;
   defaultTheme?: Theme;
 }) {
   const [theme, setThemeState] = useState<Theme>(defaultTheme);
 
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem("theme") as Theme | null;
-      if (saved) {
-        setThemeState(saved);
-        applyThemeClass(saved);
-      } else {
-        applyThemeClass(defaultTheme);
-      }
-    } catch {}
-  }, [defaultTheme]);
-
-  const applyThemeClass = (t: Theme) => {
+  const applyThemeClass = useCallback((t: Theme) => {
     if (typeof document === "undefined") return;
     const root = document.documentElement;
-    if (t === "system") {
-      const isDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-      if (isDark) {
-        root.classList.add("dark");
-      } else {
-        root.classList.remove("dark");
-      }
-    } else if (t === "dark") {
+    const isDark =
+      t === "system"
+        ? window.matchMedia("(prefers-color-scheme: dark)").matches
+        : t === "dark";
+
+    if (isDark) {
       root.classList.add("dark");
     } else {
       root.classList.remove("dark");
     }
-  };
+    syncThemeColorMeta(isDark);
+  }, []);
+
+  useEffect(() => {
+    let activeTheme: Theme = defaultTheme;
+    try {
+      const saved = localStorage.getItem("theme") as Theme | null;
+      if (saved === "light" || saved === "dark" || saved === "system") {
+        activeTheme = saved;
+      }
+    } catch {}
+
+    setThemeState(activeTheme);
+    applyThemeClass(activeTheme);
+
+    if (typeof window === "undefined") return;
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const handleMediaChange = () => {
+      try {
+        const currentSaved = (localStorage.getItem("theme") as Theme | null) || defaultTheme;
+        if (currentSaved === "system") {
+          applyThemeClass("system");
+        }
+      } catch {}
+    };
+    media.addEventListener("change", handleMediaChange);
+    return () => media.removeEventListener("change", handleMediaChange);
+  }, [defaultTheme, applyThemeClass]);
 
   const setTheme = (newTheme: Theme) => {
     setThemeState(newTheme);

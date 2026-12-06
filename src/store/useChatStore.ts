@@ -41,7 +41,7 @@ interface ChatStore {
     nextCursor?: string | null,
     prepend?: boolean
   ) => void;
-  addMessage: (conversationId: string, message: MessageItem) => void;
+  addMessage: (conversationId: string, message: MessageItem, currentUserId?: string) => void;
   updateMessage: (conversationId: string, messageId: string, updates: Partial<MessageItem>) => void;
   removeMessage: (conversationId: string, messageId: string) => void;
   setOnlineUsers: (userIds: string[]) => void;
@@ -135,21 +135,27 @@ export const useChatStore = create<ChatStore>((set, get) => ({
       };
     }),
 
-  addMessage: (conversationId, message) =>
+  addMessage: (conversationId, message, currentUserId) =>
     set((state) => {
       const currentMessages = state.messages[conversationId] || [];
-      // Prevent duplicates by checking if message with same id already exists
+      // Prevent duplicates by checking if message with same id or optimistic content already exists
       const existingIndex = currentMessages.findIndex(
         (m) => m.id === message.id || (m.isOptimistic && m.content === message.content && m.senderId === message.senderId)
       );
 
+      const isDuplicate = existingIndex >= 0;
       let updatedMessages: MessageItem[];
-      if (existingIndex >= 0) {
+      if (isDuplicate) {
         updatedMessages = [...currentMessages];
         updatedMessages[existingIndex] = message;
       } else {
         updatedMessages = [...currentMessages, message];
       }
+
+      const shouldIncrementUnread =
+        !isDuplicate &&
+        state.activeConversationId !== conversationId &&
+        (!currentUserId || message.senderId !== currentUserId);
 
       // Also update conversation preview in list
       const updatedConvs = state.conversations.map((c) => {
@@ -161,7 +167,9 @@ export const useChatStore = create<ChatStore>((set, get) => ({
             unreadCount:
               state.activeConversationId === conversationId
                 ? 0
-                : (c.unreadCount || 0) + 1,
+                : shouldIncrementUnread
+                ? (c.unreadCount || 0) + 1
+                : c.unreadCount || 0,
           };
         }
         return c;
