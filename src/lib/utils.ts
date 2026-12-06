@@ -171,3 +171,19 @@ export function formatPushPreview(
       return trimmed || "New message";
   }
 }
+
+export function buildGroupedNotificationContent(params: {
+  baseTitle: string;
+  incomingLine: string;
+  previousLines?: string[];
+  previousCount?: number;
+  maxLines?: number;
+}) {
+  const maxLines = params.maxLines ?? 6;
+  const prevLines = Array.isArray(params.previousLines) ? params.previousLines : [];
+  const nextLines = [...prevLines, params.incomingLine].slice(-maxLines);
+  const totalCount = (params.previousCount || prevLines.length || 0) + 1;
+  const title = totalCount > 1 ? `${params.baseTitle} (${totalCount} messages)` : params.baseTitle;
+  const body = nextLines.join("\n");
+  return { title, body, lines: nextLines, totalCount };
+}

@@ -1,5 +1,7 @@
 "use client";
 
+import { buildGroupedNotificationContent } from "@/lib/utils";
+
 let swRegistrationPromise: Promise<ServiceWorkerRegistration | null> | null = null;
 let autoPermissionRequested = false;
 let syncListenersBound = false;
@@ -167,9 +169,21 @@ export async function requestAndEnableDeviceNotifications(): Promise<Notificatio
   }
 }
 
+export async function clearConversationNotifications(conversationId: string): Promise<void> {
+  if (typeof window === "undefined" || !("serviceWorker" in navigator)) return;
+  try {
+    const registration = await registerNotificationServiceWorker();
+    if (!registration?.getNotifications) return;
+    const list = await registration.getNotifications({ tag: `conv-${conversationId}` });
+    list.forEach((n) => n.close());
+  } catch {}
+}
+
 export async function showDeviceNotification(params: {
   title: string;
+  baseTitle?: string;
   body: string;
+  lineText?: string;
   icon?: string | null;
   tag?: string;
   url?: string;
@@ -179,37 +193,74 @@ export async function showDeviceNotification(params: {
   if (Notification.permission !== "granted") return;
 
   const icon = params.icon || "/icons/icon-192x192.png";
-  const uniqueTag = params.tag || `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-  const baseOptions: NotificationOptions = {
-    body: params.body,
-    icon,
-    badge: "/icons/icon-192x192.png",
-    tag: uniqueTag,
-    requireInteraction: true,
-    silent: false,
-    data: {
-      url: params.url || "/chat",
-      conversationId: params.conversationId || null,
-    },
-  };
+  const uniqueTag = params.conversationId
+    ? `conv-${params.conversationId}`
+    : params.tag || `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 
   try {
     const registration = await registerNotificationServiceWorker();
     if (registration) {
-      await registration.showNotification(params.title, {
-        ...baseOptions,
-        renotify: true,
-        vibrate: [250, 100, 250, 100, 250],
-        actions: [
-          { action: "open", title: "Open Chat" },
-          { action: "dismiss", title: "Dismiss" },
-        ],
-      } as NotificationOptions);
+      let prevLines: string[] = [];
+      let prevCount = 0;
+      if (params.conversationId && registration.getNotifications) {
+        const existing = await registration.getNotifications({ tag: uniqueTag });
+        if (existing.length > 0 && existing[0].data) {
+          prevLines = Array.isArray(existing[0].data.lines) ? existing[0].data.lines : [];
+          prevCount =
+            typeof existing[0].data.totalCount === "number"
+              ? existing[0].data.totalCount
+              : prevLines.length;
+        }
+      }
+
+      const grouped = buildGroupedNotificationContent({
+        baseTitle: params.baseTitle || params.title,
+        incomingLine: params.lineText || params.body,
+        previousLines: prevLines,
+        previousCount: prevCount,
+      });
+
+      await registration.showNotification(
+        grouped.totalCount > 1 ? grouped.title : params.title,
+        {
+          body: grouped.totalCount > 1 ? grouped.body : params.body,
+          icon,
+          badge: "/icons/badge-96x96.png",
+          tag: uniqueTag,
+          requireInteraction: true,
+          silent: false,
+          renotify: true,
+          vibrate: [250, 100, 250, 100, 250],
+          actions: params.conversationId
+            ? [
+                { action: "open", title: "Open Chat" },
+                { action: "mark_read", title: "Mark as read" },
+              ]
+            : [{ action: "open", title: "Open Chat" }],
+          data: {
+            url: params.url || "/chat",
+            conversationId: params.conversationId || null,
+            lines: grouped.lines,
+            totalCount: grouped.totalCount,
+          },
+        } as NotificationOptions
+      );
       return;
     }
   } catch {}
 
   try {
-    new Notification(params.title, baseOptions);
+    new Notification(params.title, {
+      body: params.body,
+      icon,
+      badge: "/icons/badge-96x96.png",
+      tag: uniqueTag,
+      requireInteraction: true,
+      silent: false,
+      data: {
+        url: params.url || "/chat",
+        conversationId: params.conversationId || null,
+      },
+    });
   } catch {}
 }

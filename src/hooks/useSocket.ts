@@ -164,15 +164,23 @@ export function useSocket() {
           }
         }, 4500);
 
-        // OS / Hardware-level tray notification when app is backgrounded or user isn't viewing
-        showDeviceNotification({
-          title: message.sender?.name || message.sender?.username || "New Message",
-          body: formatPushPreview(message.type, message.content, message.fileName),
-          icon: message.sender?.image,
-          tag: `msg-${message.id}`,
-          url: `/chat?c=${encodeURIComponent(message.conversationId)}`,
-          conversationId: message.conversationId,
-        });
+        // OS / Hardware-level tray notification only when app is backgrounded/outside screen
+        if (typeof document !== "undefined" && document.hidden && !alreadyInStore) {
+          const conv = state.conversations.find((c) => c.id === message.conversationId);
+          const senderName = message.sender?.name || message.sender?.username || "New Message";
+          const preview = formatPushPreview(message.type, message.content, message.fileName);
+          const isGroup = Boolean(conv?.isGroup && conv.name);
+          showDeviceNotification({
+            title: isGroup ? `${senderName} • ${conv!.name}` : senderName,
+            baseTitle: isGroup ? conv!.name! : senderName,
+            lineText: isGroup ? `${senderName}: ${preview}` : preview,
+            body: preview,
+            icon: message.sender?.image,
+            tag: `conv-${message.conversationId}`,
+            url: `/chat?c=${encodeURIComponent(message.conversationId)}`,
+            conversationId: message.conversationId,
+          });
+        }
       }
     });
 
@@ -211,12 +219,18 @@ export function useSocket() {
           }
         }, 4500);
       }
-      if (typeof document !== "undefined" && document.hidden) {
+      if (!alreadyInStore && typeof document !== "undefined" && document.hidden) {
+        const conv = state.conversations.find((c) => c.id === message.conversationId);
+        const senderName = message.sender?.name || message.sender?.username || "New Message";
+        const preview = formatPushPreview(message.type, message.content, message.fileName);
+        const isGroup = Boolean(conv?.isGroup && conv.name);
         showDeviceNotification({
-          title: message.sender?.name || message.sender?.username || "New Message",
-          body: formatPushPreview(message.type, message.content, message.fileName),
+          title: isGroup ? `${senderName} • ${conv!.name}` : senderName,
+          baseTitle: isGroup ? conv!.name! : senderName,
+          lineText: isGroup ? `${senderName}: ${preview}` : preview,
+          body: preview,
           icon: message.sender?.image,
-          tag: `msg-${message.id}`,
+          tag: `conv-${message.conversationId}`,
           url: `/chat?c=${encodeURIComponent(message.conversationId)}`,
           conversationId: message.conversationId,
         });

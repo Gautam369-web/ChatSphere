@@ -142,19 +142,22 @@ export async function sendPushToConversationRecipients(params: {
     .filter((m) => m.user.profile?.notificationsEnabled !== false)
     .flatMap((m) => m.user.pushSubscriptions);
 
-  const title =
-    conversation?.isGroup && conversation.name
-      ? `${params.senderName} • ${conversation.name}`
-      : params.senderName;
+  const isGroup = Boolean(conversation?.isGroup && conversation.name);
+  const preview = formatPushPreview(params.messageType, params.content, params.fileName);
+  const baseTitle = isGroup ? conversation!.name! : params.senderName;
+  const lineText = isGroup ? `${params.senderName}: ${preview}` : preview;
+  const title = isGroup ? `${params.senderName} • ${conversation!.name}` : params.senderName;
 
   return dispatchPushToSubscriptions(
     subscriptions,
     {
       title,
-      body: formatPushPreview(params.messageType, params.content, params.fileName),
+      baseTitle,
+      lineText,
+      body: preview,
       icon: params.senderAvatar || "/icons/icon-192x192.png",
-      badge: "/icons/icon-192x192.png",
-      tag: `msg-${params.messageId}`,
+      badge: "/icons/badge-96x96.png",
+      tag: `conv-${params.conversationId}`,
       url: `/chat?c=${encodeURIComponent(params.conversationId)}`,
       conversationId: params.conversationId,
       messageId: params.messageId,
@@ -183,7 +186,7 @@ export async function sendTestPushToUser(userId: string) {
       title: "ChatSphere Alerts Active",
       body: "Device & lock-screen notifications are working properly.",
       icon: "/icons/icon-192x192.png",
-      badge: "/icons/icon-192x192.png",
+      badge: "/icons/badge-96x96.png",
       tag: `test-${Date.now()}`,
       url: "/chat",
       timestamp: Date.now(),

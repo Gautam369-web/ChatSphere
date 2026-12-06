@@ -1,6 +1,7 @@
-const STATIC_ASSET_CACHE = "chatsphere-static-v2";
+const STATIC_ASSET_CACHE = "chatsphere-static-v3";
 const PRECACHE_ASSETS = [
   "/icons/logo.png",
+  "/icons/badge-96x96.png",
   "/icons/icon-192x192.png",
   "/icons/icon-512x512.png",
   "/favicon.ico",
@@ -75,46 +76,82 @@ self.addEventListener("push", (event) => {
   }
 
   event.waitUntil(
-    self.clients
-      .matchAll({ type: "window", includeUncontrolled: true })
-      .then((clientList) => {
-        const isForegroundFocused = clientList.some(
-          (client) => client.visibilityState === "visible" && client.focused
-        );
-        const isTest = typeof data.tag === "string" && data.tag.startsWith("test-");
-        if (isForegroundFocused && !isTest) return;
+    (async () => {
+      const clientList = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      const isForegroundFocused = clientList.some(
+        (client) => client.visibilityState === "visible" && client.focused
+      );
+      const isTest = typeof data.tag === "string" && data.tag.startsWith("test-");
+      if (isForegroundFocused && !isTest) return;
 
-        const options = {
-          body: data.body || "New message received",
-          icon: data.icon || "/icons/icon-192x192.png",
-          badge: data.badge || "/icons/icon-192x192.png",
-          tag: data.tag || `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          renotify: true,
-          silent: false,
-          requireInteraction: true,
-          vibrate: [250, 100, 250, 100, 250],
-          timestamp: data.timestamp || Date.now(),
-          actions: [
-            { action: "open", title: "Open Chat" },
-            { action: "dismiss", title: "Dismiss" },
-          ],
-          data: {
-            url: data.url || "/chat",
-            conversationId: data.conversationId || null,
-          },
-        };
+      const convId = data.conversationId || null;
+      const tag = convId ? `conv-${convId}` : data.tag || `msg-${Date.now()}`;
+      const incomingLine = data.lineText || data.body || "New message received";
+      const baseTitle = data.baseTitle || data.title || "ChatSphere";
 
-        return self.registration.showNotification(data.title || "ChatSphere", options);
-      })
+      // Stack unread messages from the same chat inside a single WhatsApp-style notification card
+      let prevLines = [];
+      let prevCount = 0;
+      if (convId && self.registration.getNotifications) {
+        try {
+          const existing = await self.registration.getNotifications({ tag });
+          if (existing.length > 0 && existing[0].data) {
+            prevLines = Array.isArray(existing[0].data.lines) ? existing[0].data.lines : [];
+            prevCount = typeof existing[0].data.totalCount === "number" ? existing[0].data.totalCount : prevLines.length;
+          }
+        } catch {}
+      }
+
+      const nextLines = [...prevLines, incomingLine].slice(-6);
+      const totalCount = prevCount + 1;
+      const displayTitle = totalCount > 1 ? `${baseTitle} (${totalCount} messages)` : data.title || baseTitle;
+      const displayBody = totalCount > 1 ? nextLines.join("\n") : data.body || incomingLine;
+
+      const options = {
+        body: displayBody,
+        icon: data.icon || "/icons/icon-192x192.png",
+        badge: data.badge || "/icons/badge-96x96.png",
+        tag,
+        renotify: true,
+        silent: false,
+        requireInteraction: true,
+        vibrate: [250, 100, 250, 100, 250],
+        timestamp: data.timestamp || Date.now(),
+        actions: convId
+          ? [
+              { action: "open", title: "Open Chat" },
+              { action: "mark_read", title: "Mark as read" },
+            ]
+          : [{ action: "open", title: "Open Chat" }],
+        data: {
+          url: data.url || "/chat",
+          conversationId: convId,
+          lines: nextLines,
+          totalCount,
+        },
+      };
+
+      await self.registration.showNotification(displayTitle, options);
+    })()
   );
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  if (event.action === "dismiss") return;
-
   const targetUrl = event.notification.data?.url || "/chat";
   const conversationId = event.notification.data?.conversationId || null;
+
+  if (event.action === "mark_read") {
+    if (conversationId) {
+      event.waitUntil(
+        fetch(`/api/conversations/${encodeURIComponent(conversationId)}/read`, {
+          method: "POST",
+          credentials: "include",
+        }).catch(() => {})
+      );
+    }
+    return;
+  }
 
   event.waitUntil(
     self.clients

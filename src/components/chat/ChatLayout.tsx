@@ -14,7 +14,10 @@ import { ChatInput } from "./ChatInput";
 import { MessageItem, UserSummary } from "@/types";
 import { MessageSquare, Sparkles, X, Bell } from "lucide-react";
 import { sounds } from "@/lib/sound";
-import { requestAndEnableDeviceNotifications } from "@/lib/notifications";
+import {
+  requestAndEnableDeviceNotifications,
+  clearConversationNotifications,
+} from "@/lib/notifications";
 import { DropzoneOverlay } from "./DropzoneOverlay";
 import {
   extractAttachmentsFromDataTransfer,
@@ -431,6 +434,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
     joinConversation(activeConversationId);
     markAsRead(activeConversationId);
     markConversationAsRead(activeConversationId);
+    clearConversationNotifications(activeConversationId);
 
     let isMounted = true;
     const hasCachedMsgs = (useChatStore.getState().messages[activeConversationId]?.length || 0) > 0;
@@ -460,6 +464,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
       if (typeof document !== "undefined" && !document.hidden) {
         markAsRead(activeConversationId);
         markConversationAsRead(activeConversationId);
+        clearConversationNotifications(activeConversationId);
         fetch(`/api/conversations/${activeConversationId}/read`, { method: "POST" }).catch(() => {});
       }
     };

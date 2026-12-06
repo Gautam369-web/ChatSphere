@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mergeChronologicalMessages, syncTextareaHeight, formatPushPreview } from "../src/lib/utils.ts";
+import {
+  mergeChronologicalMessages,
+  syncTextareaHeight,
+  formatPushPreview,
+  buildGroupedNotificationContent,
+} from "../src/lib/utils.ts";
 
 test("sync preserves unsent optimistic and newer real-time messages while deduplicating matched DB rows", () => {
   const existing = [
@@ -84,4 +89,24 @@ test("formatPushPreview formats media fallbacks and truncates long text cleanly"
   assert.equal(formatPushPreview("FILE", null, "report.pdf"), "File: report.pdf");
   const longMsg = "x".repeat(150);
   assert.equal(formatPushPreview("TEXT", longMsg), `${"x".repeat(137)}...`);
+});
+
+test("buildGroupedNotificationContent stacks messages per conversation in WhatsApp style", () => {
+  const first = buildGroupedNotificationContent({
+    baseTitle: "Dairy Farm",
+    incomingLine: "hii",
+  });
+  assert.equal(first.title, "Dairy Farm");
+  assert.equal(first.body, "hii");
+  assert.equal(first.totalCount, 1);
+
+  const fourth = buildGroupedNotificationContent({
+    baseTitle: "Dairy Farm",
+    incomingLine: "goo",
+    previousLines: ["hii", "ok", "ok"],
+    previousCount: 3,
+  });
+  assert.equal(fourth.title, "Dairy Farm (4 messages)");
+  assert.equal(fourth.body, "hii\nok\nok\ngoo");
+  assert.equal(fourth.totalCount, 4);
 });
