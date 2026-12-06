@@ -36,12 +36,14 @@ interface ConversationListProps {
   isLoading?: boolean;
   onSelectConversation: (id: string) => void;
   onOpenNewChatModal: () => void;
+  onOpenCommandPalette?: () => void;
 }
 
 export function ConversationList({
   isLoading = false,
   onSelectConversation,
   onOpenNewChatModal,
+  onOpenCommandPalette,
 }: ConversationListProps) {
   const { data: session } = useSession();
   const currentUserId = session?.user?.id;
@@ -66,6 +68,7 @@ export function ConversationList({
   const [isConnecting, setIsConnecting] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [connectStatus, setConnectStatus] = useState<string | null>(null);
+  const [showDirectIdDrawer, setShowDirectIdDrawer] = useState(false);
   const [copied, setCopied] = useState(false);
   const [notifPerm, setNotifPerm] = useState<string>("granted");
 
@@ -291,12 +294,12 @@ export function ConversationList({
 
         {lastMsg.type === "IMAGE" ? (
           <span className="flex items-center gap-1">
-            <ImageIcon className="w-3.5 h-3.5 text-indigo-500 dark:text-indigo-400" />
+            <ImageIcon className="w-3.5 h-3.5 text-[#15803d] dark:text-[#25D366]" />
             <span>Photo</span>
           </span>
         ) : lastMsg.type === "VOICE" ? (
           <span className="flex items-center gap-1">
-            <Mic className="w-3.5 h-3.5 text-emerald-500 dark:text-emerald-400" />
+            <Mic className="w-3.5 h-3.5 text-[#15803d] dark:text-[#25D366]" />
             <span>Voice message ({lastMsg.voiceDuration || 0}s)</span>
           </span>
         ) : lastMsg.type === "FILE" ? (
@@ -311,131 +314,248 @@ export function ConversationList({
     );
   };
 
+  const unreadWaiting = conversations
+    .filter((c) => (c.unreadCount || 0) > 0)
+    .map((c) => ({ conv: c, ...getConversationDetails(c) }));
+
+  const onlineWaiting = conversations
+    .filter((c) => !c.isGroup && getConversationDetails(c).isOnline)
+    .map((c) => ({ conv: c, ...getConversationDetails(c) }));
+
+  const waitingPeople = unreadWaiting.length > 0 ? unreadWaiting : onlineWaiting;
+  const heroMedia = session?.user?.image || null;
+  const isHeroVideo = Boolean(heroMedia && /\.(mp4|webm|mov)(\?|$)/i.test(heroMedia));
+
   return (
-    <div className="w-full md:w-80 lg:w-96 h-full bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800/70 flex flex-col shrink-0 pb-[max(4rem,calc(4rem+env(safe-area-inset-bottom)))] md:pb-0 transition-colors duration-200">
-      {/* Header & Search */}
-      <div className="p-3.5 sm:p-4 border-b border-slate-200 dark:border-slate-800/70 flex flex-col gap-2.5 shrink-0">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2 text-balance">
-            <img src="/icons/logo.png" alt="ChatSphere" className="size-6 object-contain shrink-0 !outline-none" />
-            <span>Messages</span>
-            <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium tabular-nums">
-              {conversations.length}
-            </span>
-          </h2>
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={handleRefresh}
-              disabled={isRefreshing}
-              aria-label="Refresh conversations and messages"
-              className="size-10 sm:size-9 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center transition-colors active:scale-95 disabled:opacity-50 cursor-pointer"
-              title="Refresh messages and status"
-            >
-              <RotateCw className={`w-4 h-4 ${isRefreshing ? "animate-spin text-indigo-500" : ""}`} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              onClick={onOpenNewChatModal}
-              aria-label="Start new chat or group"
-              className="size-10 sm:size-9 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white flex items-center justify-center transition-colors shadow-sm active:scale-95 cursor-pointer"
-              title="Start New Chat or Group"
-            >
-              <Plus className="w-4 h-4" aria-hidden="true" />
-            </button>
-          </div>
-        </div>
+    <div className="w-full md:w-80 lg:w-96 h-full bg-[#f6f7f8] dark:bg-[#0b141a] border-r border-slate-200/80 dark:border-white/10 flex flex-col shrink-0 transition-colors duration-200">
+      {/* iOS Full-Width Hero Header with Floating Glass Controls */}
+      <div className="relative overflow-hidden shrink-0">
+        {heroMedia && (
+          isHeroVideo ? (
+            <video
+              src={heroMedia}
+              autoPlay
+              loop
+              muted
+              playsInline
+              aria-hidden="true"
+              className="absolute inset-0 w-full h-full object-cover opacity-35 dark:opacity-30 pointer-events-none"
+            />
+          ) : (
+            <img
+              src={heroMedia}
+              alt=""
+              aria-hidden="true"
+              className="absolute inset-0 w-full h-full object-cover opacity-25 dark:opacity-25 scale-105 pointer-events-none !outline-none"
+            />
+          )
+        )}
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-b from-white/55 via-white/80 to-[#f6f7f8] dark:from-black/45 dark:via-[#0b141a]/80 dark:to-[#0b141a] backdrop-blur-[2px] pointer-events-none"
+        />
 
-        {/* Direct Connect ID Card */}
-        <div className="p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 flex flex-col gap-2">
+        <div className="relative z-10 px-4 pt-[max(0.875rem,env(safe-area-inset-top))] pb-3 flex flex-col gap-3">
+          {/* Top Floating Glass Circle Controls */}
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
-              <KeyRound className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" aria-hidden="true" />
-              <span>Your Direct ID</span>
-            </span>
             <button
               type="button"
-              onClick={copyMyCode}
-              aria-label={`Copy your Direct ID ${myConnectCode}`}
-              className="min-h-[30px] flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-600 text-white hover:bg-indigo-500 text-xs font-mono font-bold tabular-nums transition-colors active:scale-95 cursor-pointer"
-              title="Click to copy your Direct ID"
+              onClick={() => setShowDirectIdDrawer((v) => !v)}
+              aria-expanded={showDirectIdDrawer}
+              aria-label={`Direct ID ${myConnectCode}`}
+              className="min-h-[38px] px-3 rounded-full bg-white/75 dark:bg-white/10 backdrop-blur-xl border border-white/80 dark:border-white/15 shadow-xs flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-white hover:bg-white/95 dark:hover:bg-white/15 transition-colors cursor-pointer"
+              title="Tap to share or connect by Direct ID"
             >
-              <span>{myConnectCode}</span>
-              <Copy className="w-3 h-3 text-indigo-100" aria-hidden="true" />
-              {copied && <span className="text-[10px] text-emerald-200 font-sans">Copied</span>}
+              <KeyRound className="w-3.5 h-3.5 text-[#15803d] dark:text-[#25D366]" aria-hidden="true" />
+              <span className="font-mono tabular-nums">{myConnectCode}</span>
             </button>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleRefresh}
+                disabled={isRefreshing}
+                aria-label="Refresh conversations and messages"
+                className="size-10 rounded-full bg-white/75 dark:bg-white/10 backdrop-blur-xl border border-white/80 dark:border-white/15 text-slate-800 dark:text-white shadow-xs flex items-center justify-center hover:bg-white/95 dark:hover:bg-white/15 transition-colors active:scale-95 disabled:opacity-50 cursor-pointer"
+                title="Refresh messages and status"
+              >
+                <RotateCw className={`w-4 h-4 ${isRefreshing ? "animate-spin text-[#25D366]" : ""}`} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={onOpenNewChatModal}
+                aria-label="Start new chat or group"
+                className="size-10 rounded-full bg-[#25D366] hover:bg-[#1DAB61] text-[#042f1a] shadow-sm flex items-center justify-center transition-colors active:scale-95 cursor-pointer"
+                title="New Chat or Group"
+              >
+                <Plus className="w-5 h-5 stroke-[2.5]" aria-hidden="true" />
+              </button>
+            </div>
           </div>
 
-          <form onSubmit={handleConnectByCode} className="flex items-center gap-1.5">
+          {/* Large Hero Title + Who's Waiting Strip */}
+          <div className="space-y-1.5 pt-1">
+            <div className="flex items-center justify-between gap-2">
+              <h1 className="text-[32px] leading-none font-bold tracking-tight text-slate-950 dark:text-white text-balance">
+                Chats
+              </h1>
+              <img
+                src="/icons/logo.png"
+                alt="ChatSphere"
+                className="size-7 object-contain opacity-90 !outline-none"
+              />
+            </div>
+
+            <div className="flex items-center gap-2 min-h-[24px]">
+              {waitingPeople.length > 0 ? (
+                <>
+                  <div className="flex -space-x-1.5 shrink-0">
+                    {waitingPeople.slice(0, 4).map((person) => (
+                      <button
+                        key={person.conv.id}
+                        type="button"
+                        onClick={() => onSelectConversation(person.conv.id)}
+                        title={`Open chat with ${person.title}`}
+                        className="size-6 rounded-full overflow-hidden ring-2 ring-white dark:ring-[#0b141a] bg-slate-200 dark:bg-slate-800 cursor-pointer transition-transform hover:scale-105"
+                      >
+                        <img src={person.avatar} alt={person.title} className="w-full h-full object-cover" />
+                      </button>
+                    ))}
+                  </div>
+                  <p className="text-xs font-medium text-slate-600 dark:text-slate-300 truncate">
+                    {unreadWaiting.length > 0 ? (
+                      <>
+                        <span className="text-[#15803d] dark:text-[#25D366] font-semibold tabular-nums">
+                          {unreadWaiting.length} waiting
+                        </span>
+                        <span className="text-slate-400 dark:text-slate-500 mx-1">·</span>
+                        <span>{unreadWaiting.slice(0, 2).map((w) => w.title).join(", ")}</span>
+                      </>
+                    ) : (
+                      <>
+                        <span className="inline-block size-1.5 rounded-full bg-[#25D366] mr-1.5 align-middle" />
+                        <span className="tabular-nums">{onlineWaiting.length} online</span>
+                        <span className="text-slate-400 dark:text-slate-500 mx-1">·</span>
+                        <span>{onlineWaiting.slice(0, 2).map((w) => w.title).join(", ")}</span>
+                      </>
+                    )}
+                  </p>
+                </>
+              ) : (
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  All caught up · <span className="tabular-nums">{conversations.length}</span> chats
+                </p>
+              )}
+            </div>
+          </div>
+
+          {/* Collapsible Direct Connect ID Panel (stays hidden so hero stays calm) */}
+          {showDirectIdDrawer && (
+            <div className="p-2.5 rounded-2xl bg-white/90 dark:bg-[#1c1c1e]/95 backdrop-blur-md border border-slate-200/80 dark:border-white/10 shadow-sm flex flex-col gap-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                  Your Direct ID
+                </span>
+                <button
+                  type="button"
+                  onClick={copyMyCode}
+                  aria-label={`Copy your Direct ID ${myConnectCode}`}
+                  className="min-h-[28px] flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#D9FDD3] dark:bg-[#103629] text-[#0B5D2E] dark:text-[#25D366] text-xs font-mono font-bold tabular-nums cursor-pointer"
+                >
+                  <span>{myConnectCode}</span>
+                  <Copy className="w-3 h-3" aria-hidden="true" />
+                  {copied && <span className="text-[10px] font-sans">Copied</span>}
+                </button>
+              </div>
+
+              <form onSubmit={handleConnectByCode} className="flex items-center gap-1.5">
+                <input
+                  type="text"
+                  value={connectInput}
+                  onChange={(e) => setConnectInput(e.target.value)}
+                  aria-label="Enter user Direct ID to connect"
+                  placeholder="Enter ID to connect..."
+                  className="flex-1 min-w-0 min-h-[36px] bg-slate-100 dark:bg-black/40 border border-slate-200 dark:border-white/10 rounded-full py-1 px-3 text-base sm:text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-[#25D366]/60 font-mono"
+                />
+                <button
+                  type="submit"
+                  disabled={isConnecting || !connectInput.trim()}
+                  className="min-h-[36px] px-3.5 py-1 rounded-full bg-[#25D366] hover:bg-[#1DAB61] text-[#042f1a] text-xs font-semibold flex items-center gap-1 transition-colors disabled:opacity-50 shrink-0 cursor-pointer"
+                >
+                  <Zap className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{isConnecting ? "..." : "Connect"}</span>
+                </button>
+              </form>
+
+              {connectStatus && (
+                <p role="status" className="text-[11px] font-medium text-slate-700 dark:text-slate-200 px-1 text-pretty">
+                  {connectStatus}
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* Glass Search Bar with Meta AI Ring Inline */}
+          <div className="relative flex items-center gap-2 rounded-full bg-white/80 dark:bg-white/[0.09] backdrop-blur-xl border border-slate-200/80 dark:border-white/10 px-3 min-h-[42px] shadow-xs focus-within:ring-2 focus-within:ring-[#25D366]/50 transition-shadow">
+            <button
+              type="button"
+              onClick={() => onOpenCommandPalette?.()}
+              aria-label="Ask Meta AI or quick search"
+              title="Ask Meta AI or Quick Jump (Ctrl+K)"
+              className="size-5 rounded-full p-[2px] bg-gradient-to-tr from-[#0088ff] via-[#25D366] to-[#7c3aed] shrink-0 cursor-pointer transition-transform active:scale-95"
+            >
+              <span className="block w-full h-full rounded-full bg-white dark:bg-[#0b141a]" />
+            </button>
             <input
               type="text"
-              value={connectInput}
-              onChange={(e) => setConnectInput(e.target.value)}
-              aria-label="Enter user Direct ID to connect"
-              placeholder="Connect by ID (e.g. 45632)"
-              className="flex-1 min-w-0 min-h-[38px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl py-1.5 px-3 text-base sm:text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 font-mono"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              aria-label="Ask Meta AI or search chats"
+              placeholder="Ask Meta AI or search"
+              className="flex-1 min-w-0 bg-transparent text-base sm:text-sm text-slate-900 dark:text-white placeholder-slate-500 dark:placeholder-slate-400 focus:outline-none"
             />
-            <button
-              type="submit"
-              disabled={isConnecting || !connectInput.trim()}
-              className="min-h-[38px] px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1 transition-colors active:scale-95 disabled:opacity-50 shrink-0 cursor-pointer"
-            >
-              <Zap className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{isConnecting ? "..." : "Connect"}</span>
-            </button>
-          </form>
+            {searchQuery ? (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                aria-label="Clear search"
+                className="size-6 rounded-full bg-slate-200 dark:bg-white/15 text-slate-600 dark:text-slate-300 flex items-center justify-center shrink-0 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            ) : (
+              <kbd className="hidden sm:inline-block px-1.5 py-0.5 bg-slate-200/70 dark:bg-white/10 text-slate-500 dark:text-slate-400 rounded-md text-[10px] font-mono">
+                ⌘K
+              </kbd>
+            )}
+          </div>
 
-          {connectStatus && (
-            <p
-              role="status"
-              className="text-[11px] font-medium text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-500/10 px-2.5 py-1.5 rounded-lg border border-indigo-200 dark:border-indigo-500/20 text-pretty"
-            >
-              {connectStatus}
-            </p>
-          )}
-        </div>
-
-        {/* Search input with Ctrl+K badge */}
-        <div className="relative">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            aria-label="Search chats, people, or messages"
-            placeholder="Search chats, people, messages..."
-            className="w-full min-h-[40px] bg-slate-100 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 rounded-xl py-2 pl-9 pr-3 sm:pr-14 text-base sm:text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition-colors"
-          />
-          <kbd className="hidden sm:inline-block absolute right-2.5 top-1/2 -translate-y-1/2 px-1.5 py-0.5 bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 rounded text-[10px] font-mono border border-slate-300 dark:border-slate-700">
-            Ctrl+K
-          </kbd>
-        </div>
-
-        {/* Filter Pills */}
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar" role="tablist" aria-label="Conversation filters">
-          {(["all", "direct", "groups", "unread"] as const).map((filter) => (
-            <button
-              key={filter}
-              type="button"
-              role="tab"
-              aria-selected={activeFilter === filter}
-              onClick={() => setActiveFilter(filter)}
-              className={`min-h-[32px] px-3 py-1 rounded-lg text-xs font-medium capitalize transition-colors shrink-0 cursor-pointer ${
-                activeFilter === filter
-                  ? "bg-indigo-600 text-white shadow-xs"
-                  : "bg-slate-100 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-800"
-              }`}
-            >
-              {filter}
-            </button>
-          ))}
+          {/* Soft Filter Pills with Active WhatsApp Green */}
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar" role="tablist" aria-label="Conversation filters">
+            {(["all", "unread", "direct", "groups"] as const).map((filter) => (
+              <button
+                key={filter}
+                type="button"
+                role="tab"
+                aria-selected={activeFilter === filter}
+                onClick={() => setActiveFilter(filter)}
+                className={`min-h-[34px] px-3.5 py-1 rounded-full text-xs font-semibold capitalize transition-colors shrink-0 cursor-pointer ${
+                  activeFilter === filter
+                    ? "bg-[#D9FDD3] text-[#0B5D2E] dark:bg-[#103629] dark:text-[#25D366]"
+                    : "bg-slate-200/65 dark:bg-white/[0.08] text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/[0.14]"
+                }`}
+              >
+                {filter}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
-      {/* Conversation List Scroll Area */}
-      <div className="flex-1 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/40 p-2 space-y-0.5">
+      {/* Conversation List Scroll Area (Standard Grid Whitespace + Lifted Unread Cards) */}
+      <div className="flex-1 overflow-y-auto px-3 pt-1.5 pb-24 md:pb-3 space-y-1.5">
         {notifPerm !== "granted" && notifPerm !== "unsupported" && (
-          <div className="mb-2 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 p-2.5 flex items-center justify-between gap-2">
+          <div className="rounded-2xl bg-amber-50/90 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/50 p-2.5 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0 flex-1">
               <Bell className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
               <p className="text-[11px] font-medium text-amber-900 dark:text-amber-200 text-pretty leading-snug">
@@ -451,14 +571,14 @@ export function ConversationList({
                   const p = await requestAndEnableDeviceNotifications();
                   setNotifPerm(p);
                 }}
-                className="min-h-[32px] px-3 py-1 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold shrink-0 cursor-pointer transition-colors"
+                className="min-h-[32px] px-3 py-1 rounded-full bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold shrink-0 cursor-pointer transition-colors"
               >
                 Enable
               </button>
             )}
           </div>
         )}
-        <InstallAppPrompt className="mb-2" />
+        <InstallAppPrompt />
         {isLoading && conversations.length === 0 ? (
           <ConversationListSkeleton count={6} />
         ) : filteredConversations.length === 0 ? (
@@ -478,7 +598,7 @@ export function ConversationList({
                   setSearchQuery("");
                   setActiveFilter("all");
                 }}
-                className="mt-1 min-h-[36px] px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-xs font-semibold transition-colors cursor-pointer"
+                className="mt-1 min-h-[36px] px-4 py-1.5 rounded-full bg-slate-200/80 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/15 text-slate-800 dark:text-slate-100 text-xs font-semibold transition-colors cursor-pointer"
               >
                 Clear filters
               </button>
@@ -486,7 +606,7 @@ export function ConversationList({
               <button
                 type="button"
                 onClick={onOpenNewChatModal}
-                className="mt-1 min-h-[36px] px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition-colors cursor-pointer"
+                className="mt-1 min-h-[36px] px-4 py-1.5 rounded-full bg-[#25D366] hover:bg-[#1DAB61] text-[#042f1a] text-xs font-semibold transition-colors cursor-pointer"
               >
                 Start a New Chat
               </button>
@@ -497,6 +617,8 @@ export function ConversationList({
             const details = getConversationDetails(conv);
             const isSelected = activeConversationId === conv.id;
             const lastMsg = conv.messages[0];
+            const unreadCount = conv.unreadCount || 0;
+            const isUnread = unreadCount > 0;
 
             return (
               <div
@@ -524,15 +646,17 @@ export function ConversationList({
                   }
                   onSelectConversation(conv.id);
                 }}
-                className={`p-2.5 sm:p-3 rounded-2xl flex items-center gap-3 cursor-pointer transition-colors duration-150 relative select-none group focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
-                  isSelected
-                    ? "bg-indigo-50 dark:bg-indigo-600/15 border border-indigo-200 dark:border-indigo-500/30"
-                    : "hover:bg-slate-100 dark:hover:bg-slate-800/40 border border-transparent"
+                className={`p-3 rounded-2xl flex items-center gap-3.5 cursor-pointer transition-colors duration-150 relative select-none group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#25D366] ${
+                  isUnread
+                    ? "bg-white dark:bg-[#1c1c1e] shadow-sm shadow-slate-900/5 dark:shadow-black/35 ring-1 ring-slate-200/80 dark:ring-white/10"
+                    : isSelected
+                    ? "bg-white/80 dark:bg-white/[0.08] ring-1 ring-slate-200/70 dark:ring-white/10"
+                    : "bg-transparent hover:bg-white/60 dark:hover:bg-white/[0.04]"
                 }`}
               >
-                {/* Avatar with Presence Indicator */}
+                {/* Circular iOS Avatar with Presence Indicator */}
                 <div className="relative shrink-0">
-                  <div className="size-12 rounded-2xl overflow-hidden bg-slate-200 dark:bg-slate-800 ring-1 ring-black/5 dark:ring-white/10">
+                  <div className="size-12 rounded-full overflow-hidden bg-slate-200 dark:bg-slate-800 ring-1 ring-black/5 dark:ring-white/10">
                     <img
                       src={details.avatar}
                       alt={details.title}
@@ -540,13 +664,13 @@ export function ConversationList({
                     />
                   </div>
                   {conv.isGroup ? (
-                    <span className="absolute -bottom-1 -right-1 size-5 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 ring-2 ring-white dark:ring-slate-950 flex items-center justify-center text-[10px]">
-                      <Users className="w-3 h-3 text-indigo-600 dark:text-indigo-400" aria-hidden="true" />
+                    <span className="absolute -bottom-0.5 -right-0.5 size-5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 ring-2 ring-white dark:ring-[#0b141a] flex items-center justify-center">
+                      <Users className="w-2.5 h-2.5 text-[#15803d] dark:text-[#25D366]" aria-hidden="true" />
                     </span>
                   ) : (
                     <span
-                      className={`absolute -bottom-0.5 -right-0.5 size-3.5 rounded-full ring-2 ring-white dark:ring-slate-950 ${
-                        details.isOnline ? "bg-emerald-500" : "bg-slate-400 dark:bg-slate-600"
+                      className={`absolute bottom-0 right-0 size-3.5 rounded-full ring-2 ring-white dark:ring-[#0b141a] ${
+                        details.isOnline ? "bg-[#25D366]" : "bg-slate-300 dark:bg-slate-600"
                       }`}
                     />
                   )}
@@ -555,26 +679,36 @@ export function ConversationList({
                 {/* Info & Last message snippet */}
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-2 mb-0.5">
-                    <h3 className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                    <h3 className="text-[15px] leading-snug font-semibold text-slate-950 dark:text-white truncate">
                       {details.title}
                     </h3>
                     {lastMsg && (
-                      <span className="text-[11px] text-slate-500 dark:text-slate-400 shrink-0 tabular-nums">
+                      <span
+                        className={`text-xs shrink-0 tabular-nums ${
+                          isUnread
+                            ? "text-[#15803d] dark:text-[#25D366] font-semibold"
+                            : "text-slate-400 dark:text-slate-500"
+                        }`}
+                      >
                         {formatTime(lastMsg.createdAt)}
                       </span>
                     )}
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <div className="truncate min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2 text-[13px]">
+                    <div
+                      className={`truncate min-w-0 flex-1 ${
+                        isUnread ? "text-slate-800 dark:text-slate-200 font-medium" : ""
+                      }`}
+                    >
                       {renderLastMessagePreview(conv)}
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0">
-                      {/* Unread Counter Badge */}
-                      {(conv.unreadCount || 0) > 0 && (
-                        <span className="px-1.5 py-0.5 bg-indigo-600 text-white font-bold rounded-full text-[10px] min-w-[18px] text-center shrink-0 tabular-nums">
-                          {conv.unreadCount}
+                      {/* WhatsApp Green Unread Counter Badge */}
+                      {isUnread && (
+                        <span className="px-2 py-0.5 bg-[#25D366] text-[#042f1a] font-bold rounded-full text-[11px] min-w-[20px] text-center shrink-0 tabular-nums">
+                          {unreadCount}
                         </span>
                       )}
 

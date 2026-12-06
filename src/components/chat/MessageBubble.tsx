@@ -401,33 +401,33 @@ export function MessageBubble({
 
           {/* Bubble */}
           <div
-            className={`relative max-w-full min-w-0 rounded-[7.5px] px-2 py-0.5 sm:px-2.5 sm:py-1 text-sm shadow-xs transition-all ${
+            className={`relative max-w-full min-w-0 rounded-2xl px-2.5 py-1 sm:px-3 sm:py-1.5 text-sm shadow-xs transition-colors ${
               isDeleted
                 ? "bg-slate-100 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700/50 text-slate-500 dark:text-slate-400 italic"
                 : isMine
-                ? `bg-indigo-600 dark:bg-[#005c4b] text-white shadow-xs ${!isSameSenderAsPrev ? "rounded-tr-none" : ""}`
-                : `bg-white dark:bg-[#202c33] text-slate-900 dark:text-[#e9edef] border border-slate-200/80 dark:border-transparent shadow-xs ${!isSameSenderAsPrev ? "rounded-tl-none" : ""}`
+                ? `bg-[#D9FDD3] text-[#111b21] dark:bg-[#005c4b] dark:text-[#e9edef] shadow-xs ${!isSameSenderAsPrev ? "rounded-tr-sm" : ""}`
+                : `bg-white dark:bg-[#202c33] text-slate-900 dark:text-[#e9edef] border border-slate-200/80 dark:border-transparent shadow-xs ${!isSameSenderAsPrev ? "rounded-tl-sm" : ""}`
             }`}
           >
           {/* Reply Quote Banner */}
           {message.replyTo && !isDeleted && (
             <div
-              className={`mb-1 p-1.5 rounded-md text-xs border-l-3 ${
+              className={`mb-1 p-1.5 rounded-lg text-xs border-l-3 ${
                 isMine
-                  ? "bg-black/20 border-[#00a884] text-slate-100"
+                  ? "bg-black/5 dark:bg-black/25 border-[#1DAB61] dark:border-[#00a884] text-slate-800 dark:text-slate-200"
                   : "bg-slate-100 dark:bg-black/25 border-[#00a884] text-slate-800 dark:text-slate-200"
               }`}
             >
               <span
                 className={`font-semibold block text-[11.5px] truncate ${
-                  isMine ? "text-cyan-200 dark:text-[#53bdeb]" : "text-indigo-700 dark:text-[#53bdeb]"
+                  isMine ? "text-[#0B5D2E] dark:text-[#53bdeb]" : "text-[#15803d] dark:text-[#53bdeb]"
                 }`}
               >
                 {message.replyTo.sender?.name || message.replyTo.sender?.username || "You"}
               </span>
               <span
                 className={`line-clamp-1 opacity-90 text-[11px] ${
-                  isMine ? "text-slate-100 dark:text-slate-300" : "text-slate-600 dark:text-slate-300"
+                  isMine ? "text-slate-700 dark:text-slate-300" : "text-slate-600 dark:text-slate-300"
                 }`}
               >
                 {message.replyTo.content || (message.replyTo.type === "IMAGE" ? "Photo" : "Attachment")}
@@ -510,7 +510,7 @@ export function MessageBubble({
                     type="button"
                     onClick={toggleAudio}
                     disabled={!message.mediaUrl}
-                    className="w-8 h-8 rounded-full bg-white text-indigo-600 dark:text-[#005c4b] flex items-center justify-center shadow transition active:scale-95 shrink-0 disabled:opacity-50 cursor-pointer"
+                    className="w-8 h-8 rounded-full bg-[#1DAB61] text-white dark:bg-white dark:text-[#005c4b] flex items-center justify-center shadow-xs transition active:scale-95 shrink-0 disabled:opacity-50 cursor-pointer"
                     title={isPlayingAudio ? "Pause voice note" : "Play voice note"}
                   >
                     {isPlayingAudio ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5 ml-0.5" />}
@@ -527,14 +527,14 @@ export function MessageBubble({
                           className={`w-1 rounded-full transition-colors duration-150 ${
                             isPlayed
                               ? isMine
-                                ? "bg-white dark:bg-[#53bdeb]"
-                                : "bg-indigo-600 dark:bg-[#53bdeb]"
+                                ? "bg-[#0B5D2E] dark:bg-[#53bdeb]"
+                                : "bg-[#1DAB61] dark:bg-[#53bdeb]"
                               : isPlayingAudio
                               ? isMine
-                                ? "bg-emerald-200/70"
+                                ? "bg-emerald-900/35 dark:bg-emerald-200/70"
                                 : "bg-slate-300 dark:bg-slate-400"
                               : isMine
-                              ? "bg-emerald-200/50 dark:bg-white/40"
+                              ? "bg-emerald-900/25 dark:bg-white/40"
                               : "bg-slate-400/70 dark:bg-slate-500"
                           }`}
                         />
@@ -568,8 +568,8 @@ export function MessageBubble({
                     {message.content}
                   </span>
                   <span
-                    className={`inline-flex items-center gap-0.5 text-[10px] leading-none select-none shrink-0 whitespace-nowrap self-end pb-[0.5px] ml-auto ${
-                      isMine ? "text-emerald-100/80 dark:text-[#8696a0]" : "text-slate-500 dark:text-[#8696a0]"
+                    className={`inline-flex items-center gap-0.5 text-[10px] leading-none select-none shrink-0 whitespace-nowrap self-end pb-[0.5px] ml-auto tabular-nums ${
+                      isMine ? "text-slate-600 dark:text-[#8696a0]" : "text-slate-500 dark:text-[#8696a0]"
                     }`}
                   >
                     {message.editedAt && <span className="text-[8.5px] opacity-80">(edited)</span>}
@@ -579,13 +579,13 @@ export function MessageBubble({
                     {isMine && (
                       <span className="ml-0.5">
                         {message.isOptimistic ? (
-                          <Clock className="w-2.5 h-2.5 text-emerald-200 animate-spin" />
+                          <Clock className="w-2.5 h-2.5 text-slate-500 dark:text-emerald-200 animate-spin" />
                         ) : message.status === "SEEN" ? (
-                          <CheckCheck className="w-3.5 h-3.5 text-cyan-300 dark:text-[#53bdeb]" />
+                          <CheckCheck className="w-3.5 h-3.5 text-[#0284c7] dark:text-[#53bdeb]" />
                         ) : message.status === "DELIVERED" ? (
-                          <CheckCheck className="w-3.5 h-3.5 text-emerald-100 dark:text-[#8696a0]" />
+                          <CheckCheck className="w-3.5 h-3.5 text-slate-500 dark:text-[#8696a0]" />
                         ) : (
-                          <Check className="w-3.5 h-3.5 text-emerald-100 dark:text-[#8696a0]" />
+                          <Check className="w-3.5 h-3.5 text-slate-500 dark:text-[#8696a0]" />
                         )}
                       </span>
                     )}
@@ -606,8 +606,8 @@ export function MessageBubble({
           {/* Footer Metadata for Non-Text or Media Messages */}
           {(!(!message.type || message.type === "TEXT") || isDeleted) && (
             <div
-              className={`flex items-center gap-1.5 mt-1 text-[10px] select-none ${
-                isMine ? "text-indigo-100 dark:text-[#8696a0] justify-end" : "text-slate-500 dark:text-[#8696a0] justify-start"
+              className={`flex items-center gap-1.5 mt-1 text-[10px] select-none tabular-nums ${
+                isMine ? "text-slate-600 dark:text-[#8696a0] justify-end" : "text-slate-500 dark:text-[#8696a0] justify-start"
               }`}
             >
               {message.editedAt && <span>(edited)</span>}
@@ -620,13 +620,13 @@ export function MessageBubble({
               {isMine && (
                 <span className="ml-0.5">
                   {message.isOptimistic ? (
-                    <Clock className="w-3 h-3 text-indigo-300 animate-spin" />
+                    <Clock className="w-3 h-3 text-slate-500 dark:text-emerald-200 animate-spin" />
                   ) : message.status === "SEEN" ? (
-                    <CheckCheck className="w-3.5 h-3.5 text-cyan-300" />
+                    <CheckCheck className="w-3.5 h-3.5 text-[#0284c7] dark:text-[#53bdeb]" />
                   ) : message.status === "DELIVERED" ? (
-                    <CheckCheck className="w-3.5 h-3.5 text-indigo-200" />
+                    <CheckCheck className="w-3.5 h-3.5 text-slate-500 dark:text-[#8696a0]" />
                   ) : (
-                    <Check className="w-3.5 h-3.5 text-indigo-200" />
+                    <Check className="w-3.5 h-3.5 text-slate-500 dark:text-[#8696a0]" />
                   )}
                 </span>
               )}

@@ -70,7 +70,7 @@ export function AttachmentBadgeCard({
   return (
     <div
       className={`w-full min-w-0 max-w-full overflow-hidden flex items-center gap-2.5 sm:gap-3 p-2 sm:p-2.5 rounded-xl my-1 ${
-        isMine ? "bg-black/20" : "bg-slate-200/70 dark:bg-black/25"
+        isMine ? "bg-black/[0.06] dark:bg-black/25" : "bg-slate-200/70 dark:bg-black/25"
       }`}
     >
       <div

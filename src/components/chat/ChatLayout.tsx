@@ -815,10 +815,10 @@ export function ChatLayout() {
       }
       className="fixed inset-0 flex w-full overflow-hidden bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans transition-colors duration-200 select-none"
     >
-      {/* 1-Tap Device Notification Prompt (for mobile OS / lock-screen alerts) */}
-      {showNotifPrompt && !liveNotification && (
-        <div className="fixed bottom-20 md:bottom-5 right-4 z-50 max-w-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-xl p-3 flex items-center gap-2.5">
-          <div className="size-9 rounded-xl bg-indigo-600/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+      {/* 1-Tap Device Notification Prompt (when inside a chat on mobile or desktop) */}
+      {showNotifPrompt && !liveNotification && activeConversationId && (
+        <div className="fixed bottom-16 md:bottom-5 right-4 z-50 max-w-xs bg-white/95 dark:bg-[#1c1c1e]/95 backdrop-blur-xl border border-slate-200 dark:border-white/15 rounded-2xl shadow-xl p-3 flex items-center gap-2.5">
+          <div className="size-9 rounded-full bg-[#D9FDD3] dark:bg-[#103629] text-[#0B5D2E] dark:text-[#25D366] flex items-center justify-center shrink-0">
             <Bell className="w-4 h-4" aria-hidden="true" />
           </div>
           <div className="min-w-0 flex-1">
@@ -835,7 +835,7 @@ export function ChatLayout() {
               await requestAndEnableDeviceNotifications();
               setShowNotifPrompt(false);
             }}
-            className="min-h-[32px] px-2.5 py-1 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shrink-0 cursor-pointer transition-colors"
+            className="min-h-[32px] px-3 py-1 rounded-full bg-[#25D366] hover:bg-[#1DAB61] text-[#042f1a] text-xs font-semibold shrink-0 cursor-pointer transition-colors"
           >
             Allow
           </button>
@@ -937,6 +937,7 @@ export function ChatLayout() {
               isLoading={isInitialConversationsLoading}
               onSelectConversation={(id) => setActiveConversationId(id)}
               onOpenNewChatModal={() => setIsNewChatModalOpen(true)}
+              onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
             />
           </div>
 
@@ -1000,7 +1001,7 @@ export function ChatLayout() {
                 </p>
                 <button
                   onClick={() => setIsNewChatModalOpen(true)}
-                  className="mt-5 px-5 py-2.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-lg shadow-indigo-600/30 transition active:scale-95 flex items-center gap-2"
+                  className="mt-5 px-5 py-2.5 rounded-full bg-[#25D366] hover:bg-[#1DAB61] text-[#042f1a] text-xs font-semibold shadow-xs transition-colors active:scale-95 flex items-center gap-2 cursor-pointer"
                 >
                   <Sparkles className="w-4 h-4" />
                   <span>Start a New Chat</span>

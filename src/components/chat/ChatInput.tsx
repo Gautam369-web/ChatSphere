@@ -320,7 +320,7 @@ export function ChatInput({
   };
 
   return (
-    <div className="relative w-full min-w-0 px-2 py-1.5 sm:px-3 sm:py-2 pb-[max(0.375rem,env(safe-area-inset-bottom))] border-t border-slate-200 dark:border-slate-800/60 bg-white/90 dark:bg-slate-950/80 backdrop-blur-xl shrink-0 z-20 transition-colors duration-200">
+    <div className="relative w-full min-w-0 px-2 py-1.5 sm:px-3 sm:py-2 pb-[max(0.375rem,env(safe-area-inset-bottom))] border-t border-slate-200/80 dark:border-white/10 bg-white/85 dark:bg-[#0b141a]/90 backdrop-blur-xl shrink-0 z-20 transition-colors duration-200">
       {/* Replying Banner */}
       {replyingTo && (
         <div className="mb-2 p-2.5 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 text-xs">
@@ -426,7 +426,7 @@ export function ChatInput({
               placeholder={
                 stagedAttachments.length > 0 ? "Add a caption..." : "Message"
               }
-              className="block w-full max-h-24 min-h-[38px] bg-slate-100 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-[20px] py-[7px] sm:py-2 px-3.5 text-base sm:text-sm leading-[22px] sm:leading-5 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 resize-none overflow-hidden focus:outline-none focus:ring-1 focus:ring-indigo-500/80 transition-colors select-text"
+              className="block w-full max-h-24 min-h-[38px] bg-slate-100/90 dark:bg-white/[0.08] border border-slate-200/80 dark:border-white/10 rounded-[20px] py-[7px] sm:py-2 px-3.5 text-base sm:text-sm leading-[22px] sm:leading-5 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 resize-none overflow-hidden focus:outline-none focus:ring-1 focus:ring-[#25D366]/70 transition-colors select-text"
             />
           </div>
 
@@ -444,7 +444,7 @@ export function ChatInput({
                 handleSend();
               }}
               title="Send Message"
-              className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-full bg-indigo-600 hover:bg-indigo-500 text-white shadow-md shadow-indigo-600/25 active:scale-95 transition-transform cursor-pointer shrink-0"
+              className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-full bg-[#25D366] hover:bg-[#1DAB61] text-[#042f1a] shadow-xs active:scale-95 transition-transform cursor-pointer shrink-0"
             >
               <Send className="w-4 h-4" aria-hidden="true" />
             </button>
