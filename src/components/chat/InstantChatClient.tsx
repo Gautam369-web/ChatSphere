@@ -1087,7 +1087,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
       )}
 
       {/* Message Stream */}
-      <div className="flex-1 min-h-0 overflow-y-auto whatsapp-doodle-bg px-2.5 sm:px-4 py-3">
+      <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden whatsapp-doodle-bg px-2.5 sm:px-4 py-3">
         {messages.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center text-center p-3 sm:p-6">
             <div className="w-full max-w-xs sm:max-w-sm bg-white/95 dark:bg-[#1f2c34]/95 border border-slate-200/80 dark:border-slate-700/80 rounded-3xl p-5 sm:p-6 shadow-xl space-y-4">

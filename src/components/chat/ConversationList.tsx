@@ -147,17 +147,19 @@ export function ConversationList({
   const handleRefresh = async () => {
     try {
       setIsRefreshing(true);
-      const res = await fetch("/api/conversations");
-      if (res.ok) {
-        const data = await res.json();
+      const [convRes, msgRes] = await Promise.all([
+        fetch("/api/conversations"),
+        activeConversationId
+          ? fetch(`/api/conversations/${activeConversationId}/messages?limit=50`)
+          : Promise.resolve(null),
+      ]);
+      if (convRes.ok) {
+        const data = await convRes.json();
         setConversations(data.conversations || []);
       }
-      if (activeConversationId) {
-        const msgRes = await fetch(`/api/conversations/${activeConversationId}/messages?limit=50`);
-        if (msgRes.ok) {
-          const msgData = await msgRes.json();
-          syncMessages(activeConversationId, msgData.messages || [], msgData.nextCursor ?? null);
-        }
+      if (msgRes?.ok && activeConversationId) {
+        const msgData = await msgRes.json();
+        syncMessages(activeConversationId, msgData.messages || [], msgData.nextCursor ?? null);
       }
     } catch (err) {
       console.error("Refresh error:", err);
@@ -553,7 +555,7 @@ export function ConversationList({
       </div>
 
       {/* Conversation List Scroll Area (Standard Grid Whitespace + Lifted Unread Cards) */}
-      <div className="flex-1 overflow-y-auto px-3 pt-1.5 pb-24 md:pb-3 space-y-1.5">
+      <div className="flex-1 overflow-y-auto overflow-x-hidden px-3 pt-1.5 pb-24 md:pb-3 space-y-1.5">
         {notifPerm !== "granted" && notifPerm !== "unsupported" && (
           <div className="rounded-2xl bg-amber-50/90 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/50 p-2.5 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0 flex-1">

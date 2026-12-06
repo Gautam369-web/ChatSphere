@@ -163,7 +163,7 @@ export function SettingsView() {
   };
 
   return (
-    <div className="flex-1 h-full overflow-y-auto bg-slate-50/70 dark:bg-slate-950/60 p-4 md:p-10 max-w-4xl mx-auto pb-28 md:pb-10 transition-colors duration-200">
+    <div className="flex-1 h-full overflow-y-auto overflow-x-hidden bg-slate-50/70 dark:bg-slate-950/60 p-4 md:p-10 max-w-4xl mx-auto pb-28 md:pb-10 transition-colors duration-200">
       <div className="mb-8">
         <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Settings & Preferences</h1>
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">

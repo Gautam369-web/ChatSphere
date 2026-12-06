@@ -13,45 +13,54 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
   const userId = session.user.id;
 
   try {
-    // Update reader's lastReadAt
-    await prisma.conversationMember.update({
-      where: {
-        conversationId_userId: {
-          conversationId,
-          userId,
-        },
-      },
-      data: { lastReadAt: new Date() },
-    });
-
-    // Mark all other members' messages in this chat as SEEN for this user
-    const unreadMessages = await prisma.message.findMany({
-      where: {
-        conversationId,
-        senderId: { not: userId },
-      },
-      select: { id: true },
-      take: 100,
-      orderBy: { createdAt: "desc" },
-    });
-
-    for (const msg of unreadMessages) {
-      await prisma.messageStatus.upsert({
+    const now = new Date();
+    // Run member timestamp update and unread lookup in parallel, skipping messages already SEEN
+    const [, unreadMessages] = await Promise.all([
+      prisma.conversationMember.update({
         where: {
-          messageId_userId: {
-            messageId: msg.id,
+          conversationId_userId: {
+            conversationId,
             userId,
           },
         },
-        create: {
-          messageId: msg.id,
-          userId,
-          status: "SEEN",
+        data: { lastReadAt: now },
+      }),
+      prisma.message.findMany({
+        where: {
+          conversationId,
+          senderId: { not: userId },
+          NOT: {
+            statuses: {
+              some: { userId, status: "SEEN" },
+            },
+          },
         },
-        update: {
-          status: "SEEN",
-        },
-      });
+        select: { id: true },
+        take: 100,
+        orderBy: { createdAt: "desc" },
+      }),
+    ]);
+
+    if (unreadMessages.length > 0) {
+      const messageIds = unreadMessages.map((msg) => msg.id);
+      await prisma.$transaction([
+        prisma.messageStatus.updateMany({
+          where: {
+            userId,
+            messageId: { in: messageIds },
+            status: { not: "SEEN" },
+          },
+          data: { status: "SEEN" },
+        }),
+        prisma.messageStatus.createMany({
+          data: messageIds.map((messageId) => ({
+            messageId,
+            userId,
+            status: "SEEN" as const,
+          })),
+          skipDuplicates: true,
+        }),
+      ]);
     }
 
     return NextResponse.json({ success: true, count: unreadMessages.length });

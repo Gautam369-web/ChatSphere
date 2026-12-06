@@ -160,12 +160,14 @@ export function ChatHeader({
   const handleRefresh = async () => {
     try {
       setIsRefreshing(true);
-      const msgRes = await fetch(`/api/conversations/${conversation.id}/messages?limit=50`);
+      const [msgRes, convRes] = await Promise.all([
+        fetch(`/api/conversations/${conversation.id}/messages?limit=50`),
+        fetch("/api/conversations"),
+      ]);
       if (msgRes.ok) {
         const msgData = await msgRes.json();
         syncMessages(conversation.id, msgData.messages || [], msgData.nextCursor ?? null);
       }
-      const convRes = await fetch("/api/conversations");
       if (convRes.ok) {
         const convData = await convRes.json();
         setConversations(convData.conversations || []);

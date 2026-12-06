@@ -134,7 +134,7 @@ export function MessageList({
       <div
         ref={containerRef}
         onScroll={handleScroll}
-        className="h-full overflow-y-auto px-1.5 sm:px-3 py-2 select-none"
+        className="h-full overflow-y-auto overflow-x-hidden px-1.5 sm:px-3 py-2 select-none"
       >
         {/* Older History Loader Pill */}
         {hasMore && messages.length > 0 && (

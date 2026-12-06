@@ -134,23 +134,44 @@ textarea {
   -webkit-user-select: text !important;
 }
 
-/* Custom modern scrollbars */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+/* Desktop custom scrollbars; hide visible side scrollbars and horizontal scroll on mobile */
+@media (hover: hover) and (pointer: fine) {
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: rgba(150, 150, 150, 0.25);
+    border-radius: 9999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(150, 150, 150, 0.45);
+  }
 }
 
-::-webkit-scrollbar-track {
-  background: transparent;
-}
+@media (max-width: 767px), (pointer: coarse) {
+  html,
+  body {
+    overflow-x: clip;
+    max-width: 100%;
+  }
 
-::-webkit-scrollbar-thumb {
-  background: rgba(150, 150, 150, 0.25);
-  border-radius: 9999px;
-}
+  * {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
 
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(150, 150, 150, 0.45);
+  *::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+  }
 }
 
 /* Glassmorphism utility classes */

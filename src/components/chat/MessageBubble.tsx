@@ -564,7 +564,7 @@ export function MessageBubble({
               {/* Text Message or Optional Custom Caption */}
               {message.content && (!message.type || message.type === "TEXT") ? (
                 <div className="flex flex-wrap items-baseline justify-end gap-x-2 gap-y-0.5 select-none">
-                  <span className="text-[13.5px] leading-[17.5px] break-words flex-1 min-w-fit text-left">
+                  <span className="text-[13.5px] leading-[17.5px] break-words [overflow-wrap:anywhere] max-w-full flex-1 min-w-fit text-left">
                     {message.content}
                   </span>
                   <span
@@ -595,7 +595,7 @@ export function MessageBubble({
                 message.content &&
                 !message.content.startsWith("Sent ") &&
                 message.content !== "Pasted image" && (
-                  <p className="whitespace-pre-wrap break-words leading-relaxed text-[13.5px] mt-1">
+                  <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] max-w-full leading-relaxed text-[13.5px] mt-1">
                     {message.content}
                   </p>
                 )

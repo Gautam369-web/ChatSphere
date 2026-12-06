@@ -21,24 +21,15 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
   const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(rawLimit, 1), 100) : 40;
 
   try {
-    // Verify membership
-    const membership = await prisma.conversationMember.findUnique({
-      where: {
-        conversationId_userId: {
-          conversationId,
-          userId: session.user.id,
-        },
-      },
-    });
-
-    if (!membership) {
-      return NextResponse.json({ error: "Forbidden: Not a member" }, { status: 403 });
-    }
-
+    // Single query fetches members and verifies current user's membership
     const members = await prisma.conversationMember.findMany({
       where: { conversationId },
       select: { userId: true, lastReadAt: true },
     });
+
+    if (!members.some((m) => m.userId === session.user.id)) {
+      return NextResponse.json({ error: "Forbidden: Not a member" }, { status: 403 });
+    }
 
     const messages = await prisma.message.findMany({
       where: {
@@ -228,21 +219,23 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
       },
     });
 
-    // Update conversation updatedAt timestamp & sender's lastReadAt
-    await prisma.conversation.update({
-      where: { id: conversationId },
-      data: { updatedAt: new Date() },
-    });
-
-    await prisma.conversationMember.update({
-      where: {
-        conversationId_userId: {
-          conversationId,
-          userId,
+    // Update conversation timestamp & sender's lastReadAt in parallel
+    const now = new Date();
+    await Promise.all([
+      prisma.conversation.update({
+        where: { id: conversationId },
+        data: { updatedAt: now },
+      }),
+      prisma.conversationMember.update({
+        where: {
+          conversationId_userId: {
+            conversationId,
+            userId,
+          },
         },
-      },
-      data: { lastReadAt: new Date() },
-    });
+        data: { lastReadAt: now },
+      }),
+    ]);
 
     // Dispatch Web Push synchronously with a 3s ceiling before serverless exit so closed devices always wake
     await Promise.race([

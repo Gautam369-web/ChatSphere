@@ -10,11 +10,13 @@ import { formatPushPreview } from "@/lib/utils";
 import {
   showDeviceNotification,
   syncPushSubscriptionOnLoad,
+  markConversationReadOnServer,
 } from "@/lib/notifications";
 
 let socketInstance: Socket | null = null;
 let socketUserId: string | null = null;
 let boundSocketInstance: Socket | null = null;
+let convListFetchInFlight: Promise<void> | null = null;
 
 export function getSocket(): Socket | null {
   return socketInstance;
@@ -144,11 +146,8 @@ export function useSocket() {
           conversationId: message.conversationId,
           readerId: session.user.id,
         });
-        fetch(`/api/conversations/${message.conversationId}/read`, { method: "POST" }).catch(() => {});
-        // Follow-up read sync in case sender's DB insert completed just after 0ms socket delivery
-        setTimeout(() => {
-          fetch(`/api/conversations/${message.conversationId}/read`, { method: "POST" }).catch(() => {});
-        }, 600);
+        // Single debounced /read sync handles 0ms socket timing and collapses burst messages into 1 POST
+        markConversationReadOnServer(message.conversationId, 600);
       } else {
         socket.emit("message_delivered", {
           conversationId: message.conversationId,
@@ -192,15 +191,18 @@ export function useSocket() {
       // Persist message and update conversation preview immediately even when viewing another chat or list
       addMessage(message.conversationId, message, session.user.id);
 
-      if (!state.conversations.some((c) => c.id === message.conversationId)) {
-        fetch("/api/conversations")
+      if (!state.conversations.some((c) => c.id === message.conversationId) && !convListFetchInFlight) {
+        convListFetchInFlight = fetch("/api/conversations")
           .then((r) => (r.ok ? r.json() : null))
           .then((d) => {
             if (d?.conversations) {
               useChatStore.getState().setConversations(d.conversations);
             }
           })
-          .catch(() => {});
+          .catch(() => {})
+          .finally(() => {
+            convListFetchInFlight = null;
+          });
       }
 
       if (state.activeConversationId !== message.conversationId) {

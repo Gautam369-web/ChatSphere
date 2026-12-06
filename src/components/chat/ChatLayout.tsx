@@ -17,6 +17,7 @@ import { sounds } from "@/lib/sound";
 import {
   requestAndEnableDeviceNotifications,
   clearConversationNotifications,
+  markConversationReadOnServer,
 } from "@/lib/notifications";
 import { DropzoneOverlay } from "./DropzoneOverlay";
 import {
@@ -114,6 +115,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
   const [droppedBatch, setDroppedBatch] = useState<{ id: number; result: ExtractResult } | null>(null);
   const [showNotifPrompt, setShowNotifPrompt] = useState(false);
   const dragDepthRef = React.useRef(0);
+  const lastMessageFetchRef = React.useRef<Record<string, number>>({});
 
   // Open deep-linked conversation (?c=...) when launched from an OS tray notification
   useEffect(() => {
@@ -399,20 +401,6 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
         if (convs.length > 0 && !currentActive && typeof window !== "undefined" && window.innerWidth > 768) {
           setActiveConversationId(convs[0].id);
         }
-        // Silently prefetch messages for top 5 recent chats so switching is 0ms instant
-        const existingMsgs = useChatStore.getState().messages;
-        convs.slice(0, 5).forEach((conv: any) => {
-          if (!existingMsgs[conv.id]) {
-            fetch(`/api/conversations/${conv.id}/messages?limit=40`)
-              .then((r) => (r.ok ? r.json() : null))
-              .then((d) => {
-                if (d?.messages) {
-                  syncMessages(conv.id, d.messages, d.nextCursor ?? null);
-                }
-              })
-              .catch(() => {});
-          }
-        });
       }
     } catch (err) {
       console.error("Failed to load conversations:", err);
@@ -438,26 +426,32 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
 
     let isMounted = true;
     const hasCachedMsgs = (useChatStore.getState().messages[activeConversationId]?.length || 0) > 0;
-    if (!hasCachedMsgs) {
-      setIsLoadingActiveMessages(true);
-    }
-    fetch(`/api/conversations/${activeConversationId}/messages?limit=40`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (isMounted && data) {
-          syncMessages(activeConversationId, data.messages || [], data.nextCursor ?? null);
-          setIsLoadingActiveMessages(false);
-        } else if (isMounted) {
-          setIsLoadingActiveMessages(false);
-        }
-      })
-      .catch((err) => {
-        console.error("Failed to load messages:", err);
-        if (isMounted) setIsLoadingActiveMessages(false);
-      });
+    const lastFetchedAt = lastMessageFetchRef.current[activeConversationId] || 0;
+    const isFresh = hasCachedMsgs && Date.now() - lastFetchedAt < 15_000;
 
-    // Mark as read on server
-    fetch(`/api/conversations/${activeConversationId}/read`, { method: "POST" }).catch(() => {});
+    if (!isFresh) {
+      if (!hasCachedMsgs) {
+        setIsLoadingActiveMessages(true);
+      }
+      fetch(`/api/conversations/${activeConversationId}/messages?limit=40`)
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (isMounted && data) {
+            lastMessageFetchRef.current[activeConversationId] = Date.now();
+            syncMessages(activeConversationId, data.messages || [], data.nextCursor ?? null);
+            setIsLoadingActiveMessages(false);
+          } else if (isMounted) {
+            setIsLoadingActiveMessages(false);
+          }
+        })
+        .catch((err) => {
+          console.error("Failed to load messages:", err);
+          if (isMounted) setIsLoadingActiveMessages(false);
+        });
+    }
+
+    // Debounce /read on server so open + focus + visibility bursts coalesce cleanly
+    markConversationReadOnServer(activeConversationId, 300);
 
     // When tab regains focus/visibility while viewing this chat, mark new messages as read
     const handleFocusOrVisible = () => {
@@ -465,7 +459,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
         markAsRead(activeConversationId);
         markConversationAsRead(activeConversationId);
         clearConversationNotifications(activeConversationId);
-        fetch(`/api/conversations/${activeConversationId}/read`, { method: "POST" }).catch(() => {});
+        markConversationReadOnServer(activeConversationId, 300);
       }
     };
     window.addEventListener("focus", handleFocusOrVisible);

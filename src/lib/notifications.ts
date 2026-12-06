@@ -1,6 +1,16 @@
 "use client";
 
-import { buildGroupedNotificationContent } from "@/lib/utils";
+import { buildGroupedNotificationContent, createKeyedDebouncer } from "@/lib/utils";
+
+const readSyncDebouncer = createKeyedDebouncer((conversationId) => {
+  fetch(`/api/conversations/${conversationId}/read`, { method: "POST" }).catch(() => {});
+}, 600);
+
+/** Debounces /read POSTs per conversation so message bursts and focus switches trigger one server write. */
+export function markConversationReadOnServer(conversationId: string, delayMs = 600) {
+  if (typeof window === "undefined" || !conversationId) return;
+  readSyncDebouncer.trigger(conversationId, delayMs);
+}
 
 let swRegistrationPromise: Promise<ServiceWorkerRegistration | null> | null = null;
 let autoPermissionRequested = false;

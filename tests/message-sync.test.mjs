@@ -5,6 +5,7 @@ import {
   syncTextareaHeight,
   formatPushPreview,
   buildGroupedNotificationContent,
+  createKeyedDebouncer,
 } from "../src/lib/utils.ts";
 
 test("sync preserves unsent optimistic and newer real-time messages while deduplicating matched DB rows", () => {
@@ -109,4 +110,23 @@ test("buildGroupedNotificationContent stacks messages per conversation in WhatsA
   assert.equal(fourth.title, "Dairy Farm (4 messages)");
   assert.equal(fourth.body, "hii\nok\nok\ngoo");
   assert.equal(fourth.totalCount, 4);
+});
+
+test("createKeyedDebouncer coalesces rapid bursts per key and tracks independent keys", async () => {
+  const calls = [];
+  const debouncer = createKeyedDebouncer((key) => calls.push(key), 20);
+
+  debouncer.trigger("conv-1");
+  debouncer.trigger("conv-1");
+  debouncer.trigger("conv-2");
+  assert.equal(debouncer.pendingCount(), 2);
+
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.deepEqual(calls.sort(), ["conv-1", "conv-2"]);
+  assert.equal(debouncer.pendingCount(), 0);
+
+  debouncer.trigger("conv-3", 50);
+  debouncer.cancel("conv-3");
+  await new Promise((resolve) => setTimeout(resolve, 70));
+  assert.equal(calls.includes("conv-3"), false);
 });

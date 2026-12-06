@@ -187,3 +187,35 @@ export function buildGroupedNotificationContent(params: {
   const body = nextLines.join("\n");
   return { title, body, lines: nextLines, totalCount };
 }
+
+/** Coalesces rapid calls per key into a single trailing execution to cut redundant API bursts. */
+export function createKeyedDebouncer(fn: (key: string) => void, defaultDelayMs = 600) {
+  const timers = new Map<string, ReturnType<typeof setTimeout>>();
+  return {
+    trigger(key: string, delayMs = defaultDelayMs) {
+      if (!key) return;
+      const existing = timers.get(key);
+      if (existing) clearTimeout(existing);
+      const timer = setTimeout(() => {
+        timers.delete(key);
+        fn(key);
+      }, delayMs);
+      timers.set(key, timer);
+    },
+    cancel(key?: string) {
+      if (key) {
+        const existing = timers.get(key);
+        if (existing) {
+          clearTimeout(existing);
+          timers.delete(key);
+        }
+      } else {
+        for (const timer of timers.values()) clearTimeout(timer);
+        timers.clear();
+      }
+    },
+    pendingCount() {
+      return timers.size;
+    },
+  };
+}
