@@ -1,4 +1,4 @@
-const STATIC_ASSET_CACHE = "chatsphere-static-v3";
+const STATIC_ASSET_CACHE = "chatsphere-static-v4";
 const PRECACHE_ASSETS = [
   "/icons/logo.png",
   "/icons/badge-96x96.png",
@@ -65,6 +65,21 @@ self.addEventListener("fetch", (event) => {
   }
 });
 
+const RECENT_PUSH_TTL_MS = 120_000;
+const recentPushKeys = new Map();
+const tagLocks = new Map();
+
+function withTagLock(tag, task) {
+  const prev = tagLocks.get(tag) || Promise.resolve();
+  const next = prev.then(task, task).finally(() => {
+    if (tagLocks.get(tag) === next) {
+      tagLocks.delete(tag);
+    }
+  });
+  tagLocks.set(tag, next);
+  return next;
+}
+
 self.addEventListener("push", (event) => {
   if (!event.data) return;
 
@@ -75,8 +90,11 @@ self.addEventListener("push", (event) => {
     data = { body: event.data.text() };
   }
 
+  const convId = data.conversationId || null;
+  const tag = convId ? `conv-${convId}` : data.tag || `msg-${Date.now()}`;
+
   event.waitUntil(
-    (async () => {
+    withTagLock(tag, async () => {
       const clientList = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
       const isForegroundFocused = clientList.some(
         (client) => client.visibilityState === "visible" && client.focused
@@ -84,26 +102,39 @@ self.addEventListener("push", (event) => {
       const isTest = typeof data.tag === "string" && data.tag.startsWith("test-");
       if (isForegroundFocused && !isTest) return;
 
-      const convId = data.conversationId || null;
-      const tag = convId ? `conv-${convId}` : data.tag || `msg-${Date.now()}`;
+      const dedupeKey = data.messageId ? `id:${data.messageId}` : "";
       const incomingLine = data.lineText || data.body || "New message received";
       const baseTitle = data.baseTitle || data.title || "ChatSphere";
 
       // Stack unread messages from the same chat inside a single WhatsApp-style notification card
       let prevLines = [];
       let prevCount = 0;
-      if (convId && self.registration.getNotifications) {
+      let prevSeenIds = [];
+      if (self.registration.getNotifications) {
         try {
           const existing = await self.registration.getNotifications({ tag });
           if (existing.length > 0 && existing[0].data) {
             prevLines = Array.isArray(existing[0].data.lines) ? existing[0].data.lines : [];
             prevCount = typeof existing[0].data.totalCount === "number" ? existing[0].data.totalCount : prevLines.length;
+            prevSeenIds = Array.isArray(existing[0].data.seenIds) ? existing[0].data.seenIds : [];
           }
         } catch {}
       }
 
+      const now = Date.now();
+      for (const [k, ts] of recentPushKeys) {
+        if (now - ts > RECENT_PUSH_TTL_MS) recentPushKeys.delete(k);
+      }
+      if (dedupeKey && (recentPushKeys.has(dedupeKey) || prevSeenIds.includes(dedupeKey))) {
+        return;
+      }
+      if (dedupeKey) {
+        recentPushKeys.set(dedupeKey, now);
+      }
+
       const nextLines = [...prevLines, incomingLine].slice(-6);
       const totalCount = prevCount + 1;
+      const seenIds = dedupeKey ? [...prevSeenIds, dedupeKey].slice(-20) : prevSeenIds;
       const displayTitle = totalCount > 1 ? `${baseTitle} (${totalCount} messages)` : data.title || baseTitle;
       const displayBody = totalCount > 1 ? nextLines.join("\n") : data.body || incomingLine;
 
@@ -116,7 +147,7 @@ self.addEventListener("push", (event) => {
         silent: false,
         requireInteraction: true,
         vibrate: [250, 100, 250, 100, 250],
-        timestamp: data.timestamp || Date.now(),
+        timestamp: data.timestamp || now,
         actions: convId
           ? [
               { action: "open", title: "Open Chat" },
@@ -128,11 +159,12 @@ self.addEventListener("push", (event) => {
           conversationId: convId,
           lines: nextLines,
           totalCount,
+          seenIds,
         },
       };
 
       await self.registration.showNotification(displayTitle, options);
-    })()
+    })
   );
 });
 

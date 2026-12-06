@@ -274,6 +274,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
             body: formatPushPreview(message.type, message.content, message.fileName),
             tag: `instant-${roomCode || "room"}`,
             url: roomCode ? `/instant/${encodeURIComponent(roomCode)}` : "/instant",
+            messageId: message.id,
           });
         }
       }

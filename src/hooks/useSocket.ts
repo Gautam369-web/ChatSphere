@@ -11,6 +11,7 @@ import {
   showDeviceNotification,
   syncPushSubscriptionOnLoad,
   markConversationReadOnServer,
+  hasActivePushSubscription,
 } from "@/lib/notifications";
 
 let socketInstance: Socket | null = null;
@@ -128,6 +129,34 @@ export function useSocket() {
     // Register Service Worker & sync hardware/OS Web Push subscription
     syncPushSubscriptionOnLoad().catch(() => {});
 
+    const notifiedSocketIds = new Set<string>();
+    const maybeShowSocketDeviceNotification = async (message: MessageItem) => {
+      if (!message?.id || typeof document === "undefined" || !document.hidden) return;
+      if (notifiedSocketIds.has(message.id)) return;
+      if (notifiedSocketIds.size > 500) notifiedSocketIds.clear();
+      notifiedSocketIds.add(message.id);
+
+      // Web Push (/sw.js) owns OS notifications when subscribed on this device; avoid socket duplicate
+      if (await hasActivePushSubscription()) return;
+
+      const latestState = useChatStore.getState();
+      const conv = latestState.conversations.find((c) => c.id === message.conversationId);
+      const senderName = message.sender?.name || message.sender?.username || "New Message";
+      const preview = formatPushPreview(message.type, message.content, message.fileName);
+      const isGroup = Boolean(conv?.isGroup && conv.name);
+      showDeviceNotification({
+        title: isGroup ? `${senderName} • ${conv!.name}` : senderName,
+        baseTitle: isGroup ? conv!.name! : senderName,
+        lineText: isGroup ? `${senderName}: ${preview}` : preview,
+        body: preview,
+        icon: message.sender?.image,
+        tag: `conv-${message.conversationId}`,
+        url: `/chat?c=${encodeURIComponent(message.conversationId)}`,
+        conversationId: message.conversationId,
+        messageId: message.id,
+      });
+    };
+
     socket.on("receive_message", (message: MessageItem) => {
       const state = useChatStore.getState();
       const alreadyInStore = (state.messages[message.conversationId] || []).some((m) => m.id === message.id);
@@ -163,22 +192,9 @@ export function useSocket() {
           }
         }, 4500);
 
-        // OS / Hardware-level tray notification only when app is backgrounded/outside screen
-        if (typeof document !== "undefined" && document.hidden && !alreadyInStore) {
-          const conv = state.conversations.find((c) => c.id === message.conversationId);
-          const senderName = message.sender?.name || message.sender?.username || "New Message";
-          const preview = formatPushPreview(message.type, message.content, message.fileName);
-          const isGroup = Boolean(conv?.isGroup && conv.name);
-          showDeviceNotification({
-            title: isGroup ? `${senderName} • ${conv!.name}` : senderName,
-            baseTitle: isGroup ? conv!.name! : senderName,
-            lineText: isGroup ? `${senderName}: ${preview}` : preview,
-            body: preview,
-            icon: message.sender?.image,
-            tag: `conv-${message.conversationId}`,
-            url: `/chat?c=${encodeURIComponent(message.conversationId)}`,
-            conversationId: message.conversationId,
-          });
+        // OS / Hardware-level tray notification fallback when Web Push is not active
+        if (!alreadyInStore) {
+          void maybeShowSocketDeviceNotification(message);
         }
       }
     });
@@ -221,21 +237,8 @@ export function useSocket() {
           }
         }, 4500);
       }
-      if (!alreadyInStore && typeof document !== "undefined" && document.hidden) {
-        const conv = state.conversations.find((c) => c.id === message.conversationId);
-        const senderName = message.sender?.name || message.sender?.username || "New Message";
-        const preview = formatPushPreview(message.type, message.content, message.fileName);
-        const isGroup = Boolean(conv?.isGroup && conv.name);
-        showDeviceNotification({
-          title: isGroup ? `${senderName} • ${conv!.name}` : senderName,
-          baseTitle: isGroup ? conv!.name! : senderName,
-          lineText: isGroup ? `${senderName}: ${preview}` : preview,
-          body: preview,
-          icon: message.sender?.image,
-          tag: `conv-${message.conversationId}`,
-          url: `/chat?c=${encodeURIComponent(message.conversationId)}`,
-          conversationId: message.conversationId,
-        });
+      if (!alreadyInStore) {
+        void maybeShowSocketDeviceNotification(message);
       }
     });
 

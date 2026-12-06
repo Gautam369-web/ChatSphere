@@ -1,6 +1,46 @@
 "use client";
 
-import { buildGroupedNotificationContent, createKeyedDebouncer } from "@/lib/utils";
+import {
+  buildGroupedNotificationContent,
+  claimNotificationSlot,
+  createKeyedDebouncer,
+} from "@/lib/utils";
+
+const PUSH_ENDPOINT_STORAGE_KEY = "chatsphere_push_endpoint";
+let pushSubscriptionActive: boolean | null = null;
+const recentNotificationKeys = new Map<string, number>();
+const notificationTagLocks = new Map<string, Promise<void>>();
+
+function withDeviceTagLock(tag: string, task: () => Promise<void>): Promise<void> {
+  const prev = notificationTagLocks.get(tag) || Promise.resolve();
+  const next = prev.then(task, task).finally(() => {
+    if (notificationTagLocks.get(tag) === next) {
+      notificationTagLocks.delete(tag);
+    }
+  });
+  notificationTagLocks.set(tag, next);
+  return next;
+}
+
+export async function hasActivePushSubscription(): Promise<boolean> {
+  if (pushSubscriptionActive === true) return true;
+  if (
+    typeof window === "undefined" ||
+    !("serviceWorker" in navigator) ||
+    !("Notification" in window) ||
+    Notification.permission !== "granted"
+  ) {
+    return false;
+  }
+  try {
+    const registration = await registerNotificationServiceWorker();
+    const subscription = await registration?.pushManager?.getSubscription();
+    pushSubscriptionActive = Boolean(subscription);
+    return pushSubscriptionActive;
+  } catch {
+    return false;
+  }
+}
 
 const readSyncDebouncer = createKeyedDebouncer((conversationId) => {
   fetch(`/api/conversations/${conversationId}/read`, { method: "POST" }).catch(() => {});
@@ -91,17 +131,31 @@ export async function subscribeToDevicePush(): Promise<NotificationPermission | 
 
     const subJson = subscription.toJSON();
     if (subJson.endpoint && subJson.keys?.p256dh && subJson.keys?.auth) {
-      await fetch("/api/push/subscribe", {
+      let prevEndpoint: string | null = null;
+      try {
+        prevEndpoint = localStorage.getItem(PUSH_ENDPOINT_STORAGE_KEY);
+      } catch {}
+
+      const res = await fetch("/api/push/subscribe", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           endpoint: subJson.endpoint,
+          ...(prevEndpoint && prevEndpoint !== subJson.endpoint
+            ? { previousEndpoint: prevEndpoint }
+            : {}),
           keys: {
             p256dh: subJson.keys.p256dh,
             auth: subJson.keys.auth,
           },
         }),
       });
+      if (res.ok) {
+        pushSubscriptionActive = true;
+        try {
+          localStorage.setItem(PUSH_ENDPOINT_STORAGE_KEY, subJson.endpoint);
+        } catch {}
+      }
     }
   } catch (err) {
     console.warn("Push subscription sync skipped:", err);
@@ -110,7 +164,11 @@ export async function subscribeToDevicePush(): Promise<NotificationPermission | 
 }
 
 export async function unsubscribeFromDevicePush(): Promise<void> {
+  pushSubscriptionActive = false;
   if (typeof window === "undefined" || !("serviceWorker" in navigator)) return;
+  try {
+    localStorage.removeItem(PUSH_ENDPOINT_STORAGE_KEY);
+  } catch {}
   try {
     const registration = await registerNotificationServiceWorker();
     const subscription = await registration?.pushManager?.getSubscription();
@@ -131,6 +189,9 @@ export async function syncPushSubscriptionOnLoad(): Promise<void> {
   if (!syncListenersBound) {
     syncListenersBound = true;
     const resync = () => {
+      registerNotificationServiceWorker()
+        .then((r) => r?.update().catch(() => {}))
+        .catch(() => {});
       if (Notification.permission === "granted") {
         subscribeToDevicePush().catch(() => {});
       }
@@ -198,6 +259,7 @@ export async function showDeviceNotification(params: {
   tag?: string;
   url?: string;
   conversationId?: string;
+  messageId?: string;
 }): Promise<void> {
   if (typeof window === "undefined" || !("Notification" in window)) return;
   if (Notification.permission !== "granted") return;
@@ -206,58 +268,73 @@ export async function showDeviceNotification(params: {
   const uniqueTag = params.conversationId
     ? `conv-${params.conversationId}`
     : params.tag || `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  const dedupeKey = params.messageId ? `id:${params.messageId}` : "";
 
   try {
     const registration = await registerNotificationServiceWorker();
     if (registration) {
-      let prevLines: string[] = [];
-      let prevCount = 0;
-      if (params.conversationId && registration.getNotifications) {
-        const existing = await registration.getNotifications({ tag: uniqueTag });
-        if (existing.length > 0 && existing[0].data) {
-          prevLines = Array.isArray(existing[0].data.lines) ? existing[0].data.lines : [];
-          prevCount =
-            typeof existing[0].data.totalCount === "number"
-              ? existing[0].data.totalCount
-              : prevLines.length;
+      await withDeviceTagLock(uniqueTag, async () => {
+        let prevLines: string[] = [];
+        let prevCount = 0;
+        let prevSeenIds: string[] = [];
+        if (registration.getNotifications) {
+          const existing = await registration.getNotifications({ tag: uniqueTag });
+          if (existing.length > 0 && existing[0].data) {
+            prevLines = Array.isArray(existing[0].data.lines) ? existing[0].data.lines : [];
+            prevCount =
+              typeof existing[0].data.totalCount === "number"
+                ? existing[0].data.totalCount
+                : prevLines.length;
+            prevSeenIds = Array.isArray(existing[0].data.seenIds) ? existing[0].data.seenIds : [];
+          }
         }
-      }
 
-      const grouped = buildGroupedNotificationContent({
-        baseTitle: params.baseTitle || params.title,
-        incomingLine: params.lineText || params.body,
-        previousLines: prevLines,
-        previousCount: prevCount,
+        if (!claimNotificationSlot(recentNotificationKeys, dedupeKey, prevSeenIds)) {
+          return;
+        }
+
+        const grouped = buildGroupedNotificationContent({
+          baseTitle: params.baseTitle || params.title,
+          incomingLine: params.lineText || params.body,
+          previousLines: prevLines,
+          previousCount: prevCount,
+        });
+        const seenIds = dedupeKey ? [...prevSeenIds, dedupeKey].slice(-20) : prevSeenIds;
+
+        await registration.showNotification(
+          grouped.totalCount > 1 ? grouped.title : params.title,
+          {
+            body: grouped.totalCount > 1 ? grouped.body : params.body,
+            icon,
+            badge: "/icons/badge-96x96.png",
+            tag: uniqueTag,
+            requireInteraction: true,
+            silent: false,
+            renotify: true,
+            vibrate: [250, 100, 250, 100, 250],
+            actions: params.conversationId
+              ? [
+                  { action: "open", title: "Open Chat" },
+                  { action: "mark_read", title: "Mark as read" },
+                ]
+              : [{ action: "open", title: "Open Chat" }],
+            data: {
+              url: params.url || "/chat",
+              conversationId: params.conversationId || null,
+              lines: grouped.lines,
+              totalCount: grouped.totalCount,
+              seenIds,
+            },
+          } as NotificationOptions
+        );
       });
-
-      await registration.showNotification(
-        grouped.totalCount > 1 ? grouped.title : params.title,
-        {
-          body: grouped.totalCount > 1 ? grouped.body : params.body,
-          icon,
-          badge: "/icons/badge-96x96.png",
-          tag: uniqueTag,
-          requireInteraction: true,
-          silent: false,
-          renotify: true,
-          vibrate: [250, 100, 250, 100, 250],
-          actions: params.conversationId
-            ? [
-                { action: "open", title: "Open Chat" },
-                { action: "mark_read", title: "Mark as read" },
-              ]
-            : [{ action: "open", title: "Open Chat" }],
-          data: {
-            url: params.url || "/chat",
-            conversationId: params.conversationId || null,
-            lines: grouped.lines,
-            totalCount: grouped.totalCount,
-          },
-        } as NotificationOptions
-      );
       return;
     }
   } catch {}
+
+  if (!claimNotificationSlot(recentNotificationKeys, dedupeKey)) {
+    return;
+  }
 
   try {
     new Notification(params.title, {

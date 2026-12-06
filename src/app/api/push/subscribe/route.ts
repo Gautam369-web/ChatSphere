@@ -7,6 +7,7 @@ import { sendTestPushToUser } from "@/lib/webpush";
 
 const subscribeSchema = z.object({
   endpoint: z.string().url().max(2000),
+  previousEndpoint: z.string().url().max(2000).optional(),
   keys: z.object({
     p256dh: z.string().min(10).max(500),
     auth: z.string().min(6).max(200),
@@ -26,8 +27,14 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Invalid push subscription" }, { status: 400 });
     }
 
-    const { endpoint, keys } = parsed.data;
+    const { endpoint, previousEndpoint, keys } = parsed.data;
     const userAgent = req.headers.get("user-agent")?.slice(0, 200) || null;
+
+    if (previousEndpoint && previousEndpoint !== endpoint) {
+      await prisma.pushSubscription.deleteMany({
+        where: { endpoint: previousEndpoint, userId: session.user.id },
+      });
+    }
 
     await prisma.pushSubscription.upsert({
       where: { endpoint },

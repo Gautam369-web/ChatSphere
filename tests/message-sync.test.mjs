@@ -5,6 +5,7 @@ import {
   syncTextareaHeight,
   formatPushPreview,
   buildGroupedNotificationContent,
+  claimNotificationSlot,
   createKeyedDebouncer,
 } from "../src/lib/utils.ts";
 
@@ -129,4 +130,13 @@ test("createKeyedDebouncer coalesces rapid bursts per key and tracks independent
   debouncer.cancel("conv-3");
   await new Promise((resolve) => setTimeout(resolve, 70));
   assert.equal(calls.includes("conv-3"), false);
+});
+
+test("claimNotificationSlot blocks duplicate messageIds across memory cache and persisted seenIds", () => {
+  const recentMap = new Map();
+  assert.equal(claimNotificationSlot(recentMap, "id:m1", [], 60_000, 1000), true);
+  assert.equal(claimNotificationSlot(recentMap, "id:m1", [], 60_000, 1500), false);
+  assert.equal(claimNotificationSlot(new Map(), "id:m1", ["id:m1"], 60_000, 1500), false);
+  assert.equal(claimNotificationSlot(recentMap, "id:m2", ["id:m1"], 60_000, 1500), true);
+  assert.equal(claimNotificationSlot(recentMap, "id:m1", [], 60_000, 62_000), true);
 });

@@ -188,6 +188,25 @@ export function buildGroupedNotificationContent(params: {
   return { title, body, lines: nextLines, totalCount };
 }
 
+/** Returns true when a notification key has not been shown recently or in seenIds. */
+export function claimNotificationSlot(
+  recentMap: Map<string, number>,
+  dedupeKey: string | null | undefined,
+  seenIds?: string[],
+  ttlMs = 120_000,
+  now = Date.now()
+): boolean {
+  for (const [key, ts] of recentMap) {
+    if (now - ts > ttlMs) recentMap.delete(key);
+  }
+  if (!dedupeKey) return true;
+  if (seenIds?.includes(dedupeKey) || recentMap.has(dedupeKey)) {
+    return false;
+  }
+  recentMap.set(dedupeKey, now);
+  return true;
+}
+
 /** Coalesces rapid calls per key into a single trailing execution to cut redundant API bursts. */
 export function createKeyedDebouncer(fn: (key: string) => void, defaultDelayMs = 600) {
   const timers = new Map<string, ReturnType<typeof setTimeout>>();

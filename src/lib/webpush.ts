@@ -138,9 +138,14 @@ export async function sendPushToConversationRecipients(params: {
     getVapidConfig(),
   ]);
 
-  const subscriptions = members
-    .filter((m) => m.user.profile?.notificationsEnabled !== false)
-    .flatMap((m) => m.user.pushSubscriptions);
+  const uniqueByEndpoint = new Map<string, StoredSubscription>();
+  for (const member of members) {
+    if (member.user.profile?.notificationsEnabled === false) continue;
+    for (const sub of member.user.pushSubscriptions) {
+      uniqueByEndpoint.set(sub.endpoint, sub);
+    }
+  }
+  const subscriptions = Array.from(uniqueByEndpoint.values());
 
   const isGroup = Boolean(conversation?.isGroup && conversation.name);
   const preview = formatPushPreview(params.messageType, params.content, params.fileName);
