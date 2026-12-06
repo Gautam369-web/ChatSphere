@@ -118,6 +118,8 @@ export function CallModal() {
     relay: 0,
   });
   const isCallerRef = useRef(false);
+  const pushedCallHistoryRef = useRef(false);
+  const endedByBackRef = useRef(false);
   const hasStartedOutgoingRef = useRef(false);
   const hasCreatedOfferRef = useRef(false);
   const signalChainRef = useRef<Promise<void>>(Promise.resolve());
@@ -231,6 +233,51 @@ export function CallModal() {
     }
     return () => clearInterval(interval);
   }, [isMediaConnected, isAccepted]);
+
+  // Sync active voice/video call with browser & hardware Back button history
+  const isCallActive = Boolean(activeCall);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (!isCallActive) {
+      if (
+        pushedCallHistoryRef.current &&
+        !endedByBackRef.current &&
+        window.history.state?.chatsphere === "call"
+      ) {
+        window.dispatchEvent(new CustomEvent("chatsphere:ignore_next_popstate"));
+        window.history.back();
+      }
+      pushedCallHistoryRef.current = false;
+      endedByBackRef.current = false;
+      return;
+    }
+
+    endedByBackRef.current = false;
+    if (window.history.state?.chatsphere !== "call") {
+      window.history.pushState({ chatsphere: "call" }, "");
+      pushedCallHistoryRef.current = true;
+    }
+  }, [isCallActive]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onBackEndCall = () => {
+      const current = activeCallRef.current || useChatStore.getState().activeCall;
+      if (!current) return;
+      endedByBackRef.current = true;
+      pushedCallHistoryRef.current = false;
+      callSounds.playEndTone();
+      if (current.status === "incoming") {
+        rejectCall(current.caller.id);
+      } else {
+        endCall(current.caller.id, current.conversationId);
+      }
+      cleanupMediaAndPeer();
+      setActiveCall(null);
+    };
+    window.addEventListener("chatsphere:end_call_from_back", onBackEndCall);
+    return () => window.removeEventListener("chatsphere:end_call_from_back", onBackEndCall);
+  }, [cleanupMediaAndPeer, endCall, rejectCall, setActiveCall]);
 
   // Audio ringtones + Outgoing 45s ring timeout + Incoming request for cached offer/candidates
   useEffect(() => {

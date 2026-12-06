@@ -142,6 +142,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
   }, [setActiveConversationId]);
 
   const isPopStateRef = React.useRef(false);
+  const ignoreNextPopStateRef = React.useRef(false);
 
   const handleChatDragEnter = (e: React.DragEvent<HTMLElement>) => {
     if (!activeConversation) return;
@@ -265,8 +266,28 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
 
   // Handle hardware & browser back button (popstate)
   useEffect(() => {
+    const handleIgnoreNextPopState = () => {
+      ignoreNextPopStateRef.current = true;
+      setTimeout(() => {
+        ignoreNextPopStateRef.current = false;
+      }, 400);
+    };
+
     const handlePopState = () => {
+      if (ignoreNextPopStateRef.current) {
+        ignoreNextPopStateRef.current = false;
+        setTimeout(() => { isPopStateRef.current = false; }, 120);
+        return;
+      }
+
       isPopStateRef.current = true;
+
+      // 0. If an active voice/video call is open, pressing Back ends/declines the call cleanly
+      if (useChatStore.getState().activeCall) {
+        window.dispatchEvent(new CustomEvent("chatsphere:end_call_from_back"));
+        setTimeout(() => { isPopStateRef.current = false; }, 120);
+        return;
+      }
 
       // 1. If command palette is open, close it
       if (isCommandPaletteOpen) {
@@ -306,8 +327,12 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
       setTimeout(() => { isPopStateRef.current = false; }, 120);
     };
 
+    window.addEventListener("chatsphere:ignore_next_popstate", handleIgnoreNextPopState);
     window.addEventListener("popstate", handlePopState);
-    return () => window.removeEventListener("popstate", handlePopState);
+    return () => {
+      window.removeEventListener("chatsphere:ignore_next_popstate", handleIgnoreNextPopState);
+      window.removeEventListener("popstate", handlePopState);
+    };
   }, [
     isCommandPaletteOpen,
     isNewChatModalOpen,
