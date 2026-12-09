@@ -25,6 +25,7 @@ import {
   LogOut,
   Trash2,
   Bell,
+  Lock,
 } from "lucide-react";
 
 export function SettingsView() {
@@ -49,6 +50,9 @@ export function SettingsView() {
   const [showDeleteAccountModal, setShowDeleteAccountModal] = useState(false);
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
   const [deviceNotifPerm, setDeviceNotifPerm] = useState<string>("default");
+  const [currentPin, setCurrentPin] = useState("");
+  const [newPin, setNewPin] = useState("");
+  const [isUpdatingPin, setIsUpdatingPin] = useState(false);
   const [status, setStatus] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
   useEffect(() => {
@@ -402,6 +406,76 @@ export function SettingsView() {
               <option value="contacts">Contacts Only</option>
               <option value="nobody">Nobody</option>
             </select>
+          </div>
+
+          <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-3">
+            <div>
+              <p className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
+                <Lock className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" aria-hidden="true" />
+                <span>4-Digit Security PIN</span>
+              </p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Change the 4-digit passcode used after login and when reopening ChatSphere
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="password"
+                inputMode="numeric"
+                maxLength={4}
+                value={currentPin}
+                onChange={(e) => setCurrentPin(e.target.value.replace(/\D/g, "").slice(0, 4))}
+                placeholder="Current PIN"
+                className="w-28 min-h-[38px] px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-mono text-center tracking-widest text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500"
+              />
+              <input
+                type="password"
+                inputMode="numeric"
+                maxLength={4}
+                value={newPin}
+                onChange={(e) => setNewPin(e.target.value.replace(/\D/g, "").slice(0, 4))}
+                placeholder="New 4 digits"
+                className="w-28 min-h-[38px] px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-mono text-center tracking-widest text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500"
+              />
+              <button
+                type="button"
+                disabled={isUpdatingPin}
+                onClick={async () => {
+                  if (!/^\d{4}$/.test(currentPin) || !/^\d{4}$/.test(newPin)) {
+                    setStatus({ type: "error", message: "Enter 4 digits for both Current and New PIN." });
+                    return;
+                  }
+                  setIsUpdatingPin(true);
+                  setStatus(null);
+                  try {
+                    const res = await fetch("/api/auth/passcode", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        action: "setup",
+                        currentPasscode: currentPin,
+                        passcode: newPin,
+                      }),
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (res.ok) {
+                      setCurrentPin("");
+                      setNewPin("");
+                      setStatus({ type: "success", message: "4-digit security PIN updated!" });
+                    } else {
+                      setStatus({ type: "error", message: data.error || "Failed to update PIN" });
+                    }
+                  } catch {
+                    setStatus({ type: "error", message: "Network error while updating PIN" });
+                  } finally {
+                    setIsUpdatingPin(false);
+                  }
+                }}
+                className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold cursor-pointer transition disabled:opacity-50"
+              >
+                {isUpdatingPin ? "Updating..." : "Update PIN"}
+              </button>
+            </div>
           </div>
         </div>
 

@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { GoogleButton } from "@/components/auth/GoogleButton";
 import { InstallAppPrompt } from "@/components/ui/InstallAppPrompt";
+import { clearPasscodeSessionLock } from "@/lib/logout";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -32,6 +33,11 @@ export default function LoginPage() {
   const [otp, setOtp] = useState("");
   const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
+
+  // Clear any active passcode session unlock when visiting Login so signing in always requires 4-digit verification
+  useEffect(() => {
+    clearPasscodeSessionLock();
+  }, []);
 
   useEffect(() => {
     if (resendCooldown <= 0) return;

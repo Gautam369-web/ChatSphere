@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { getValidatedSessionUser } from "@/lib/auth";
 import { StaleSessionReset } from "@/components/auth/StaleSessionReset";
-import { ChatLayout } from "@/components/chat/ChatLayout";
+import { PasscodeGate } from "@/components/auth/PasscodeGate";
 import { UserSummary } from "@/types";
 
 export default async function ChatPage() {
@@ -27,5 +27,10 @@ export default async function ChatPage() {
     lastSeen: new Date().toISOString(),
   };
 
-  return <ChatLayout initialUser={initialUser} />;
+  return (
+    <PasscodeGate
+      initialUser={initialUser}
+      hasPasscode={Boolean(dbUser.passcodeHash)}
+    />
+  );
 }

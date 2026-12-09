@@ -16,7 +16,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const { name, username, email, password } = result.data;
+    const { name, username, email, password, passcode } = result.data;
     const lowerEmail = email.toLowerCase().trim();
     const lowerUsername = username.toLowerCase().trim();
 
@@ -38,8 +38,11 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Username is already taken" }, { status: 409 });
     }
 
-    // Hash password
-    const hashedPassword = await bcrypt.hash(password, 10);
+    // Hash login password and 4-digit security passcode concurrently
+    const [hashedPassword, hashedPasscode] = await Promise.all([
+      bcrypt.hash(password, 10),
+      bcrypt.hash(passcode, 10),
+    ]);
     const connectCode = Math.floor(10000 + Math.random() * 90000).toString();
 
     // Create or update unverified user
@@ -50,6 +53,7 @@ export async function POST(req: Request) {
           name,
           username: lowerUsername,
           password: hashedPassword,
+          passcodeHash: hashedPasscode,
           connectCode: existingEmail.connectCode || connectCode,
         },
       });
@@ -61,6 +65,7 @@ export async function POST(req: Request) {
           email: lowerEmail,
           connectCode,
           password: hashedPassword,
+          passcodeHash: hashedPasscode,
           emailVerified: null,
           image: `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(name)}`,
           profile: {

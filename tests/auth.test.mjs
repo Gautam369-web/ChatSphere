@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import bcrypt from "bcryptjs";
-import { registerSchema, loginSchema } from "../src/lib/validations/auth.ts";
+import { registerSchema, loginSchema, passcodeActionSchema } from "../src/lib/validations/auth.ts";
 
 test("Auth Validation - Register schema requires valid fields", () => {
   // Valid registration
@@ -10,6 +10,7 @@ test("Auth Validation - Register schema requires valid fields", () => {
     username: "alice_j",
     email: "alice@chatsphere.io",
     password: "password123",
+    passcode: "4829",
   });
   assert.equal(valid.success, true);
 
@@ -19,6 +20,7 @@ test("Auth Validation - Register schema requires valid fields", () => {
     username: "alice_j",
     email: "not-an-email",
     password: "password123",
+    passcode: "4829",
   });
   assert.equal(invalidEmail.success, false);
 
@@ -28,8 +30,19 @@ test("Auth Validation - Register schema requires valid fields", () => {
     username: "alice_j",
     email: "alice@chatsphere.io",
     password: "123",
+    passcode: "4829",
   });
   assert.equal(shortPass.success, false);
+
+  // Passcode must be 4 digits
+  const badPin = registerSchema.safeParse({
+    name: "Alice Johnson",
+    username: "alice_j",
+    email: "alice@chatsphere.io",
+    password: "password123",
+    passcode: "12a4",
+  });
+  assert.equal(badPin.success, false);
 });
 
 test("Auth - Password hashing and bcrypt comparison", async () => {
@@ -55,4 +68,15 @@ test("Auth Validation - Login schema requires non-empty email and password", () 
     password: "",
   });
   assert.equal(empty.success, false);
+});
+
+test("Auth Validation - 4-digit passcode verify and setup schemas", () => {
+  assert.equal(passcodeActionSchema.safeParse({ action: "verify", passcode: "0429" }).success, true);
+  assert.equal(
+    passcodeActionSchema.safeParse({ action: "setup", currentPasscode: "0429", passcode: "9182" }).success,
+    true
+  );
+  assert.equal(passcodeActionSchema.safeParse({ action: "verify", passcode: "123" }).success, false);
+  assert.equal(passcodeActionSchema.safeParse({ action: "verify", passcode: "12345" }).success, false);
+  assert.equal(passcodeActionSchema.safeParse({ action: "verify", passcode: "abcd" }).success, false);
 });

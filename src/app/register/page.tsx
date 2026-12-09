@@ -19,6 +19,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { GoogleButton } from "@/components/auth/GoogleButton";
+import { clearPasscodeSessionLock } from "@/lib/logout";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -29,6 +30,7 @@ export default function RegisterPage() {
     username: "",
     email: "",
     password: "",
+    passcode: "",
   });
 
   // Step state: 1 = Register Form, 2 = OTP Verification
@@ -43,6 +45,10 @@ export default function RegisterPage() {
 
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
+
+  useEffect(() => {
+    clearPasscodeSessionLock();
+  }, []);
 
   // Countdown timer for resend
   useEffect(() => {
@@ -63,13 +69,18 @@ export default function RegisterPage() {
     setErrorMessage("");
     setSuccessMessage("");
 
-    if (!formData.name || !formData.username || !formData.email || !formData.password) {
+    if (!formData.name || !formData.username || !formData.email || !formData.password || !formData.passcode) {
       setErrorMessage("Please fill in all fields");
       return;
     }
 
     if (formData.password.length < 6) {
       setErrorMessage("Password must be at least 6 characters long");
+      return;
+    }
+
+    if (!/^\d{4}$/.test(formData.passcode)) {
+      setErrorMessage("4-digit security PIN must be exactly 4 numbers");
       return;
     }
 
@@ -143,6 +154,12 @@ export default function RegisterPage() {
       });
 
       if (signInRes?.ok) {
+        try {
+          sessionStorage.setItem(
+            "chatsphere_pin_just_signed_up",
+            formData.email.trim().toLowerCase()
+          );
+        } catch {}
         window.location.href = "/chat";
       } else {
         window.location.href = "/login";
@@ -339,6 +356,34 @@ export default function RegisterPage() {
                         className="w-full min-h-[44px] bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl py-2 pl-10 pr-4 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500 transition-colors"
                       />
                     </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1">
+                      4-Digit Security PIN
+                    </label>
+                    <div className="relative">
+                      <KeyRound className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
+                      <input
+                        type="password"
+                        name="passcode"
+                        inputMode="numeric"
+                        maxLength={4}
+                        value={formData.passcode}
+                        onChange={(e) =>
+                          setFormData((prev) => ({
+                            ...prev,
+                            passcode: e.target.value.replace(/\D/g, "").slice(0, 4),
+                          }))
+                        }
+                        placeholder="•••• (4 digits)"
+                        required
+                        className="w-full min-h-[44px] bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl py-2 pl-10 pr-4 font-mono tracking-[0.35em] text-slate-900 dark:text-white placeholder-slate-400 placeholder:font-sans placeholder:tracking-normal dark:placeholder-slate-500 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500 transition-colors"
+                      />
+                    </div>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                      Used to unlock your chats when logging in or reopening the app
+                    </p>
                   </div>
 
                   <button

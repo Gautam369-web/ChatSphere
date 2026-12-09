@@ -1,5 +1,9 @@
 import { z } from "zod";
 
+export const passcodeField = z
+  .string()
+  .regex(/^\d{4}$/, "Passcode must be exactly 4 digits");
+
 export const registerSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters").max(50),
   username: z
@@ -12,6 +16,13 @@ export const registerSchema = z.object({
     .string()
     .min(6, "Password must be at least 6 characters")
     .max(100),
+  passcode: passcodeField,
+});
+
+export const passcodeActionSchema = z.object({
+  action: z.enum(["verify", "setup"]),
+  passcode: passcodeField,
+  currentPasscode: passcodeField.optional(),
 });
 
 export const loginSchema = z.object({

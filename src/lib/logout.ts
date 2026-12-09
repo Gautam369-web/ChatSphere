@@ -4,8 +4,22 @@ import { signOut } from "next-auth/react";
 import { resetSocket } from "@/hooks/useSocket";
 import { useChatStore } from "@/store/useChatStore";
 
+export const PASSCODE_UNLOCK_PREFIX = "chatsphere_pin_unlocked_";
+
+export function clearPasscodeSessionLock() {
+  if (typeof window === "undefined") return;
+  try {
+    Object.keys(sessionStorage).forEach((key) => {
+      if (key.startsWith(PASSCODE_UNLOCK_PREFIX) || key === "chatsphere_pin_just_signed_up") {
+        sessionStorage.removeItem(key);
+      }
+    });
+  } catch {}
+}
+
 export async function fastLogout(userId?: string) {
   try {
+    clearPasscodeSessionLock();
     // 1. Disconnect & reset socket singleton so next login creates a fresh user socket
     resetSocket();
 

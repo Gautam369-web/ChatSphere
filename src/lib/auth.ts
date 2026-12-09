@@ -191,6 +191,7 @@ export async function getValidatedSessionUser() {
       email: true,
       image: true,
       role: true,
+      passcodeHash: true,
     },
   });
 
