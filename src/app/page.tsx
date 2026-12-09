@@ -1,13 +1,17 @@
 import { redirect } from "next/navigation";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { getValidatedSessionUser } from "@/lib/auth";
+import { StaleSessionReset } from "@/components/auth/StaleSessionReset";
 
 export default async function HomePage() {
-  const session = await getServerSession(authOptions);
+  const { session, dbUser } = await getValidatedSessionUser();
 
-  if (session?.user) {
-    redirect("/chat");
-  } else {
+  if (!session?.user) {
     redirect("/login");
   }
+
+  if (!dbUser) {
+    return <StaleSessionReset userId={session.user.id} />;
+  }
+
+  redirect("/chat");
 }

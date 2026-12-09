@@ -1,4 +1,4 @@
-import { NextAuthOptions } from "next-auth";
+import { NextAuthOptions, getServerSession } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import GoogleProvider from "next-auth/providers/google";
 import { PrismaAdapter } from "@next-auth/prisma-adapter";
@@ -174,5 +174,27 @@ export const authOptions: NextAuthOptions = {
   },
   secret: process.env.NEXTAUTH_SECRET || "chatsphere_fallback_secret_key_987654321",
 };
+
+export async function getValidatedSessionUser() {
+  const session = await getServerSession(authOptions);
+  if (!session?.user?.id) {
+    return { session: null, dbUser: null };
+  }
+
+  const dbUser = await prisma.user.findUnique({
+    where: { id: session.user.id },
+    select: {
+      id: true,
+      name: true,
+      username: true,
+      connectCode: true,
+      email: true,
+      image: true,
+      role: true,
+    },
+  });
+
+  return { session, dbUser };
+}
 
 export default authOptions;

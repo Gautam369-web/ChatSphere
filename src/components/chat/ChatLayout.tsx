@@ -14,6 +14,7 @@ import { ChatInput } from "./ChatInput";
 import { MessageItem, UserSummary } from "@/types";
 import { MessageSquare, Sparkles, X, Bell } from "lucide-react";
 import { sounds } from "@/lib/sound";
+import { fastLogout } from "@/lib/logout";
 import {
   requestAndEnableDeviceNotifications,
   clearConversationNotifications,
@@ -417,6 +418,10 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
   const loadConversations = useCallback(async () => {
     try {
       const res = await fetch("/api/conversations");
+      if (res.status === 401) {
+        void fastLogout(currentUser?.id);
+        return;
+      }
       if (res.ok) {
         const data = await res.json();
         const convs = data.conversations || [];
@@ -432,7 +437,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
     } finally {
       setIsInitialConversationsLoading(false);
     }
-  }, [setConversations, setActiveConversationId, syncMessages]);
+  }, [currentUser?.id, setConversations, setActiveConversationId]);
 
   useEffect(() => {
     loadConversations();

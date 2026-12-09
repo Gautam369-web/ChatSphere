@@ -85,6 +85,17 @@ export async function GET() {
       orderBy: { updatedAt: "desc" },
     });
 
+    // Verify deleted-account stale JWTs only when empty to avoid extra queries on active users
+    if (conversations.length === 0) {
+      const userExists = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { id: true },
+      });
+      if (!userExists) {
+        return NextResponse.json({ error: "Account not found" }, { status: 401 });
+      }
+    }
+
     // Aggregate unread counts directly in PostgreSQL via indexed GROUP BY (avoids scanning full history in JS)
     const unreadCountsMap = new Map<string, number>();
     if (conversations.length > 0) {
