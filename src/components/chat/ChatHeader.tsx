@@ -1,12 +1,21 @@
 "use client";
 
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { useSession } from "next-auth/react";
 import { formatLastSeen } from "@/lib/utils";
 import { useChatStore } from "@/store/useChatStore";
 import { useSocket } from "@/hooks/useSocket";
-import { AdaptiveGlassButton, AdaptiveGlassButtonGroup, AdaptiveGlassButtonGroupItem } from "@/components/ui/AdaptiveGlass";
+import { SurfaceCard } from "@/components/ui/SurfaceCard";
+import {
+  AdaptiveGlassButtonGroup,
+  AdaptiveGlassButtonGroupItem,
+  AdaptiveGlassMenu,
+  AdaptiveGlassMenuContent,
+  AdaptiveGlassMenuItem,
+  AdaptiveGlassMenuSeparator,
+  AdaptiveGlassMenuTrigger,
+} from "@/components/ui/AdaptiveGlass";
 import { ConversationItem } from "@/types";
 import {
   Phone,
@@ -58,14 +67,12 @@ export function ChatHeader({
   } = useChatStore();
   const { emitClearChat, emitDeleteConversation } = useSocket();
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [showMenu, setShowMenu] = useState(false);
   const [showClearModal, setShowClearModal] = useState(false);
   const [isClearing, setIsClearing] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [, setTimeTick] = useState(0);
-  const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setIsSearchOpen(false);
@@ -78,27 +85,6 @@ export function ChatHeader({
     }, 30000);
     return () => clearInterval(interval);
   }, []);
-
-  useEffect(() => {
-    function handleClickOutside(event: MouseEvent | TouchEvent) {
-      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
-        setShowMenu(false);
-      }
-    }
-    function handleEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") setShowMenu(false);
-    }
-    if (showMenu) {
-      document.addEventListener("mousedown", handleClickOutside);
-      document.addEventListener("touchstart", handleClickOutside);
-      document.addEventListener("keydown", handleEscape);
-    }
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-      document.removeEventListener("touchstart", handleClickOutside);
-      document.removeEventListener("keydown", handleEscape);
-    };
-  }, [showMenu]);
 
   const handleConfirmClearChat = async () => {
     try {
@@ -119,7 +105,6 @@ export function ChatHeader({
         setReplyingTo(null);
         emitClearChat(conversation.id, memberIds);
         setShowClearModal(false);
-        setShowMenu(false);
         if (typeof navigator !== "undefined" && navigator.vibrate) {
           try { navigator.vibrate(30); } catch {}
         }
@@ -145,7 +130,6 @@ export function ChatHeader({
         removeConversation(conversation.id);
         setActiveConversationId(null);
         setShowDeleteModal(false);
-        setShowMenu(false);
         if (onBackMobile) {
           onBackMobile();
         }
@@ -219,7 +203,7 @@ export function ChatHeader({
     if (isTyping) {
       const names = Array.from(typers).join(", ");
       return (
-        <span className="text-indigo-400 font-medium italic animate-pulse">
+        <span className="text-[#0a6cff] dark:text-[#5aa9ff] font-medium italic animate-pulse">
           {names} typing...
         </span>
       );
@@ -240,19 +224,25 @@ export function ChatHeader({
 
   return (
     <>
-    <header className="h-16 px-2.5 sm:px-4 border-b border-black/[0.06] dark:border-white/[0.08] bg-white/55 dark:bg-[#0d1620]/55 backdrop-blur-md rounded-none flex items-center justify-between gap-1 z-30 shrink-0 sticky top-0 w-full transition-colors duration-200">
+    <header className="@container h-16 px-2.5 sm:px-4 border-b border-black/[0.06] dark:border-white/[0.08] bg-white/65 dark:bg-[#0d0e10]/65 backdrop-blur-md rounded-none flex items-center justify-between gap-1.5 z-30 shrink-0 sticky top-0 w-full transition-colors duration-200">
       <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 flex-1 mr-1">
         {/* Mobile Back Button */}
         {onBackMobile && (
-          <button
-            type="button"
-            onClick={onBackMobile}
-            aria-label="Back to conversations"
-            className="md:hidden size-10 -ml-0.5 flex items-center justify-center text-slate-700 hover:text-slate-950 dark:text-slate-200 dark:hover:text-white rounded-full bg-slate-100/80 dark:bg-white/[0.08] hover:bg-slate-200/80 dark:hover:bg-white/[0.14] transition-colors shrink-0 cursor-pointer"
-            title="Back to conversations"
+          <AdaptiveGlassButtonGroup
+            size="sm"
+            material="tinted"
+            className="md:hidden bg-neutral-900 dark:bg-white text-white dark:text-neutral-900"
+            aria-label="Back navigation"
           >
-            <ArrowLeft className="w-5 h-5" aria-hidden="true" />
-          </button>
+            <AdaptiveGlassButtonGroupItem
+              reveal="Back"
+              onClick={onBackMobile}
+              aria-label="Back to conversations"
+              title="Back to conversations"
+            >
+              <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+            </AdaptiveGlassButtonGroupItem>
+          </AdaptiveGlassButtonGroup>
         )}
 
         {/* Avatar + Name (Tap to view Profile like WhatsApp) */}
@@ -279,7 +269,7 @@ export function ChatHeader({
             <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5 truncate">
               <span className="truncate">{title}</span>
               {conversation.isGroup && conversation.isPublic && (
-                <span className="text-[10px] uppercase font-semibold px-1.5 py-0.2 rounded bg-indigo-500/20 text-indigo-600 dark:text-indigo-300 shrink-0">
+                <span className="text-[10px] uppercase font-semibold px-1.5 py-0.2 rounded-full bg-[#0a6cff]/12 text-[#0a6cff] dark:text-[#5aa9ff] shrink-0">
                   Public
                 </span>
               )}
@@ -298,26 +288,13 @@ export function ChatHeader({
         </button>
       </div>
 
-      {/* Action Buttons: Refresh, Audio Call, Video Call, More Options */}
-      <div className="flex items-center gap-1.5 shrink-0">
-        {/* Refresh button */}
-        <AdaptiveGlassButton
-          size="sm"
-          material="clear"
-          tint={0.14}
-          onClick={handleRefresh}
-          disabled={isRefreshing}
-          aria-label="Refresh messages and status"
-          title="Refresh Messages & Status"
-          className="size-9 !px-0 text-slate-700 hover:text-slate-950 dark:text-slate-200 dark:hover:text-white"
-        >
-          <RotateCw className={`w-4 h-4 ${isRefreshing ? "animate-spin text-[#25D366]" : ""}`} aria-hidden="true" />
-        </AdaptiveGlassButton>
-
-        {/* 1-to-1 Calls */}
+      {/* Nested LiquidGlass Action Bar: Voice/Video + Clear Sync + GlassMenu 3-Dots */}
+      <AdaptiveGlassButtonGroup aria-label="Conversation actions" className="shrink-0">
         {!conversation.isGroup && otherUser && (
-          <AdaptiveGlassButtonGroup size="sm" material="clear" tint={0.14} aria-label="Call controls">
+          <AdaptiveGlassButtonGroup size="sm" material="tinted" aria-label="Call controls">
             <AdaptiveGlassButtonGroupItem
+              reveal="Voice"
+              className="@min-[640px]:[--glass-open:1]"
               onClick={() => onInitiateCall("audio")}
               aria-label={`Voice call ${title}`}
               title="Voice Call"
@@ -325,6 +302,8 @@ export function ChatHeader({
               <Phone className="w-4 h-4" aria-hidden="true" />
             </AdaptiveGlassButtonGroupItem>
             <AdaptiveGlassButtonGroupItem
+              reveal="Video"
+              className="@min-[640px]:[--glass-open:1]"
               onClick={() => onInitiateCall("video")}
               aria-label={`Video call ${title}`}
               title="Video Call"
@@ -334,103 +313,86 @@ export function ChatHeader({
           </AdaptiveGlassButtonGroup>
         )}
 
-        {/* WhatsApp-Style 3-Dots More Options Menu */}
-        <div className="relative" ref={menuRef}>
-          <button
-            type="button"
-            onClick={() => setShowMenu(!showMenu)}
-            aria-label="Conversation options"
-            aria-expanded={showMenu}
-            aria-haspopup="menu"
-            title="More options"
-            className="size-9 flex items-center justify-center rounded-full bg-slate-100/80 dark:bg-white/[0.08] text-slate-600 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white hover:bg-slate-200/80 dark:hover:bg-white/[0.14] active:scale-95 transition-colors cursor-pointer"
+        <AdaptiveGlassButtonGroup size="sm" material="clear" tint={0.14} aria-label="Refresh chat">
+          <AdaptiveGlassButtonGroupItem
+            reveal="Sync"
+            onClick={handleRefresh}
+            disabled={isRefreshing}
+            aria-label="Refresh messages and status"
+            title="Refresh Messages & Status"
           >
-            <MoreVertical className="w-4 h-4" aria-hidden="true" />
-          </button>
+            <RotateCw
+              className={`w-4 h-4 ${isRefreshing ? "animate-spin text-[#0a6cff] dark:text-[#5aa9ff]" : ""}`}
+              aria-hidden="true"
+            />
+          </AdaptiveGlassButtonGroupItem>
+        </AdaptiveGlassButtonGroup>
 
-          {showMenu && (
-            <div
-              role="menu"
-              className="absolute right-0 top-full mt-1.5 w-56 bg-white dark:bg-[#1f2c34] rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700/80 py-1.5 z-50 animate-in fade-in zoom-in-95 duration-150"
-            >
-              <button
-                onClick={() => {
-                  setShowMenu(false);
-                  toggleInfoPanel();
-                }}
-                className="w-full px-4 py-2.5 text-xs text-left text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/60 flex items-center gap-2.5 transition"
+        <AdaptiveGlassMenu tempo="quick">
+          <AdaptiveGlassButtonGroup size="sm" material="tinted" aria-label="More options">
+            <AdaptiveGlassMenuTrigger asChild>
+              <AdaptiveGlassButtonGroupItem
+                aria-label="Conversation options"
+                className="px-0"
+                title="More options"
               >
-                <Info className="w-4 h-4 text-slate-400" />
-                <span>{conversation.isGroup ? "Group info" : "Contact info"}</span>
-              </button>
+                <MoreVertical className="w-4 h-4" aria-hidden="true" />
+              </AdaptiveGlassButtonGroupItem>
+            </AdaptiveGlassMenuTrigger>
+          </AdaptiveGlassButtonGroup>
 
-              {onSearchQueryChange && (
-                <button
-                  onClick={() => {
-                    setShowMenu(false);
-                    setIsSearchOpen((prev) => {
-                      if (prev) onSearchQueryChange("");
-                      return !prev;
-                    });
-                  }}
-                  className="w-full px-4 py-2.5 text-xs text-left text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/60 flex items-center gap-2.5 transition"
-                >
-                  <Search className="w-4 h-4 text-slate-400" />
-                  <span>Search messages</span>
-                </button>
-              )}
+          <AdaptiveGlassMenuContent align="end" sideOffset={8}>
+            <AdaptiveGlassMenuItem onSelect={toggleInfoPanel}>
+              <Info aria-hidden="true" />
+              <span>{conversation.isGroup ? "Group info" : "Contact info"}</span>
+            </AdaptiveGlassMenuItem>
 
-              <button
-                onClick={() => {
-                  setShowMenu(false);
-                  handleRefresh();
+            {onSearchQueryChange && (
+              <AdaptiveGlassMenuItem
+                onSelect={() => {
+                  setIsSearchOpen((prev) => {
+                    if (prev) onSearchQueryChange("");
+                    return !prev;
+                  });
                 }}
-                className="w-full px-4 py-2.5 text-xs text-left text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/60 flex items-center gap-2.5 transition"
               >
-                <RotateCw className="w-4 h-4 text-slate-400" />
-                <span>Refresh messages</span>
-              </button>
+                <Search aria-hidden="true" />
+                <span>Search messages</span>
+              </AdaptiveGlassMenuItem>
+            )}
 
-              <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
+            <AdaptiveGlassMenuItem onSelect={handleRefresh}>
+              <RotateCw aria-hidden="true" />
+              <span>Refresh messages</span>
+            </AdaptiveGlassMenuItem>
 
-              <button
-                onClick={() => {
-                  setShowMenu(false);
-                  setShowClearModal(true);
-                }}
-                className="w-full px-4 py-2.5 text-xs text-left text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-500/10 flex items-center gap-2.5 font-medium transition cursor-pointer"
-              >
-                <Eraser className="w-4 h-4 text-amber-500 shrink-0" />
-                <span>Clear chat for everyone</span>
-              </button>
+            <AdaptiveGlassMenuSeparator />
 
-              <button
-                onClick={() => {
-                  setShowMenu(false);
-                  setShowDeleteModal(true);
-                }}
-                className="w-full px-4 py-2.5 text-xs text-left text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 flex items-center gap-2.5 font-medium transition cursor-pointer"
-              >
-                <Trash2 className="w-4 h-4 text-rose-500 shrink-0" />
-                <span>Delete chat</span>
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
+            <AdaptiveGlassMenuItem onSelect={() => setShowClearModal(true)}>
+              <Eraser className="text-amber-500" aria-hidden="true" />
+              <span>Clear chat for everyone</span>
+            </AdaptiveGlassMenuItem>
+
+            <AdaptiveGlassMenuItem destructive onSelect={() => setShowDeleteModal(true)}>
+              <Trash2 aria-hidden="true" />
+              <span>Delete chat</span>
+            </AdaptiveGlassMenuItem>
+          </AdaptiveGlassMenuContent>
+        </AdaptiveGlassMenu>
+      </AdaptiveGlassButtonGroup>
 
       {/* WhatsApp-Style Clear Chat For Everyone Confirmation Modal (Portaled to body) */}
       {showClearModal &&
         typeof document !== "undefined" &&
         createPortal(
           <div
-            className="fixed inset-0 z-[9999] bg-black/75 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
+            className="fixed inset-0 z-[9999] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
             onClick={() => {
               if (!isClearing) setShowClearModal(false);
             }}
           >
-            <div
-              className="w-full max-w-sm bg-white dark:bg-[#233138] rounded-2xl p-5 shadow-2xl border border-slate-200 dark:border-slate-700/80 space-y-4 animate-in zoom-in-95 duration-150"
+            <SurfaceCard
+              className="w-full max-w-sm p-5 space-y-4 animate-in zoom-in-95 duration-150"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-start gap-3.5">
@@ -451,12 +413,12 @@ export function ChatHeader({
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-2">
+              <div className="flex items-center justify-end gap-2.5 pt-2">
                 <button
                   type="button"
                   onClick={() => setShowClearModal(false)}
                   disabled={isClearing}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                  className="macos-glass-pill px-4 py-2 rounded-full text-xs font-semibold text-slate-700 dark:text-slate-200 transition cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -464,13 +426,13 @@ export function ChatHeader({
                   type="button"
                   onClick={handleConfirmClearChat}
                   disabled={isClearing}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-500 active:scale-95 text-white shadow-md shadow-rose-600/30 transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  className="px-4 py-2 rounded-full text-xs font-semibold bg-rose-600 hover:bg-rose-500 active:scale-95 text-white shadow-md shadow-rose-600/30 transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
                   <Eraser className="w-3.5 h-3.5" />
                   <span>{isClearing ? "Clearing..." : "Clear for Everyone"}</span>
                 </button>
               </div>
-            </div>
+            </SurfaceCard>
           </div>,
           document.body
         )}
@@ -480,13 +442,13 @@ export function ChatHeader({
         typeof document !== "undefined" &&
         createPortal(
           <div
-            className="fixed inset-0 z-[9999] bg-black/75 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
+            className="fixed inset-0 z-[9999] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
             onClick={() => {
               if (!isDeleting) setShowDeleteModal(false);
             }}
           >
-            <div
-              className="w-full max-w-sm bg-white dark:bg-[#233138] rounded-2xl p-5 shadow-2xl border border-slate-200 dark:border-slate-700/80 space-y-4 animate-in zoom-in-95 duration-150"
+            <SurfaceCard
+              className="w-full max-w-sm p-5 space-y-4 animate-in zoom-in-95 duration-150"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-start gap-3.5">
@@ -507,12 +469,12 @@ export function ChatHeader({
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-2">
+              <div className="flex items-center justify-end gap-2.5 pt-2">
                 <button
                   type="button"
                   onClick={() => setShowDeleteModal(false)}
                   disabled={isDeleting}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                  className="macos-glass-pill px-4 py-2 rounded-full text-xs font-semibold text-slate-700 dark:text-slate-200 transition cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -520,13 +482,13 @@ export function ChatHeader({
                   type="button"
                   onClick={handleConfirmDelete}
                   disabled={isDeleting}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-500 active:scale-95 text-white shadow-md shadow-rose-600/30 transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  className="px-4 py-2 rounded-full text-xs font-semibold bg-rose-600 hover:bg-rose-500 active:scale-95 text-white shadow-md shadow-rose-600/30 transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   <span>{isDeleting ? "Deleting..." : "Delete Chat"}</span>
                 </button>
               </div>
-            </div>
+            </SurfaceCard>
           </div>,
           document.body
         )}

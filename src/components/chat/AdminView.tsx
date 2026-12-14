@@ -121,7 +121,7 @@ export function AdminView() {
             <SurfaceCard className="p-5 flex flex-col justify-between">
               <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-medium">
                 <span>Total Users</span>
-                <Users className="w-4 h-4 text-indigo-500 dark:text-indigo-400" />
+                <Users className="w-4 h-4 text-[#0a6cff] dark:text-[#5aa9ff]" />
               </div>
               <p className="text-3xl font-extrabold text-slate-900 dark:text-white mt-3 tabular-nums">
                 {stats.totalUsers}
@@ -197,7 +197,7 @@ export function AdminView() {
                         u.role === "ADMIN"
                           ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
                           : u.role === "MODERATOR"
-                          ? "bg-indigo-500/15 text-indigo-700 dark:text-indigo-300"
+                          ? "bg-[#0a6cff]/15 text-[#0b3fb8] dark:text-[#5aa9ff]"
                           : "bg-black/[0.05] dark:bg-white/[0.08] text-slate-600 dark:text-slate-300"
                       }`}
                     >

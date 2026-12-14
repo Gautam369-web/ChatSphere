@@ -163,12 +163,12 @@ export function MessageList({
             >
               {isLoadingMore ? (
                 <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-indigo-500" />
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#0a6cff] dark:text-[#5aa9ff]" />
                   <span>Loading older messages...</span>
                 </>
               ) : (
                 <>
-                  <ChevronUp className="w-3.5 h-3.5 text-indigo-500" />
+                  <ChevronUp className="w-3.5 h-3.5 text-[#0a6cff] dark:text-[#5aa9ff]" />
                   <span>Load older messages</span>
                 </>
               )}
@@ -180,7 +180,7 @@ export function MessageList({
           <MessageListSkeleton />
         ) : messages.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center text-center p-6">
-            <div className="w-12 h-12 rounded-2xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mb-3">
+            <div className="w-12 h-12 rounded-2xl bg-black/[0.05] dark:bg-white/[0.08] text-slate-900 dark:text-white flex items-center justify-center mb-3">
               <MessageSquare className="w-6 h-6" />
             </div>
             <p className="font-semibold text-slate-800 dark:text-slate-200">No messages in this chat yet</p>

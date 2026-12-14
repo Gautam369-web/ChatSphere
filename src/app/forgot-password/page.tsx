@@ -86,7 +86,7 @@ export default function ForgotPasswordPage() {
               {status.link && (
                 <div className="mt-2 p-2 rounded bg-slate-900 border border-slate-700">
                   <span className="text-slate-400 block mb-1">Development quick reset link:</span>
-                  <Link href={status.link} className="text-indigo-400 underline break-all">
+                  <Link href={status.link} className="text-[#0a6cff] dark:text-[#5aa9ff] underline break-all">
                     {status.link}
                   </Link>
                 </div>
@@ -107,7 +107,7 @@ export default function ForgotPasswordPage() {
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="alice@chatsphere.io"
                   required
-                  className="w-full min-h-[44px] bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl py-2.5 pl-10 pr-4 text-slate-900 dark:text-white text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
+                  className="w-full min-h-[44px] bg-white/75 dark:bg-white/[0.06] border border-black/[0.09] dark:border-white/[0.12] rounded-2xl py-2.5 pl-10 pr-4 text-slate-900 dark:text-white text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#3291FF]/60"
                 />
               </div>
             </div>
@@ -115,7 +115,7 @@ export default function ForgotPasswordPage() {
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full min-h-[44px] py-3 px-4 rounded-xl font-semibold text-sm text-white bg-indigo-600 hover:bg-indigo-500 transition-colors flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+              className="w-full min-h-[44px] py-3 px-4 rounded-full font-semibold text-sm text-white bg-[#0a6cff] hover:bg-[#005ae0] transition-colors flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
             >
               {isLoading ? (
                 <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />

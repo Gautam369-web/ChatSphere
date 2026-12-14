@@ -16,7 +16,7 @@ const ThemeContext = createContext<ThemeContextType>({
 
 function syncThemeColorMeta(isDark: boolean) {
   if (typeof document === "undefined") return;
-  const color = isDark ? "#0b141a" : "#f6f7f8";
+  const color = isDark ? "#08090a" : "#fbfbfc";
   document.querySelectorAll('meta[name="theme-color"]').forEach((el) => {
     el.setAttribute("content", color);
   });
@@ -44,6 +44,7 @@ export function ThemeProvider({
     } else {
       root.classList.remove("dark");
     }
+    root.dataset.theme = isDark ? "dark" : "light";
     syncThemeColorMeta(isDark);
   }, []);
 

@@ -7,6 +7,7 @@ import { ThemeProvider, useTheme } from "./ThemeProvider";
 import { registerNotificationServiceWorker } from "@/lib/notifications";
 import { AppUpdatePrompt } from "@/components/ui/AppUpdatePrompt";
 import { useAdaptiveGlass } from "@/lib/useDesktopGlass";
+import { setGlassTempo } from "@/components/liquid-glass";
 
 export { useTheme };
 
@@ -26,6 +27,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   useAdaptiveGlass();
 
   useEffect(() => {
+    setGlassTempo("quick");
     registerNotificationServiceWorker().catch(() => {});
   }, []);
 

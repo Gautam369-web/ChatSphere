@@ -320,7 +320,7 @@ export function ConversationList({
     if (isTyping) {
       const typers = Array.from(typingUsers[conv.id]).join(", ");
       return (
-        <span className="text-indigo-500 dark:text-indigo-400 font-medium italic animate-pulse">
+        <span className="text-[#0a6cff] dark:text-[#5aa9ff] font-medium italic animate-pulse">
           {typers} {typingUsers[conv.id].size > 1 ? "are" : "is"} typing...
         </span>
       );
@@ -338,7 +338,7 @@ export function ConversationList({
         {isMine && (
           <span className="text-slate-400 dark:text-slate-500 shrink-0">
             {lastMsg.status === "SEEN" ? (
-              <CheckCheck className="w-3.5 h-3.5 text-indigo-500 dark:text-indigo-400" />
+              <CheckCheck className="w-3.5 h-3.5 text-[#3291FF] dark:text-[#53bdeb]" />
             ) : lastMsg.status === "DELIVERED" ? (
               <CheckCheck className="w-3.5 h-3.5 text-slate-400" />
             ) : (

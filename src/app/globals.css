@@ -3,50 +3,50 @@
 @custom-variant dark (&:where(.dark, .dark *, [data-theme=dark], [data-theme=dark] *));
 
 :root {
-  --glass-surface: #f2f5f9;
-  --background: 220 20% 98%;
-  --foreground: 224 71.4% 4.1%;
+  --glass-surface: #ececee;
+  --background: 240 20% 99%;
+  --foreground: 240 5% 4.5%;
   --card: 0 0% 100%;
-  --card-foreground: 224 71.4% 4.1%;
+  --card-foreground: 240 5% 4.5%;
   --popover: 0 0% 100%;
-  --popover-foreground: 224 71.4% 4.1%;
-  --primary: 235 86% 65%;
+  --popover-foreground: 240 5% 4.5%;
+  --primary: 215 100% 52%;
   --primary-foreground: 0 0% 100%;
-  --secondary: 220 14.3% 95.9%;
-  --secondary-foreground: 220.9 39.3% 11%;
-  --muted: 220 14.3% 95.9%;
-  --muted-foreground: 220 8.9% 46.1%;
-  --accent: 220 14.3% 95.9%;
-  --accent-foreground: 220.9 39.3% 11%;
+  --secondary: 240 10% 95.5%;
+  --secondary-foreground: 240 5% 10%;
+  --muted: 240 10% 95.5%;
+  --muted-foreground: 240 4% 42%;
+  --accent: 240 10% 95.5%;
+  --accent-foreground: 240 5% 10%;
   --destructive: 0 84.2% 60.2%;
-  --destructive-foreground: 210 20% 98%;
-  --border: 220 13% 91%;
-  --input: 220 13% 91%;
-  --ring: 235 86% 65%;
+  --destructive-foreground: 0 0% 98%;
+  --border: 240 6% 90%;
+  --input: 240 6% 90%;
+  --ring: 212 100% 60%;
   --radius: 0.75rem;
 }
 
 .dark {
-  --glass-surface: #0b141a;
-  --background: 228 15% 10%;
-  --foreground: 210 20% 98%;
-  --card: 228 18% 13%;
-  --card-foreground: 210 20% 98%;
-  --popover: 228 18% 13%;
-  --popover-foreground: 210 20% 98%;
-  --primary: 235 86% 65%;
+  --glass-surface: #121315;
+  --background: 210 11% 3.5%;
+  --foreground: 240 5% 96%;
+  --card: 220 10% 5.5%;
+  --card-foreground: 240 5% 96%;
+  --popover: 220 10% 5.5%;
+  --popover-foreground: 240 5% 96%;
+  --primary: 215 100% 52%;
   --primary-foreground: 0 0% 100%;
-  --secondary: 225 15% 18%;
-  --secondary-foreground: 210 20% 98%;
-  --muted: 225 15% 18%;
-  --muted-foreground: 217.9 10.6% 64.9%;
-  --accent: 225 15% 18%;
-  --accent-foreground: 210 20% 98%;
+  --secondary: 220 8% 8.5%;
+  --secondary-foreground: 240 5% 96%;
+  --muted: 220 8% 8.5%;
+  --muted-foreground: 230 5% 58%;
+  --accent: 220 8% 10%;
+  --accent-foreground: 240 5% 96%;
   --destructive: 0 62.8% 30.6%;
-  --destructive-foreground: 210 20% 98%;
-  --border: 225 14% 20%;
-  --input: 225 14% 20%;
-  --ring: 235 86% 65%;
+  --destructive-foreground: 0 0% 98%;
+  --border: 220 8% 13%;
+  --input: 220 8% 13%;
+  --ring: 212 100% 60%;
 }
 
 * {
@@ -177,46 +177,45 @@ textarea {
   }
 }
 
-/* macOS Clear Liquid Glass + Adaptive Memory/Battery Performance Surfaces */
+/* Pure Apple dark frosted surface tuning */
 .glass-panel {
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0.46) 100%);
-  backdrop-filter: blur(12px) saturate(165%);
-  -webkit-backdrop-filter: blur(12px) saturate(165%);
-  border: 1px solid rgba(255, 255, 255, 0.75);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0.56) 100%);
+  backdrop-filter: blur(12px) saturate(150%);
+  -webkit-backdrop-filter: blur(12px) saturate(150%);
+  border: 1px solid rgba(0, 0, 0, 0.08);
   box-shadow:
-    0 12px 32px rgba(15, 23, 42, 0.08),
-    inset 0 1px 0 rgba(255, 255, 255, 0.92),
-    inset 0 -1px 0 rgba(15, 23, 42, 0.04);
+    0 10px 30px rgba(0, 0, 0, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
 }
 
 .dark .glass-panel {
-  background: linear-gradient(155deg, rgba(26, 35, 48, 0.68) 0%, rgba(15, 23, 33, 0.56) 100%);
-  backdrop-filter: blur(12px) saturate(165%);
-  -webkit-backdrop-filter: blur(12px) saturate(165%);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: linear-gradient(155deg, rgba(24, 25, 28, 0.76) 0%, rgba(14, 15, 18, 0.68) 100%);
+  backdrop-filter: blur(12px) saturate(150%);
+  -webkit-backdrop-filter: blur(12px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
   box-shadow:
-    0 16px 38px rgba(0, 0, 0, 0.42),
-    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+    0 14px 36px rgba(0, 0, 0, 0.48),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
 .glass-dropdown {
-  background: rgba(255, 255, 255, 0.86);
-  backdrop-filter: blur(14px) saturate(160%);
-  -webkit-backdrop-filter: blur(14px) saturate(160%);
-  border: 1px solid rgba(255, 255, 255, 0.75);
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(14px) saturate(150%);
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
+  border: 1px solid rgba(0, 0, 0, 0.09);
   box-shadow:
-    0 14px 36px rgba(15, 23, 42, 0.14),
+    0 14px 36px rgba(0, 0, 0, 0.12),
     inset 0 1px 0 rgba(255, 255, 255, 0.95);
 }
 
 .dark .glass-dropdown {
-  background: rgba(19, 27, 36, 0.86);
-  backdrop-filter: blur(14px) saturate(160%);
-  -webkit-backdrop-filter: blur(14px) saturate(160%);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(18, 19, 22, 0.88);
+  backdrop-filter: blur(14px) saturate(150%);
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   box-shadow:
-    0 14px 36px rgba(0, 0, 0, 0.5),
-    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    0 14px 36px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
 .macos-glass-pill {
@@ -241,46 +240,40 @@ textarea {
     inset 0 -1px 0 rgba(0, 0, 0, 0.18);
 }
 
-/* Luminous macOS refraction backdrop for Auth, Welcome Hero & Floating Chrome */
+/* Clean neutral architectural backdrop with fine radial-faded grid only (zero green/blue wash) */
 .liquid-backdrop {
   position: absolute;
   inset: 0;
   z-index: -1;
   pointer-events: none;
   overflow: hidden;
-  background:
-    radial-gradient(ellipse 48% 58% at 14% 22%, rgba(37, 211, 102, 0.26), rgba(56, 189, 248, 0.18) 46%, transparent 76%),
-    radial-gradient(ellipse 58% 48% at 86% 18%, rgba(99, 102, 241, 0.2), rgba(16, 185, 129, 0.15) 48%, transparent 76%),
-    radial-gradient(ellipse 46% 42% at 52% 84%, rgba(56, 189, 248, 0.16), transparent 74%),
-    linear-gradient(180deg, #ffffff 0%, #eef3fb 52%, #e6edf8 100%);
+  background-color: #fbfbfc;
 }
 
 .dark .liquid-backdrop {
-  background:
-    radial-gradient(ellipse 48% 58% at 14% 22%, rgba(37, 211, 102, 0.28), rgba(56, 189, 248, 0.2) 46%, transparent 76%),
-    radial-gradient(ellipse 58% 48% at 86% 18%, rgba(99, 102, 241, 0.24), rgba(16, 185, 129, 0.15) 48%, transparent 76%),
-    radial-gradient(ellipse 46% 42% at 52% 84%, rgba(14, 165, 233, 0.16), transparent 74%),
-    linear-gradient(180deg, #0d1621 0%, #091018 52%, #060a10 100%);
+  background-color: #08090a;
 }
 
 .liquid-backdrop-grid {
   position: absolute;
   inset: 0;
   background-image:
-    linear-gradient(to right, rgba(15, 23, 42, 0.075) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(15, 23, 42, 0.075) 1px, transparent 1px),
-    linear-gradient(to right, rgba(37, 99, 235, 0.1) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(37, 99, 235, 0.1) 1px, transparent 1px);
-  background-size: 48px 48px, 48px 48px, 240px 240px, 240px 240px;
+    linear-gradient(to right, rgba(0, 0, 0, 0.085) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(0, 0, 0, 0.085) 1px, transparent 1px);
+  background-size: 40px 40px;
+  background-position: center center;
+  mask-image: radial-gradient(ellipse 72% 72% at 50% 50%, #000 32%, transparent 90%);
+  -webkit-mask-image: radial-gradient(ellipse 72% 72% at 50% 50%, #000 32%, transparent 90%);
 }
 
 .dark .liquid-backdrop-grid {
   background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.065) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.065) 1px, transparent 1px),
-    linear-gradient(to right, rgba(37, 211, 102, 0.11) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(37, 211, 102, 0.11) 1px, transparent 1px);
-  background-size: 48px 48px, 48px 48px, 240px 240px, 240px 240px;
+    linear-gradient(to right, rgba(255, 255, 255, 0.085) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.085) 1px, transparent 1px);
+  background-size: 40px 40px;
+  background-position: center center;
+  mask-image: radial-gradient(ellipse 72% 72% at 50% 50%, #000 32%, transparent 90%);
+  -webkit-mask-image: radial-gradient(ellipse 72% 72% at 50% 50%, #000 32%, transparent 90%);
 }
 
 /* Keep focus rings clean around LiquidGlass hosts */

@@ -418,10 +418,10 @@ export function ChatInput({
       {replyingTo && (
         <div className="mb-2 p-2.5 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-2 min-w-0 flex-1">
-            <Reply className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+            <Reply className="w-4 h-4 text-[#0a6cff] dark:text-[#5aa9ff] shrink-0" />
             <div className="truncate min-w-0">
               <span className="text-slate-500 dark:text-slate-400">Replying to </span>
-              <span className="font-semibold text-indigo-600 dark:text-indigo-300">
+              <span className="font-semibold text-[#0a6cff] dark:text-[#5aa9ff]">
                 {replyingTo.sender?.name || replyingTo.sender?.username}
               </span>
               <span className="text-slate-400 dark:text-slate-500 ml-1.5 truncate">

@@ -221,7 +221,7 @@ export function InfoPanel({
             onClick={() => setActiveTab("members")}
             className={`flex-1 pb-2 text-xs font-semibold capitalize border-b-2 transition ${
               activeTab === "members"
-                ? "border-indigo-500 text-indigo-400"
+                ? "border-[#0a6cff] text-[#5aa9ff]"
                 : "border-transparent text-slate-400 hover:text-white"
             }`}
           >
@@ -231,7 +231,7 @@ export function InfoPanel({
             onClick={() => setActiveTab("media")}
             className={`flex-1 pb-2 text-xs font-semibold capitalize border-b-2 transition ${
               activeTab === "media"
-                ? "border-indigo-500 text-indigo-400"
+                ? "border-[#0a6cff] text-[#5aa9ff]"
                 : "border-transparent text-slate-400 hover:text-white"
             }`}
           >
@@ -241,7 +241,7 @@ export function InfoPanel({
             onClick={() => setActiveTab("pinned")}
             className={`flex-1 pb-2 text-xs font-semibold capitalize border-b-2 transition ${
               activeTab === "pinned"
-                ? "border-indigo-500 text-indigo-400"
+                ? "border-[#0a6cff] text-[#5aa9ff]"
                 : "border-transparent text-slate-400 hover:text-white"
             }`}
           >
@@ -287,7 +287,7 @@ export function InfoPanel({
                       <span>Owner</span>
                     </span>
                   ) : member.role === "ADMIN" ? (
-                    <span className="flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-md bg-indigo-500/20 text-indigo-300 font-semibold">
+                    <span className="flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-md bg-[#0a6cff]/20 text-[#5aa9ff] font-semibold">
                       <Shield className="w-3 h-3" />
                       <span>Admin</span>
                     </span>

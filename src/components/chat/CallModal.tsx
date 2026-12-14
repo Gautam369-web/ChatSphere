@@ -1581,7 +1581,7 @@ export function CallModal({
                     onClick={toggleScreenShare}
                     className={`hidden sm:flex p-3.5 rounded-full border transition-colors cursor-pointer ${
                       isScreenSharing
-                        ? "bg-indigo-600 border-indigo-400/50 text-white shadow-lg shadow-indigo-600/30"
+                        ? "bg-[#0a6cff] border-[#5aa9ff]/50 text-white shadow-lg shadow-[#0a6cff]/30"
                         : "bg-white/[0.12] hover:bg-white/[0.22] border-white/[0.14] text-white"
                     }`}
                     title={isScreenSharing ? "Stop Sharing" : "Share Screen"}

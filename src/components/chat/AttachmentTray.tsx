@@ -62,7 +62,7 @@ export function AttachmentTray({
                   {att.isFolderArchive || badge.category === "folder" ? (
                     <FolderArchive className="w-5 h-5 text-amber-500" />
                   ) : att.type === "VIDEO" ? (
-                    <Film className="w-5 h-5 text-indigo-500" />
+                    <Film className="w-5 h-5 text-[#0a6cff] dark:text-[#5aa9ff]" />
                   ) : att.type === "AUDIO" ? (
                     <Music className="w-5 h-5 text-teal-500" />
                   ) : (

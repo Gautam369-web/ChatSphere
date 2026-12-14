@@ -30,10 +30,10 @@ const CATEGORY_STYLES: Record<FileCategory, { bg: string; text: string }> = {
   archive: { bg: "bg-amber-500/20", text: "text-amber-300" },
   code: { bg: "bg-violet-500/20", text: "text-violet-400" },
   audio: { bg: "bg-teal-500/20", text: "text-teal-400" },
-  video: { bg: "bg-indigo-500/20", text: "text-indigo-400" },
+  video: { bg: "bg-[#0a6cff]/20", text: "text-[#5aa9ff]" },
   image: { bg: "bg-pink-500/20", text: "text-pink-400" },
   text: { bg: "bg-slate-500/20", text: "text-slate-300" },
-  file: { bg: "bg-indigo-500/20", text: "text-indigo-300" },
+  file: { bg: "bg-[#0a6cff]/15", text: "text-[#5aa9ff]" },
 };
 
 function CategoryIcon({ category, className }: { category: FileCategory; className: string }) {

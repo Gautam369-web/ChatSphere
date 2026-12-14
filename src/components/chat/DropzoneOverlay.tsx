@@ -16,11 +16,11 @@ export function DropzoneOverlay({ visible, accent = "indigo" }: DropzoneOverlayP
   const borderClass =
     accent === "emerald"
       ? "border-emerald-500/80"
-      : "border-indigo-500/80";
+      : "border-[#0a6cff]/80";
   const iconBgClass =
     accent === "emerald"
       ? "bg-emerald-600 shadow-emerald-600/30"
-      : "bg-indigo-600 shadow-indigo-600/30";
+      : "bg-[#0a6cff] shadow-[#0a6cff]/30";
 
   return (
     <SurfaceCard

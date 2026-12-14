@@ -32,7 +32,7 @@ export function TypingIndicatorBubble({
     >
       <div className="flex flex-col items-start max-w-[80%]">
         {showNames && (
-          <span className="text-[11px] font-semibold text-indigo-600 dark:text-[#53bdeb] px-1.5 mb-0.5 truncate max-w-[200px]">
+          <span className="text-[11px] font-semibold text-[#0a6cff] dark:text-[#53bdeb] px-1.5 mb-0.5 truncate max-w-[200px]">
             {activeNames.join(", ")}
           </span>
         )}

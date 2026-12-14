@@ -18,13 +18,14 @@ import {
 } from "lucide-react";
 import { GoogleButton } from "@/components/auth/GoogleButton";
 import { InstallAppPrompt } from "@/components/ui/InstallAppPrompt";
-import { AdaptiveGlassCard } from "@/components/ui/AdaptiveGlass";
+import { AdaptiveGlassCard, AdaptiveGlassCheckbox } from "@/components/ui/AdaptiveGlass";
 import { clearPasscodeSessionLock } from "@/lib/logout";
 
 export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [rememberDevice, setRememberDevice] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
@@ -38,6 +39,13 @@ export default function LoginPage() {
   // Clear any active passcode session unlock when visiting Login so signing in always requires 4-digit verification
   useEffect(() => {
     clearPasscodeSessionLock();
+    try {
+      const remembered = localStorage.getItem("chatsphere_remember_email");
+      if (remembered) {
+        setEmail(remembered);
+        setRememberDevice(true);
+      }
+    } catch {}
   }, []);
 
   useEffect(() => {
@@ -81,6 +89,13 @@ export default function LoginPage() {
           setErrorMessage(res.error);
         }
       } else if (res?.ok) {
+        try {
+          if (rememberDevice) {
+            localStorage.setItem("chatsphere_remember_email", email.trim().toLowerCase());
+          } else {
+            localStorage.removeItem("chatsphere_remember_email");
+          }
+        } catch {}
         window.location.replace("/chat");
       } else {
         setErrorMessage("Sign in failed. Please check your credentials and try again.");
@@ -228,7 +243,7 @@ export default function LoginPage() {
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="name@example.com"
                       required
-                      className="w-full min-h-[44px] bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl py-2.5 pl-10 pr-4 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500 transition-colors"
+                      className="w-full min-h-[44px] bg-white/75 dark:bg-white/[0.06] border border-black/[0.09] dark:border-white/[0.12] rounded-2xl py-2.5 pl-10 pr-4 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#3291FF]/60 focus:border-[#3291FF] transition-colors"
                     />
                   </div>
                 </div>
@@ -240,7 +255,7 @@ export default function LoginPage() {
                     </label>
                     <Link
                       href="/forgot-password"
-                      className="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-500 dark:hover:text-indigo-300 transition-colors"
+                      className="text-xs font-medium text-[#0a6cff] dark:text-[#5aa9ff] hover:underline transition-colors"
                     >
                       Forgot?
                     </Link>
@@ -253,15 +268,23 @@ export default function LoginPage() {
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="••••••••"
                       required
-                      className="w-full min-h-[44px] bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl py-2.5 pl-10 pr-4 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500 transition-colors"
+                      className="w-full min-h-[44px] bg-white/75 dark:bg-white/[0.06] border border-black/[0.09] dark:border-white/[0.12] rounded-2xl py-2.5 pl-10 pr-4 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#3291FF]/60 focus:border-[#3291FF] transition-colors"
                     />
                   </div>
+                </div>
+
+                <div className="pt-0.5">
+                  <AdaptiveGlassCheckbox
+                    label="Remember this device"
+                    checked={rememberDevice}
+                    onChange={setRememberDevice}
+                  />
                 </div>
 
                 <button
                   type="submit"
                   disabled={isLoading}
-                  className="w-full min-h-[44px] mt-2 py-3 px-4 rounded-xl font-semibold text-sm text-white bg-indigo-600 hover:bg-indigo-500 shadow-sm active:scale-[0.99] transition-colors flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+                  className="w-full min-h-[44px] mt-1 py-3 px-4 rounded-full font-semibold text-sm text-white bg-[#0a6cff] hover:bg-[#005ae0] shadow-sm active:scale-[0.99] transition-all flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
                 >
                   {isLoading ? (
                     <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -282,7 +305,7 @@ export default function LoginPage() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -10 }}
               >
-                <div className="p-3 rounded-xl bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-500/20 text-xs text-indigo-700 dark:text-indigo-300">
+                <div className="p-3 rounded-2xl bg-[#0a6cff]/10 border border-[#0a6cff]/20 text-xs text-[#0a6cff] dark:text-[#5aa9ff]">
                   A 6-digit verification code was sent to <strong>{email}</strong>. Enter it below to unlock your account.
                 </div>
 
@@ -300,7 +323,7 @@ export default function LoginPage() {
                       placeholder="123456"
                       autoFocus
                       required
-                      className="w-full bg-slate-50 dark:bg-slate-900/60 border border-indigo-400 dark:border-indigo-500/50 rounded-xl py-2.5 pl-10 pr-4 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-600 text-center tracking-[0.5em] text-lg font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition-all"
+                      className="w-full bg-white/75 dark:bg-white/[0.06] border border-[#3291FF]/45 rounded-2xl py-2.5 pl-10 pr-4 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-600 text-center tracking-[0.5em] text-lg font-mono focus:outline-none focus:ring-2 focus:ring-[#3291FF]/60 transition-all"
                     />
                   </div>
                 </div>
@@ -308,7 +331,7 @@ export default function LoginPage() {
                 <button
                   type="submit"
                   disabled={isVerifyingOtp || otp.length !== 6}
-                  className="w-full min-h-[44px] py-2.5 px-4 rounded-xl font-semibold text-sm text-white bg-indigo-600 hover:bg-indigo-500 shadow-sm active:scale-[0.99] transition-colors flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+                  className="w-full min-h-[44px] py-2.5 px-4 rounded-full font-semibold text-sm text-white bg-[#0a6cff] hover:bg-[#005ae0] shadow-sm active:scale-[0.99] transition-colors flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
                 >
                   {isVerifyingOtp ? (
                     <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -333,7 +356,7 @@ export default function LoginPage() {
                     type="button"
                     onClick={handleResendOtp}
                     disabled={resendCooldown > 0}
-                    className="text-xs text-indigo-600 dark:text-indigo-400 hover:text-indigo-500 dark:hover:text-indigo-300 transition flex items-center gap-1 disabled:opacity-50"
+                    className="text-xs text-[#0a6cff] dark:text-[#5aa9ff] hover:underline transition flex items-center gap-1 disabled:opacity-50 cursor-pointer"
                   >
                     <RotateCcw className="w-3 h-3" />
                     <span>{resendCooldown > 0 ? `Resend in ${resendCooldown}s` : "Resend code"}</span>
@@ -344,26 +367,26 @@ export default function LoginPage() {
           </AnimatePresence>
 
           {/* Instant Chat Without Login Section */}
-          <div className="mt-5 p-4 rounded-2xl bg-emerald-50/90 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 space-y-2.5">
+          <div className="mt-5 p-4 rounded-2xl bg-black/[0.03] dark:bg-white/[0.04] border border-black/[0.08] dark:border-white/[0.09] space-y-2.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+              <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-[#0a6cff] dark:text-[#5aa9ff]" />
                 <span>Instant Chat (No Login Needed)</span>
               </span>
             </div>
-            <p className="text-[11px] text-emerald-700/90 dark:text-emerald-300/80">
+            <p className="text-[11px] text-slate-600 dark:text-slate-300">
               Start chatting immediately using only a Room ID — create an ID or join one shared by an admin.
             </p>
             <div className="grid grid-cols-2 gap-2 pt-0.5">
               <Link
                 href="/instant"
-                className="py-2 px-3 rounded-xl text-xs font-semibold text-center bg-white dark:bg-slate-800 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700/60 hover:bg-emerald-50 dark:hover:bg-slate-700 transition"
+                className="macos-glass-pill py-2 px-3 rounded-full text-xs font-semibold text-center text-slate-800 dark:text-slate-100 transition"
               >
                 Join by ID
               </Link>
               <Link
                 href="/instant?create=1"
-                className="py-2 px-3 rounded-xl text-xs font-semibold text-center bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition"
+                className="py-2 px-3 rounded-full text-xs font-semibold text-center bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 hover:opacity-90 shadow-xs transition"
               >
                 Create Instant ID
               </Link>
@@ -373,11 +396,11 @@ export default function LoginPage() {
           <InstallAppPrompt className="mt-4" />
 
           {/* Footer Navigation */}
-          <p className="text-center text-xs text-slate-600 dark:text-slate-400 mt-5 pt-4 border-t border-slate-200 dark:border-slate-800">
+          <p className="text-center text-xs text-slate-600 dark:text-slate-400 mt-5 pt-4 border-t border-black/[0.07] dark:border-white/[0.08]">
             Don&apos;t have an account?{" "}
             <Link
               href="/register"
-              className="text-indigo-600 dark:text-indigo-400 font-semibold hover:text-indigo-500 dark:hover:text-indigo-300 transition-colors"
+              className="text-[#0a6cff] dark:text-[#5aa9ff] font-semibold hover:underline transition-colors"
             >
               Sign Up with OTP
             </Link>

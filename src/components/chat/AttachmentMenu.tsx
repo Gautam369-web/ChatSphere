@@ -1,12 +1,30 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
-import { FileText, FolderArchive, Image as ImageIcon, Paperclip } from "lucide-react";
+import React, { useRef } from "react";
+import {
+  Archive,
+  FileText,
+  FolderArchive,
+  FolderInput,
+  Image as ImageIcon,
+  Music,
+  Paperclip,
+} from "lucide-react";
 import {
   ExtractResult,
   prepareSelectedFiles,
   prepareSelectedFolderInput,
 } from "@/lib/fileSharing";
+import {
+  AdaptiveGlassMenu,
+  AdaptiveGlassMenuContent,
+  AdaptiveGlassMenuItem,
+  AdaptiveGlassMenuSeparator,
+  AdaptiveGlassMenuSub,
+  AdaptiveGlassMenuSubContent,
+  AdaptiveGlassMenuSubTrigger,
+  AdaptiveGlassMenuTrigger,
+} from "@/components/ui/AdaptiveGlass";
 
 interface AttachmentMenuProps {
   onAttachmentsReady: (result: ExtractResult) => void;
@@ -15,43 +33,22 @@ interface AttachmentMenuProps {
   buttonClassName?: string;
 }
 
-/** Unified Paperclip picker menu supporting Pictures/Videos, Any Document/File, and Folder ZIP upload. */
+/** Unified Paperclip GlassMenu supporting Pictures/Videos, Documents, Folders (ZIP), and Audio/Archives. */
 export function AttachmentMenu({
   onAttachmentsReady,
   onProcessingChange,
+  direction = "up",
   buttonClassName = "",
 }: AttachmentMenuProps) {
-  const [open, setOpen] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
   const mediaInputRef = useRef<HTMLInputElement>(null);
   const anyFileInputRef = useRef<HTMLInputElement>(null);
   const folderInputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    function handleOutside(e: MouseEvent | TouchEvent) {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
-    }
-    function handleKey(e: KeyboardEvent) {
-      if (e.key === "Escape") setOpen(false);
-    }
-    if (open) {
-      document.addEventListener("mousedown", handleOutside);
-      document.addEventListener("touchstart", handleOutside);
-      window.addEventListener("keydown", handleKey);
-    }
-    return () => {
-      document.removeEventListener("mousedown", handleOutside);
-      document.removeEventListener("touchstart", handleOutside);
-      window.removeEventListener("keydown", handleKey);
-    };
-  }, [open]);
+  const audioInputRef = useRef<HTMLInputElement>(null);
+  const archiveInputRef = useRef<HTMLInputElement>(null);
 
   const handleFilesSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || files.length === 0) return;
-    setOpen(false);
     onProcessingChange?.(true);
     try {
       const result = await prepareSelectedFiles(files);
@@ -65,7 +62,6 @@ export function AttachmentMenu({
   const handleFolderSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || files.length === 0) return;
-    setOpen(false);
     onProcessingChange?.(true);
     try {
       const result = await prepareSelectedFolderInput(files);
@@ -77,7 +73,7 @@ export function AttachmentMenu({
   };
 
   return (
-    <div className="relative" ref={containerRef}>
+    <div className="relative shrink-0">
       <input
         type="file"
         ref={mediaInputRef}
@@ -101,67 +97,71 @@ export function AttachmentMenu({
         multiple
         className="hidden"
       />
+      <input
+        type="file"
+        ref={audioInputRef}
+        onChange={handleFilesSelected}
+        accept="audio/*"
+        multiple
+        className="hidden"
+      />
+      <input
+        type="file"
+        ref={archiveInputRef}
+        onChange={handleFilesSelected}
+        accept=".zip,.rar,.7z,.tar,.gz"
+        multiple
+        className="hidden"
+      />
 
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        title="Attach pictures, documents, files, or folders"
-        className={`macos-glass-pill min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full text-slate-600 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white transition-colors cursor-pointer ${buttonClassName}`}
-      >
-        <Paperclip className="w-5 h-5" />
-      </button>
+      <AdaptiveGlassMenu tempo="quick">
+        <AdaptiveGlassMenuTrigger
+          aria-label="Attach pictures, files, or folders"
+          title="Attach pictures, documents, files, or folders"
+          className={`!h-[38px] !w-[38px] !px-0 ${buttonClassName}`}
+        >
+          <Paperclip className="w-4 h-4" aria-hidden="true" />
+        </AdaptiveGlassMenuTrigger>
 
-      {open && (
-        <div className="glass-dropdown absolute bottom-full left-0 mb-2 w-[min(15.5rem,calc(100vw-2rem))] rounded-2xl p-1.5 z-50 animate-in fade-in zoom-in-95 duration-150">
-          <button
-            type="button"
-            onClick={() => mediaInputRef.current?.click()}
-            className="w-full min-h-[42px] px-3 py-2 rounded-xl text-left text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] flex items-center gap-3 transition-colors cursor-pointer"
-          >
-            <span className="w-8 h-8 rounded-lg bg-pink-500/15 text-pink-600 dark:text-pink-400 flex items-center justify-center shrink-0">
-              <ImageIcon className="w-4 h-4" />
-            </span>
-            <span className="min-w-0">
-              <span className="block font-semibold">Pictures & Videos</span>
-              <span className="block text-[10px] text-slate-500 dark:text-slate-400">
-                Select one or multiple photos
-              </span>
-            </span>
-          </button>
+        <AdaptiveGlassMenuContent
+          side={direction === "down" ? "bottom" : "top"}
+          align="start"
+          sideOffset={8}
+        >
+          <AdaptiveGlassMenuItem onSelect={() => mediaInputRef.current?.click()}>
+            <ImageIcon aria-hidden="true" />
+            <span>Pictures &amp; Videos</span>
+          </AdaptiveGlassMenuItem>
 
-          <button
-            type="button"
-            onClick={() => anyFileInputRef.current?.click()}
-            className="w-full min-h-[42px] px-3 py-2 rounded-xl text-left text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] flex items-center gap-3 transition-colors cursor-pointer"
-          >
-            <span className="w-8 h-8 rounded-lg bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
-              <FileText className="w-4 h-4" />
-            </span>
-            <span className="min-w-0">
-              <span className="block font-semibold">Documents & Any File</span>
-              <span className="block text-[10px] text-slate-500 dark:text-slate-400">
-                PDF, Word, Excel, ZIP, code, all types
-              </span>
-            </span>
-          </button>
+          <AdaptiveGlassMenuItem onSelect={() => anyFileInputRef.current?.click()}>
+            <FileText aria-hidden="true" />
+            <span>Documents &amp; Any File</span>
+          </AdaptiveGlassMenuItem>
 
-          <button
-            type="button"
-            onClick={() => folderInputRef.current?.click()}
-            className="w-full min-h-[42px] px-3 py-2 rounded-xl text-left text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] flex items-center gap-3 transition-colors cursor-pointer"
-          >
-            <span className="w-8 h-8 rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-              <FolderArchive className="w-4 h-4" />
-            </span>
-            <span className="min-w-0">
-              <span className="block font-semibold">Share Folder</span>
-              <span className="block text-[10px] text-slate-500 dark:text-slate-400">
-                Auto-packages folder as ZIP
-              </span>
-            </span>
-          </button>
-        </div>
-      )}
+          <AdaptiveGlassMenuSeparator />
+
+          <AdaptiveGlassMenuSub>
+            <AdaptiveGlassMenuSubTrigger>
+              <FolderInput aria-hidden="true" />
+              <span>Folder &amp; Formats</span>
+            </AdaptiveGlassMenuSubTrigger>
+            <AdaptiveGlassMenuSubContent>
+              <AdaptiveGlassMenuItem onSelect={() => folderInputRef.current?.click()}>
+                <FolderArchive aria-hidden="true" />
+                <span>Share Folder (ZIP)</span>
+              </AdaptiveGlassMenuItem>
+              <AdaptiveGlassMenuItem onSelect={() => audioInputRef.current?.click()}>
+                <Music aria-hidden="true" />
+                <span>Audio Files</span>
+              </AdaptiveGlassMenuItem>
+              <AdaptiveGlassMenuItem onSelect={() => archiveInputRef.current?.click()}>
+                <Archive aria-hidden="true" />
+                <span>Archives (.zip, .7z)</span>
+              </AdaptiveGlassMenuItem>
+            </AdaptiveGlassMenuSubContent>
+          </AdaptiveGlassMenuSub>
+        </AdaptiveGlassMenuContent>
+      </AdaptiveGlassMenu>
     </div>
   );
 }

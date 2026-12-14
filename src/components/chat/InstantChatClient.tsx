@@ -16,7 +16,17 @@ import { DropzoneOverlay } from "./DropzoneOverlay";
 import { MediaLightbox } from "./MediaLightbox";
 import { TypingIndicatorBubble } from "./TypingIndicatorBubble";
 import { InstallAppPrompt } from "@/components/ui/InstallAppPrompt";
-import { AdaptiveGlassCard, AdaptiveGlassTabs } from "@/components/ui/AdaptiveGlass";
+import {
+  AdaptiveGlassButtonGroup,
+  AdaptiveGlassButtonGroupItem,
+  AdaptiveGlassCard,
+  AdaptiveGlassMenu,
+  AdaptiveGlassMenuContent,
+  AdaptiveGlassMenuItem,
+  AdaptiveGlassMenuSeparator,
+  AdaptiveGlassMenuTrigger,
+  AdaptiveGlassTabs,
+} from "@/components/ui/AdaptiveGlass";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
 import {
   extractAttachmentsFromDataTransfer,
@@ -135,7 +145,6 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
   const [isDragOver, setIsDragOver] = useState(false);
   const [lightboxMedia, setLightboxMedia] = useState<InstantMessage | null>(null);
   const [replyingTo, setReplyingTo] = useState<InstantMessage | null>(null);
-  const [showMenu, setShowMenu] = useState(false);
   const [showParticipants, setShowParticipants] = useState(false);
   const [isRecordingVoice, setIsRecordingVoice] = useState(false);
   const [recordingSeconds, setRecordingSeconds] = useState(0);
@@ -144,7 +153,6 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
   const socketRef = useRef<Socket | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const instantTextareaRef = useRef<HTMLTextAreaElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
   const mobileViewport = useMobileViewport();
 
   useEffect(() => {
@@ -330,22 +338,6 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages.length, typers]);
-
-  useEffect(() => {
-    function handleOutside(e: MouseEvent | TouchEvent) {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        setShowMenu(false);
-      }
-    }
-    if (showMenu) {
-      document.addEventListener("mousedown", handleOutside);
-      document.addEventListener("touchstart", handleOutside);
-    }
-    return () => {
-      document.removeEventListener("mousedown", handleOutside);
-      document.removeEventListener("touchstart", handleOutside);
-    };
-  }, [showMenu]);
 
   const saveGuestName = (name: string) => {
     setDisplayName(name);
@@ -756,7 +748,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
                 <button
                   type="button"
                   onClick={() => handleCreateRoom(undefined, notFoundRoomId)}
-                  className="w-full min-h-[40px] py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold transition-colors cursor-pointer"
+                  className="w-full min-h-[40px] py-2 px-3 rounded-xl bg-[#0a6cff] hover:bg-[#0058d6] text-white font-semibold transition-colors cursor-pointer"
                 >
                   Create & Open Room &ldquo;{notFoundRoomId}&rdquo; as Admin
                 </button>
@@ -796,7 +788,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
                     placeholder="e.g. 482910"
                     required
                     autoFocus={!initialRoomId}
-                    className="w-full min-h-[44px] bg-white/75 dark:bg-white/[0.06] border border-black/[0.09] dark:border-white/[0.12] rounded-2xl py-2.5 pl-10 pr-4 text-base sm:text-sm font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    className="w-full min-h-[44px] bg-white/75 dark:bg-white/[0.06] border border-black/[0.09] dark:border-white/[0.12] rounded-2xl py-2.5 pl-10 pr-4 text-base sm:text-sm font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#3291FF]"
                   />
                 </div>
               </div>
@@ -814,7 +806,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
                   required
                   autoFocus={!!initialRoomId}
                   maxLength={32}
-                  className="w-full min-h-[44px] bg-white/75 dark:bg-white/[0.06] border border-black/[0.09] dark:border-white/[0.12] rounded-2xl py-2.5 px-3.5 text-base sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="w-full min-h-[44px] bg-white/75 dark:bg-white/[0.06] border border-black/[0.09] dark:border-white/[0.12] rounded-2xl py-2.5 px-3.5 text-base sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#3291FF]"
                 />
               </div>
 
@@ -822,7 +814,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
                 <button
                   type="submit"
                   disabled={isJoining || !isConnected || !joinCode.trim() || !displayName.trim()}
-                  className="w-full min-h-[44px] py-3 px-4 rounded-2xl font-semibold text-sm text-white bg-emerald-600 hover:bg-emerald-500 shadow-lg shadow-emerald-600/20 transition-colors flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+                  className="w-full min-h-[44px] py-3 px-4 rounded-2xl font-semibold text-sm text-white bg-[#0a6cff] hover:bg-[#0058d6] shadow-lg shadow-[#0a6cff]/25 transition-colors flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
                 >
                   <MessageSquare className="w-4 h-4 shrink-0" />
                   <span>{isJoining ? "Joining Room..." : "Start Chatting Now"}</span>
@@ -854,7 +846,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
                   required
                   autoFocus
                   maxLength={32}
-                  className="w-full min-h-[44px] bg-white/75 dark:bg-white/[0.06] border border-black/[0.09] dark:border-white/[0.12] rounded-2xl py-2.5 px-3.5 text-base sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="w-full min-h-[44px] bg-white/75 dark:bg-white/[0.06] border border-black/[0.09] dark:border-white/[0.12] rounded-2xl py-2.5 px-3.5 text-base sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#3291FF]"
                 />
               </div>
 
@@ -871,7 +863,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
                     aria-label="Custom Room ID"
                     placeholder="Auto-generate 6-digit ID"
                     maxLength={20}
-                    className="w-full min-h-[44px] bg-white/75 dark:bg-white/[0.06] border border-black/[0.09] dark:border-white/[0.12] rounded-2xl py-2.5 pl-10 pr-4 text-base sm:text-sm font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    className="w-full min-h-[44px] bg-white/75 dark:bg-white/[0.06] border border-black/[0.09] dark:border-white/[0.12] rounded-2xl py-2.5 pl-10 pr-4 text-base sm:text-sm font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#3291FF]"
                   />
                 </div>
               </div>
@@ -879,7 +871,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
               <button
                 type="submit"
                 disabled={isJoining || !isConnected || !displayName.trim()}
-                className="w-full min-h-[44px] py-3 px-4 rounded-2xl font-semibold text-sm text-white bg-emerald-600 hover:bg-emerald-500 shadow-lg shadow-emerald-600/20 transition-colors flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+                className="w-full min-h-[44px] py-3 px-4 rounded-2xl font-semibold text-sm text-white bg-[#0a6cff] hover:bg-[#0058d6] shadow-lg shadow-[#0a6cff]/25 transition-colors flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
               >
                 <Plus className="w-4 h-4 shrink-0" />
                 <span>{isJoining ? "Creating Room..." : "Create Instant Chat ID"}</span>
@@ -891,10 +883,10 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
             <div className="pt-3 border-t border-black/[0.07] dark:border-white/[0.08] text-center">
               <Link
                 href="/login"
-                className="text-xs text-indigo-600 dark:text-indigo-400 hover:underline inline-flex items-center gap-1.5 font-medium"
+                className="text-xs text-[#0a6cff] dark:text-[#5aa9ff] hover:underline inline-flex items-center gap-1.5 font-medium"
               >
                 <LogIn className="w-3.5 h-3.5" />
-                <span>Have an account? Sign in for full history & calls</span>
+                <span>Have an account? Sign in for full history &amp; calls</span>
               </Link>
             </div>
           )}
@@ -988,82 +980,83 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
           </button>
         </div>
 
-        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={handleCopyId}
-            aria-label="Copy Room ID"
-            className="size-10 sm:w-auto sm:px-3 rounded-xl bg-emerald-600/15 hover:bg-emerald-600/25 text-emerald-700 dark:text-emerald-300 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-            title="Copy Room ID"
-          >
-            {copiedId ? <Check className="w-4 h-4 shrink-0" aria-hidden="true" /> : <Copy className="w-4 h-4 shrink-0" aria-hidden="true" />}
-            <span className="hidden sm:inline">{copiedId ? "Copied ID" : "Copy ID"}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleCopyLink}
-            aria-label="Copy Share Link"
-            className="macos-glass-pill size-10 sm:size-9 flex items-center justify-center rounded-full text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
-            title="Copy Share Link"
-          >
-            {copiedLink ? <Check className="w-4 h-4 text-emerald-500" aria-hidden="true" /> : <Share2 className="w-4 h-4" aria-hidden="true" />}
-          </button>
-
-          <div className="relative" ref={menuRef}>
-            <button
-              type="button"
-              onClick={() => setShowMenu(!showMenu)}
-              aria-label="Room options"
-              aria-expanded={showMenu}
-              aria-haspopup="menu"
-              className="macos-glass-pill size-10 sm:size-9 flex items-center justify-center rounded-full text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white transition-colors cursor-pointer"
-              title="Room options"
+        <AdaptiveGlassButtonGroup aria-label="Room controls" className="shrink-0">
+          <AdaptiveGlassButtonGroup size="sm" material="tinted" aria-label="Share room">
+            <AdaptiveGlassButtonGroupItem
+              reveal={copiedId ? "Copied" : "Copy ID"}
+              className="@min-[520px]:[--glass-open:1]"
+              onClick={handleCopyId}
+              aria-label="Copy Room ID"
+              title="Copy Room ID"
             >
-              <MoreVertical className="w-4 h-4" />
-            </button>
+              {copiedId ? <Check className="w-4 h-4 text-[#0a6cff] shrink-0" aria-hidden="true" /> : <Copy className="w-4 h-4 shrink-0" aria-hidden="true" />}
+            </AdaptiveGlassButtonGroupItem>
+            <AdaptiveGlassButtonGroupItem
+              reveal={copiedLink ? "Copied" : "Share"}
+              onClick={handleCopyLink}
+              aria-label="Copy Share Link"
+              title="Copy Share Link"
+            >
+              {copiedLink ? <Check className="w-4 h-4 text-[#0a6cff]" aria-hidden="true" /> : <Share2 className="w-4 h-4" aria-hidden="true" />}
+            </AdaptiveGlassButtonGroupItem>
+          </AdaptiveGlassButtonGroup>
 
-            {showMenu && (
-              <div className="glass-dropdown absolute right-0 top-full mt-1.5 w-52 rounded-2xl py-1.5 z-50">
-                <button
-                  type="button"
-                  onClick={() => {
-                    handleCopyLink();
-                    setShowMenu(false);
-                  }}
-                  className="w-full px-4 py-2.5 text-xs text-left text-slate-700 dark:text-slate-200 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] flex items-center gap-2.5 cursor-pointer"
+          <AdaptiveGlassButtonGroup size="sm" material="clear" tint={0.14} aria-label="Online users">
+            <AdaptiveGlassButtonGroupItem
+              reveal="Online"
+              onClick={() => setShowParticipants((v) => !v)}
+              aria-label="Toggle online participants"
+              title="Online participants"
+            >
+              <Users className="w-4 h-4" aria-hidden="true" />
+            </AdaptiveGlassButtonGroupItem>
+          </AdaptiveGlassButtonGroup>
+
+          <AdaptiveGlassMenu tempo="quick">
+            <AdaptiveGlassButtonGroup size="sm" material="tinted" aria-label="Room options">
+              <AdaptiveGlassMenuTrigger asChild>
+                <AdaptiveGlassButtonGroupItem
+                  aria-label="Room options"
+                  className="px-0"
+                  title="Room options"
                 >
-                  <Share2 className="w-4 h-4 text-slate-400" />
-                  <span>Copy invite link</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    socketRef.current?.emit("instant_clear_room", { roomId: activeRoomId });
-                    setShowMenu(false);
-                  }}
-                  className="w-full px-4 py-2.5 text-xs text-left text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 flex items-center gap-2.5 font-medium cursor-pointer"
-                >
-                  <Eraser className="w-4 h-4 text-amber-500" />
-                  <span>Clear chat for everyone</span>
-                </button>
-                {isAdmin && (
-                  <button
-                    type="button"
-                    onClick={() => {
+                  <MoreVertical className="w-4 h-4" aria-hidden="true" />
+                </AdaptiveGlassButtonGroupItem>
+              </AdaptiveGlassMenuTrigger>
+            </AdaptiveGlassButtonGroup>
+
+            <AdaptiveGlassMenuContent align="end" sideOffset={8}>
+              <AdaptiveGlassMenuItem onSelect={handleCopyLink}>
+                <Share2 aria-hidden="true" />
+                <span>Copy invite link</span>
+              </AdaptiveGlassMenuItem>
+
+              <AdaptiveGlassMenuItem
+                onSelect={() => {
+                  socketRef.current?.emit("instant_clear_room", { roomId: activeRoomId });
+                }}
+              >
+                <Eraser className="text-amber-500" aria-hidden="true" />
+                <span>Clear chat for everyone</span>
+              </AdaptiveGlassMenuItem>
+
+              {isAdmin && (
+                <>
+                  <AdaptiveGlassMenuSeparator />
+                  <AdaptiveGlassMenuItem
+                    destructive
+                    onSelect={() => {
                       socketRef.current?.emit("instant_end_room", { roomId: activeRoomId });
-                      setShowMenu(false);
                     }}
-                    className="w-full px-4 py-2.5 text-xs text-left text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 flex items-center gap-2.5 font-medium cursor-pointer"
                   >
-                    <Power className="w-4 h-4 text-rose-500" />
+                    <Power aria-hidden="true" />
                     <span>End room for everyone</span>
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
+                  </AdaptiveGlassMenuItem>
+                </>
+              )}
+            </AdaptiveGlassMenuContent>
+          </AdaptiveGlassMenu>
+        </AdaptiveGlassButtonGroup>
       </header>
 
       {/* Expandable Online Participants Bar */}
@@ -1157,7 +1150,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
                         className={`font-semibold truncate max-w-[160px] sm:max-w-xs ${
                           isMine
                             ? "text-emerald-600 dark:text-emerald-400"
-                            : "text-indigo-600 dark:text-[#53bdeb]"
+                            : "text-[#0a6cff] dark:text-[#53bdeb]"
                         }`}
                       >
                         {isMine ? `You (${msg.senderName})` : msg.senderName}
@@ -1182,7 +1175,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
                   <div
                     className={`relative max-w-full min-w-0 rounded-[7.5px] px-2.5 py-1 shadow-xs ${
                       isMine
-                        ? `bg-indigo-600 dark:bg-[#005c4b] text-white ${!isSameSender ? "rounded-tr-none" : ""}`
+                        ? `bg-[#008069] dark:bg-[#005c4b] text-white ${!isSameSender ? "rounded-tr-none" : ""}`
                         : `bg-white dark:bg-[#202c33] text-slate-900 dark:text-[#e9edef] ${!isSameSender ? "rounded-tl-none" : ""}`
                     }`}
                   >

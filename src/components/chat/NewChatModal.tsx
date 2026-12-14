@@ -5,7 +5,7 @@ import Link from "next/link";
 import { UserSummary } from "@/types";
 import { UserSearchSkeleton } from "@/components/ui/Skeleton";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
-import { AdaptiveGlassTabs } from "@/components/ui/AdaptiveGlass";
+import { AdaptiveGlassCheckbox, AdaptiveGlassTabs } from "@/components/ui/AdaptiveGlass";
 import {
   X,
   Search,
@@ -159,13 +159,13 @@ export function NewChatModal({
         {/* Tab 0: Direct ID Code Connect */}
         {tab === "code" && (
           <form onSubmit={handleConnectCode} className="p-5 sm:p-6 flex flex-col items-center text-center gap-4 overflow-y-auto">
-            <div className="w-12 h-12 rounded-2xl bg-indigo-600/20 text-indigo-400 flex items-center justify-center">
+            <div className="w-12 h-12 rounded-2xl bg-[#0a6cff]/15 text-[#5aa9ff] flex items-center justify-center">
               <KeyRound className="w-6 h-6" />
             </div>
             <div>
               <h3 className="text-base font-bold text-white">Connect via Direct ID</h3>
               <p className="text-xs text-slate-400 mt-1 max-w-xs">
-                Enter your partner&apos;s 5-digit Direct ID or any shared code (e.g. <span className="font-mono text-indigo-300">45632</span>). Both users entering this code connect exclusively!
+                Enter your partner&apos;s 5-digit Direct ID or any shared code (e.g. <span className="font-mono text-[#5aa9ff]">45632</span>). Both users entering this code connect exclusively!
               </p>
             </div>
 
@@ -182,13 +182,13 @@ export function NewChatModal({
               placeholder="e.g. 45632"
               required
               autoFocus
-              className="w-full text-center tracking-widest font-mono text-xl py-3 px-4 rounded-2xl bg-slate-950 border border-slate-700 text-white placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full text-center tracking-widest font-mono text-xl py-3 px-4 rounded-2xl bg-black/40 border border-white/15 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-[#3291FF]"
             />
 
             <button
               type="submit"
               disabled={isSubmittingCode || !codeVal.trim()}
-              className="w-full py-3 rounded-xl font-semibold text-xs text-white bg-indigo-600 hover:bg-indigo-500 shadow-lg shadow-indigo-600/30 transition disabled:opacity-50"
+              className="w-full py-3 rounded-xl font-semibold text-xs text-white bg-[#0a6cff] hover:bg-[#0058d6] shadow-lg shadow-[#0a6cff]/25 transition disabled:opacity-50"
             >
               {isSubmittingCode ? "Connecting..." : "Pair & Open Chat"}
             </button>
@@ -216,7 +216,7 @@ export function NewChatModal({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Find people by name, username, or email..."
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl py-2 pl-9 pr-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                className="w-full bg-black/40 border border-white/12 rounded-xl py-2 pl-9 pr-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-[#3291FF]"
               />
             </div>
 
@@ -248,7 +248,7 @@ export function NewChatModal({
                         <p className="text-slate-400">@{u.username}</p>
                       </div>
                     </div>
-                    <button className="p-1.5 rounded-lg bg-indigo-600/20 text-indigo-400 hover:bg-indigo-600 hover:text-white transition">
+                    <button className="p-1.5 rounded-lg bg-[#0a6cff]/20 text-[#5aa9ff] hover:bg-[#0a6cff] hover:text-white transition">
                       <MessageSquare className="w-4 h-4" />
                     </button>
                   </div>
@@ -272,7 +272,7 @@ export function NewChatModal({
                   onChange={(e) => setGroupName(e.target.value)}
                   placeholder="e.g. Design Systems, DevOps Guild"
                   required
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl py-2 px-3 text-sm text-white focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                  className="w-full bg-black/40 border border-white/12 rounded-xl py-2 px-3 text-sm text-white focus:outline-none focus:ring-1 focus:ring-[#3291FF]"
                 />
               </div>
 
@@ -285,25 +285,23 @@ export function NewChatModal({
                   value={groupDescription}
                   onChange={(e) => setGroupDescription(e.target.value)}
                   placeholder="What is this channel about?"
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl py-2 px-3 text-sm text-white focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                  className="w-full bg-black/40 border border-white/12 rounded-xl py-2 px-3 text-sm text-white focus:outline-none focus:ring-1 focus:ring-[#3291FF]"
                 />
               </div>
 
-              <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-950 border border-slate-800">
+              <div className="flex items-center justify-between p-2.5 rounded-2xl bg-black/[0.03] dark:bg-white/[0.04] border border-black/[0.06] dark:border-white/[0.08]">
                 <div className="flex items-center gap-2 text-xs">
-                  {isPublic ? <Globe className="w-4 h-4 text-indigo-400" /> : <Lock className="w-4 h-4 text-slate-400" />}
+                  {isPublic ? <Globe className="w-4 h-4 text-[#0a6cff] dark:text-[#5aa9ff]" /> : <Lock className="w-4 h-4 text-slate-400" />}
                   <div>
-                    <span className="font-semibold text-white">{isPublic ? "Public Channel" : "Private Group"}</span>
-                    <p className="text-[10px] text-slate-400">
+                    <span className="font-semibold text-slate-900 dark:text-white">{isPublic ? "Public Channel" : "Private Group"}</span>
+                    <p className="text-[10px] text-slate-500 dark:text-slate-400">
                       {isPublic ? "Anyone can view and join" : "Only invited members can access"}
                     </p>
                   </div>
                 </div>
-                <input
-                  type="checkbox"
+                <AdaptiveGlassCheckbox
                   checked={isPublic}
-                  onChange={(e) => setIsPublic(e.target.checked)}
-                  className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500"
+                  onChange={setIsPublic}
                 />
               </div>
             </div>
@@ -322,7 +320,7 @@ export function NewChatModal({
                     onClick={() => toggleSelectMember(u.id)}
                     className={`p-2 rounded-xl border flex items-center justify-between cursor-pointer transition ${
                       isSelected
-                        ? "bg-indigo-600/20 border-indigo-500/50"
+                        ? "bg-[#0a6cff]/18 border-[#3291FF]/55"
                         : "border-slate-800 hover:bg-slate-800/40"
                     }`}
                   >
@@ -339,7 +337,7 @@ export function NewChatModal({
 
                     <div
                       className={`w-5 h-5 rounded-md flex items-center justify-center ${
-                        isSelected ? "bg-indigo-600 text-white" : "border border-slate-700"
+                        isSelected ? "bg-[#0a6cff] text-white" : "border border-slate-700"
                       }`}
                     >
                       {isSelected && <Check className="w-3.5 h-3.5" />}
@@ -352,7 +350,7 @@ export function NewChatModal({
             <button
               type="submit"
               disabled={!groupName.trim()}
-              className="w-full py-2.5 rounded-xl font-medium text-xs text-white bg-indigo-600 hover:bg-indigo-500 shadow-lg shadow-indigo-600/30 transition disabled:opacity-50"
+              className="w-full py-2.5 rounded-full font-semibold text-xs text-white bg-[#0a6cff] hover:bg-[#005ae0] shadow-sm transition disabled:opacity-50 cursor-pointer"
             >
               Create Group
             </button>

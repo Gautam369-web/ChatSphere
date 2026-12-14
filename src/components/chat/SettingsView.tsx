@@ -14,6 +14,7 @@ import {
 import { SettingsSkeleton } from "@/components/ui/Skeleton";
 import { InstallAppPrompt } from "@/components/ui/InstallAppPrompt";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
+import { AdaptiveGlassCheckbox } from "@/components/ui/AdaptiveGlass";
 import { useAdaptiveGlass } from "@/lib/useDesktopGlass";
 import {
   User,
@@ -201,7 +202,7 @@ export function SettingsView() {
       <form onSubmit={handleSubmit} className="space-y-6">
         {/* Profile Details Card */}
         <SurfaceCard className="p-6 rounded-3xl space-y-4">
-          <h2 className="text-sm font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 flex items-center gap-2">
+          <h2 className="text-sm font-bold uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-2">
             <User className="w-4 h-4" />
             <span>Public Profile</span>
           </h2>
@@ -215,7 +216,7 @@ export function SettingsView() {
                 type="text"
                 value={formData.name}
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl py-2 px-3 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl py-2 px-3 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-[#3291FF]"
               />
             </div>
 
@@ -227,7 +228,7 @@ export function SettingsView() {
                 type="text"
                 value={formData.username}
                 onChange={(e) => setFormData({ ...formData, username: e.target.value })}
-                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl py-2 px-3 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl py-2 px-3 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-[#3291FF]"
               />
             </div>
 
@@ -240,7 +241,7 @@ export function SettingsView() {
                 value={formData.bio}
                 onChange={(e) => setFormData({ ...formData, bio: e.target.value })}
                 placeholder="Share a short bio..."
-                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl py-2 px-3 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-indigo-500 resize-none"
+                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl py-2 px-3 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-[#3291FF] resize-none"
               />
             </div>
 
@@ -253,7 +254,7 @@ export function SettingsView() {
                 value={formData.statusMessage}
                 onChange={(e) => setFormData({ ...formData, statusMessage: e.target.value })}
                 placeholder="e.g. Working remotely, In a meeting"
-                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl py-2 px-3 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl py-2 px-3 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-[#3291FF]"
               />
             </div>
 
@@ -266,7 +267,7 @@ export function SettingsView() {
                 value={formData.image}
                 onChange={(e) => setFormData({ ...formData, image: e.target.value })}
                 placeholder="https://..."
-                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl py-2 px-3 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl py-2 px-3 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-[#3291FF]"
               />
             </div>
           </div>
@@ -274,7 +275,7 @@ export function SettingsView() {
 
         {/* Theme & Display Section */}
         <SurfaceCard className="p-6 rounded-3xl space-y-4">
-          <h2 className="text-sm font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 flex items-center gap-2">
+          <h2 className="text-sm font-bold uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-2">
             <Sun className="w-4 h-4" />
             <span>Appearance & Theme</span>
           </h2>
@@ -294,7 +295,7 @@ export function SettingsView() {
                   onClick={() => setTheme(t.id as any)}
                   className={`p-3.5 rounded-2xl border flex flex-col items-center gap-2 transition cursor-pointer ${
                     isSelected
-                      ? "bg-indigo-50 dark:bg-indigo-600/20 border-indigo-500 text-indigo-600 dark:text-indigo-300 shadow-sm"
+                      ? "bg-[#0a6cff]/10 dark:bg-[#3291FF]/20 border-[#0a6cff] dark:border-[#3291FF] text-[#0a6cff] dark:text-[#5aa9ff] shadow-sm"
                       : "bg-slate-50/80 dark:bg-slate-950/60 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                   }`}
                 >
@@ -341,7 +342,7 @@ export function SettingsView() {
                   adaptiveGlass.enableWebGL
                     ? "bg-[#25D366]/15 text-[#15803d] dark:text-[#25D366]"
                     : adaptiveGlass.tier === "frosted"
-                    ? "bg-indigo-500/15 text-indigo-600 dark:text-indigo-300"
+                    ? "bg-[#0a6cff]/15 text-[#0a6cff] dark:text-[#5aa9ff]"
                     : "bg-amber-500/15 text-amber-700 dark:text-amber-300"
                 }`}
               >
@@ -359,15 +360,15 @@ export function SettingsView() {
 
         {/* Privacy & Security Section */}
         <SurfaceCard className="p-6 rounded-3xl space-y-4">
-          <h2 className="text-sm font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 flex items-center gap-2">
+          <h2 className="text-sm font-bold uppercase tracking-wider text-[#0a6cff] dark:text-[#5aa9ff] flex items-center gap-2">
             <Shield className="w-4 h-4" />
             <span>Notifications &amp; Privacy</span>
           </h2>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+          <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-2xl bg-black/[0.03] dark:bg-white/[0.04] border border-black/[0.06] dark:border-white/[0.08]">
             <div className="min-w-0 flex-1">
               <p className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
-                <Bell className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" aria-hidden="true" />
+                <Bell className="w-4 h-4 text-[#0a6cff] dark:text-[#5aa9ff] shrink-0" aria-hidden="true" />
                 <span>Device OS Notifications</span>
               </p>
               <p className="text-xs text-slate-500 dark:text-slate-400 text-pretty">
@@ -378,7 +379,7 @@ export function SettingsView() {
                   : "Enable outside-app alerts and hardware vibration for new messages"}
               </p>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-3 shrink-0">
               {deviceNotifPerm === "granted" && (
                 <button
                   type="button"
@@ -395,7 +396,7 @@ export function SettingsView() {
                       setStatus({ type: "success", message: "Triggered local device alert check!" });
                     }
                   }}
-                  className="min-h-[34px] px-3 py-1 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-xs font-semibold cursor-pointer transition-colors"
+                  className="macos-glass-pill min-h-[34px] px-3 py-1 rounded-full text-slate-800 dark:text-slate-100 text-xs font-semibold cursor-pointer transition-colors"
                 >
                   Test Push
                 </button>
@@ -407,17 +408,14 @@ export function SettingsView() {
                     const perm = await requestAndEnableDeviceNotifications();
                     setDeviceNotifPerm(perm);
                   }}
-                  className="min-h-[34px] px-3 py-1 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold cursor-pointer transition-colors"
+                  className="min-h-[34px] px-3 py-1 rounded-full bg-[#0a6cff] hover:bg-[#005ae0] text-white text-xs font-semibold cursor-pointer transition-colors"
                 >
                   Enable Device Alerts
                 </button>
               )}
-              <input
-                type="checkbox"
-                aria-label="Enable message notifications"
+              <AdaptiveGlassCheckbox
                 checked={formData.notificationsEnabled}
-                onChange={async (e) => {
-                  const next = e.target.checked;
+                onChange={async (next) => {
                   setFormData({ ...formData, notificationsEnabled: next });
                   if (next) {
                     const perm = await requestAndEnableDeviceNotifications();
@@ -426,27 +424,24 @@ export function SettingsView() {
                     await unsubscribeFromDevicePush();
                   }
                 }}
-                className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500"
               />
             </div>
           </div>
 
           <InstallAppPrompt alwaysShow />
 
-          <div className="flex items-center justify-between p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+          <div className="flex items-center justify-between p-3.5 rounded-2xl bg-black/[0.03] dark:bg-white/[0.04] border border-black/[0.06] dark:border-white/[0.08]">
             <div>
               <p className="text-sm font-semibold text-slate-900 dark:text-white">Send Read Receipts (Double Blue Tick)</p>
               <p className="text-xs text-slate-500 dark:text-slate-400">Let contacts know when you have read their messages</p>
             </div>
-            <input
-              type="checkbox"
+            <AdaptiveGlassCheckbox
               checked={formData.privacyReadReceipts}
-              onChange={(e) => setFormData({ ...formData, privacyReadReceipts: e.target.checked })}
-              className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500"
+              onChange={(next) => setFormData({ ...formData, privacyReadReceipts: next })}
             />
           </div>
 
-          <div className="flex items-center justify-between p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+          <div className="flex items-center justify-between p-3.5 rounded-2xl bg-black/[0.03] dark:bg-white/[0.04] border border-black/[0.06] dark:border-white/[0.08]">
             <div>
               <p className="text-sm font-semibold text-slate-900 dark:text-white">Who Can See My Last Seen Status</p>
               <p className="text-xs text-slate-500 dark:text-slate-400">Control presence visibility across the platform</p>
@@ -454,18 +449,18 @@ export function SettingsView() {
             <select
               value={formData.privacyLastSeen}
               onChange={(e) => setFormData({ ...formData, privacyLastSeen: e.target.value })}
-              className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-xs rounded-xl py-1.5 px-3 focus:outline-none"
+              className="macos-glass-pill text-slate-900 dark:text-white text-xs rounded-xl py-1.5 px-3 focus:outline-none cursor-pointer"
             >
-              <option value="everyone">Everyone</option>
-              <option value="contacts">Contacts Only</option>
-              <option value="nobody">Nobody</option>
+              <option value="everyone" className="bg-white dark:bg-slate-900">Everyone</option>
+              <option value="contacts" className="bg-white dark:bg-slate-900">Contacts Only</option>
+              <option value="nobody" className="bg-white dark:bg-slate-900">Nobody</option>
             </select>
           </div>
 
-          <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-3">
+          <div className="p-3.5 rounded-2xl bg-black/[0.03] dark:bg-white/[0.04] border border-black/[0.06] dark:border-white/[0.08] space-y-3">
             <div>
               <p className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
-                <Lock className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" aria-hidden="true" />
+                <Lock className="w-4 h-4 text-[#0a6cff] dark:text-[#5aa9ff] shrink-0" aria-hidden="true" />
                 <span>4-Digit Security PIN</span>
               </p>
               <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -480,7 +475,7 @@ export function SettingsView() {
                 value={currentPin}
                 onChange={(e) => setCurrentPin(e.target.value.replace(/\D/g, "").slice(0, 4))}
                 placeholder="Current PIN"
-                className="w-28 min-h-[38px] px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-mono text-center tracking-widest text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500"
+                className="w-28 min-h-[38px] px-3 rounded-xl bg-white/80 dark:bg-white/[0.06] border border-black/[0.09] dark:border-white/[0.12] text-xs font-mono text-center tracking-widest text-slate-900 dark:text-white focus:outline-none focus:border-[#3291FF]"
               />
               <input
                 type="password"
@@ -489,7 +484,7 @@ export function SettingsView() {
                 value={newPin}
                 onChange={(e) => setNewPin(e.target.value.replace(/\D/g, "").slice(0, 4))}
                 placeholder="New 4 digits"
-                className="w-28 min-h-[38px] px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-mono text-center tracking-widest text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500"
+                className="w-28 min-h-[38px] px-3 rounded-xl bg-white/80 dark:bg-white/[0.06] border border-black/[0.09] dark:border-white/[0.12] text-xs font-mono text-center tracking-widest text-slate-900 dark:text-white focus:outline-none focus:border-[#3291FF]"
               />
               <button
                 type="button"
@@ -525,7 +520,7 @@ export function SettingsView() {
                     setIsUpdatingPin(false);
                   }
                 }}
-                className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold cursor-pointer transition disabled:opacity-50"
+                className="min-h-[38px] px-4 py-1.5 rounded-full bg-[#0a6cff] hover:bg-[#005ae0] text-white text-xs font-semibold cursor-pointer transition disabled:opacity-50"
               >
                 {isUpdatingPin ? "Updating..." : "Update PIN"}
               </button>
@@ -538,7 +533,7 @@ export function SettingsView() {
           <button
             type="submit"
             disabled={isLoading}
-            className="w-full sm:w-auto py-3 px-6 rounded-2xl font-semibold text-sm text-white bg-indigo-600 hover:bg-indigo-500 shadow-lg shadow-indigo-600/30 flex items-center justify-center gap-2 transition disabled:opacity-50"
+            className="w-full sm:w-auto py-3 px-6 rounded-full font-semibold text-sm text-white bg-[#0a6cff] hover:bg-[#005ae0] shadow-sm flex items-center justify-center gap-2 transition disabled:opacity-50 cursor-pointer"
           >
             {isLoading ? (
               <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />

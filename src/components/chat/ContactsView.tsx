@@ -131,7 +131,7 @@ export function ContactsView({ onStartChat }: ContactsViewProps) {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2.5">
-            <UserCheck className="w-6 h-6 text-indigo-600 dark:text-indigo-400" />
+            <UserCheck className="w-6 h-6 text-[#0a6cff] dark:text-[#5aa9ff]" />
             <span>Contacts & Connections</span>
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Manage friends, requests, and direct connections</p>
@@ -140,7 +140,7 @@ export function ContactsView({ onStartChat }: ContactsViewProps) {
         <button
           type="button"
           onClick={() => setShowAddModal(true)}
-          className="px-4 py-2.5 rounded-full font-medium text-xs text-white bg-indigo-600 hover:bg-indigo-500 shadow-md shadow-indigo-600/30 flex items-center gap-2 transition self-start cursor-pointer"
+          className="px-4 py-2.5 rounded-full font-medium text-xs text-white bg-[#0a6cff] hover:bg-[#0058d6] shadow-md shadow-[#0a6cff]/25 flex items-center gap-2 transition self-start cursor-pointer"
         >
           <UserPlus className="w-4 h-4" />
           <span>Add Contact</span>
@@ -174,7 +174,7 @@ export function ContactsView({ onStartChat }: ContactsViewProps) {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Filter contacts..."
-              className="w-full bg-white/75 dark:bg-white/[0.07] border border-black/[0.08] dark:border-white/[0.12] backdrop-blur-md rounded-full py-2.5 pl-10 pr-4 text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/60"
+              className="w-full bg-white/75 dark:bg-white/[0.07] border border-black/[0.08] dark:border-white/[0.12] backdrop-blur-md rounded-full py-2.5 pl-10 pr-4 text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-[#3291FF]/60"
             />
           </div>
 
@@ -223,7 +223,7 @@ export function ContactsView({ onStartChat }: ContactsViewProps) {
                       <button
                         type="button"
                         onClick={() => onStartChat(u.id)}
-                        className="macos-glass-pill p-2 rounded-full text-indigo-600 dark:text-indigo-300 hover:bg-indigo-600 hover:text-white transition cursor-pointer"
+                        className="macos-glass-pill p-2 rounded-full text-[#0a6cff] dark:text-[#5aa9ff] hover:bg-[#0a6cff] hover:text-white transition cursor-pointer"
                         title="Open Chat"
                       >
                         <MessageSquare className="w-4 h-4" />
@@ -356,7 +356,7 @@ export function ContactsView({ onStartChat }: ContactsViewProps) {
             </div>
 
             {addStatus && (
-              <p className="text-xs text-indigo-600 dark:text-indigo-300 mb-3 bg-indigo-500/10 p-2.5 rounded-2xl border border-indigo-500/20">
+              <p className="text-xs text-[#0b3fb8] dark:text-[#5aa9ff] mb-3 bg-[#0a6cff]/10 p-2.5 rounded-2xl border border-[#0a6cff]/20">
                 {addStatus}
               </p>
             )}
@@ -372,13 +372,13 @@ export function ContactsView({ onStartChat }: ContactsViewProps) {
                   onChange={(e) => setNewUsername(e.target.value)}
                   placeholder="e.g. bob, charlie"
                   required
-                  className="w-full bg-white/75 dark:bg-white/[0.06] border border-black/[0.09] dark:border-white/[0.12] rounded-2xl py-2.5 px-3.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full bg-white/75 dark:bg-white/[0.06] border border-black/[0.09] dark:border-white/[0.12] rounded-2xl py-2.5 px-3.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#3291FF]"
                 />
               </div>
 
               <button
                 type="submit"
-                className="w-full py-2.5 rounded-full font-semibold text-xs text-white bg-indigo-600 hover:bg-indigo-500 transition cursor-pointer"
+                className="w-full py-2.5 rounded-full font-semibold text-xs text-white bg-[#0a6cff] hover:bg-[#0058d6] transition cursor-pointer"
               >
                 Send Request
               </button>

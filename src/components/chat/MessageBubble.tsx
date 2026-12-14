@@ -345,7 +345,7 @@ export function MessageBubble({
                     }}
                     className="w-full px-3 py-1.5 flex items-center gap-2 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] text-slate-700 dark:text-slate-200 cursor-pointer"
                   >
-                    <Edit2 className="w-3 h-3 text-indigo-500 dark:text-indigo-400" />
+                    <Edit2 className="w-3 h-3 text-[#0a6cff] dark:text-[#5aa9ff]" />
                     <span>Edit</span>
                   </button>
                 )}
@@ -426,7 +426,7 @@ export function MessageBubble({
             }}
             className={`absolute -left-9 top-1/2 z-10 w-7 h-7 rounded-full flex items-center justify-center pointer-events-none transition-colors ${
               dragX >= 36
-                ? "bg-indigo-600 text-white shadow-md shadow-indigo-600/40"
+                ? "bg-[#0a6cff] text-white shadow-md shadow-[#0a6cff]/40"
                 : "bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-200"
             }`}
           >
@@ -443,7 +443,7 @@ export function MessageBubble({
             }}
             className={`absolute -right-9 top-1/2 z-10 w-7 h-7 rounded-full flex items-center justify-center pointer-events-none transition-colors ${
               Math.abs(dragX) >= 36
-                ? "bg-indigo-600 text-white shadow-md shadow-indigo-600/40"
+                ? "bg-[#0a6cff] text-white shadow-md shadow-[#0a6cff]/40"
                 : "bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-200"
             }`}
           >
@@ -466,7 +466,7 @@ export function MessageBubble({
         >
           {/* Sender Name in Group (for non-me) */}
           {!isMine && isGroup && (
-            <span className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 mb-0.5 px-1">
+            <span className="text-[11px] font-semibold text-[#0a6cff] dark:text-[#5aa9ff] mb-0.5 px-1">
               {message.sender?.name || message.sender?.username}
             </span>
           )}
@@ -621,7 +621,7 @@ export function MessageBubble({
                           className={`flex-1 rounded-full transition-colors ${
                             isPlayed
                               ? isMine
-                                ? "bg-indigo-600 dark:bg-emerald-300"
+                                ? "bg-[#008069] dark:bg-[#25D366]"
                                 : "bg-[#25D366]"
                               : isMine
                               ? "bg-slate-400/50 dark:bg-white/30"
@@ -773,7 +773,7 @@ export function MessageBubble({
                 onClick={() => onReact(message.id, emoji)}
                 className={`px-2 py-0.5 rounded-full text-xs flex items-center gap-1 border transition-colors ${
                   data.hasReacted
-                    ? "bg-indigo-100 dark:bg-indigo-600/30 border-indigo-400 dark:border-indigo-500 text-indigo-700 dark:text-indigo-200"
+                    ? "bg-[#0a6cff]/12 dark:bg-[#3291FF]/25 border-[#0a6cff]/50 dark:border-[#3291FF] text-[#0b3fb8] dark:text-[#d6e9ff]"
                     : "bg-white dark:bg-slate-800/80 border-slate-200 dark:border-slate-700/60 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700/80"
                 }`}
                 title={data.names.join(", ")}

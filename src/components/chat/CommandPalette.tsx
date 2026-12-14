@@ -112,7 +112,7 @@ export function CommandPalette({ isOpen, onClose, onOpenNewChat }: CommandPalett
             className="w-full p-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-white/10 flex items-center justify-between text-slate-800 dark:text-slate-200 transition cursor-pointer"
           >
             <div className="flex items-center gap-2.5">
-              {theme === "dark" ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-indigo-500" />}
+              {theme === "dark" ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-[#0a6cff]" />}
               <span>Toggle theme ({theme === "dark" ? "Light" : "Dark"})</span>
             </div>
             <span className="text-[10px] text-slate-400">Theme</span>

@@ -78,7 +78,7 @@ export function MessageListSkeleton() {
             rounded="lg"
             className={`h-9 ${row.width} max-w-[75%] ${
               row.mine
-                ? "!bg-indigo-500/20 dark:!bg-emerald-900/40"
+                ? "!bg-[#0a6cff]/15 dark:!bg-emerald-900/40"
                 : "!bg-white/80 dark:!bg-slate-800/80"
             }`}
           />

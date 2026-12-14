@@ -43,7 +43,7 @@ export function InstallAppPrompt({
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0 flex-1">
-          <div className="size-9 rounded-xl bg-indigo-600/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+          <div className="size-9 rounded-xl bg-[#0a6cff]/12 text-[#0a6cff] dark:text-[#5aa9ff] flex items-center justify-center shrink-0">
             <Download className="w-4 h-4" aria-hidden="true" />
           </div>
           <div className="min-w-0">
@@ -62,7 +62,7 @@ export function InstallAppPrompt({
           <button
             type="button"
             onClick={handleInstallClick}
-            className="min-h-[34px] px-3 py-1 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition-colors cursor-pointer"
+            className="min-h-[34px] px-3.5 py-1 rounded-full bg-[#0a6cff] hover:bg-[#005ae0] text-white text-xs font-semibold transition-colors cursor-pointer"
           >
             Install
           </button>
@@ -88,7 +88,7 @@ export function InstallAppPrompt({
         <div className="text-[11px] text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 flex items-start gap-2 text-pretty">
           {platform === "ios" ? (
             <>
-              <Share className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" aria-hidden="true" />
+              <Share className="w-3.5 h-3.5 text-[#0a6cff] dark:text-[#5aa9ff] shrink-0 mt-0.5" aria-hidden="true" />
               <span>
                 In Safari, tap <strong>Share</strong> at the bottom and choose{" "}
                 <strong>Add to Home Screen</strong>.
@@ -96,7 +96,7 @@ export function InstallAppPrompt({
             </>
           ) : (
             <>
-              <MoreVertical className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" aria-hidden="true" />
+              <MoreVertical className="w-3.5 h-3.5 text-[#0a6cff] dark:text-[#5aa9ff] shrink-0 mt-0.5" aria-hidden="true" />
               <span>
                 Open your browser menu (<strong>⋮</strong>) and tap{" "}
                 <strong>Add to Home screen</strong> or <strong>Install app</strong>.
