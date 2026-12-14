@@ -4,13 +4,20 @@ import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { sendTestPushToUser } from "@/lib/webpush";
+import { isFcmEndpoint } from "@/lib/fcm";
+
+const endpointSchema = z
+  .string()
+  .min(10)
+  .max(2000)
+  .refine((val) => isFcmEndpoint(val) || /^https?:\/\/.+/i.test(val), "Invalid push endpoint");
 
 const subscribeSchema = z.object({
-  endpoint: z.string().url().max(2000),
-  previousEndpoint: z.string().url().max(2000).optional(),
+  endpoint: endpointSchema,
+  previousEndpoint: endpointSchema.optional(),
   keys: z.object({
-    p256dh: z.string().min(10).max(500),
-    auth: z.string().min(6).max(200),
+    p256dh: z.string().min(6).max(500),
+    auth: z.string().min(4).max(200),
   }),
 });
 

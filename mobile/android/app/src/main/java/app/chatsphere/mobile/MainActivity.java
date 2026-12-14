@@ -2,13 +2,12 @@ package app.chatsphere.mobile;
 
 import android.Manifest;
 import android.app.DownloadManager;
-import android.app.NotificationChannel;
-import android.app.NotificationManager;
-import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.media.MediaScannerConnection;
 import android.net.ConnectivityManager;
@@ -34,13 +33,14 @@ import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.browser.customtabs.CustomTabsIntent;
 import androidx.core.app.ActivityCompat;
-import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebViewClient;
+import com.google.firebase.FirebaseApp;
+import com.google.firebase.messaging.FirebaseMessaging;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.OutputStream;
@@ -50,22 +50,24 @@ import org.json.JSONObject;
 
 public class MainActivity extends BridgeActivity {
     private static final int REQUEST_POST_NOTIFICATIONS = 1001;
-    private static final String NOTIFICATION_CHANNEL_ID = "chatsphere_messages";
-    private static final String EXTRA_CONVERSATION_ID = "conversationId";
+    private static final String EXTRA_CONVERSATION_ID = ChatSphereNotificationHelper.EXTRA_CONVERSATION_ID;
     private static final String OFFLINE_ASSET_URL = "file:///android_asset/public/index.html";
-    private static final String FALLBACK_ORIGIN = "https://dosox.vercel.app";
+    private static final String FALLBACK_ORIGIN = ChatSphereNotificationHelper.DEFAULT_ORIGIN;
 
     private final ExecutorService ioExecutor = Executors.newSingleThreadExecutor();
     private String pendingConversationId = null;
     private String pendingAuthCode = null;
     private ConnectivityManager.NetworkCallback networkCallback = null;
+    private BroadcastReceiver fcmTokenReceiver = null;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        createNotificationChannel();
+        ChatSphereNotificationHelper.createChannel(this);
+        ChatSphereNotificationHelper.saveOrigin(this, getBaseOrigin());
         captureIntentExtras(getIntent());
+        registerFcmListenersAndFetchToken();
 
         WebView webView = getBridge() != null ? getBridge().getWebView() : null;
         if (webView != null && getBridge() != null) {
@@ -249,6 +251,12 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onDestroy() {
+        if (fcmTokenReceiver != null) {
+            try {
+                unregisterReceiver(fcmTokenReceiver);
+            } catch (Exception ignored) {}
+            fcmTokenReceiver = null;
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && networkCallback != null) {
             ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
             if (cm != null) {
@@ -362,12 +370,58 @@ public class MainActivity extends BridgeActivity {
 
     private void flushPendingConversationOpen(WebView webView) {
         if (pendingConversationId == null || pendingConversationId.isEmpty()) return;
-        String convJson = JSONObject.quote(pendingConversationId);
+        String convId = pendingConversationId;
         pendingConversationId = null;
+        ChatSphereNotificationHelper.clearConversation(this, convId);
+        String convJson = JSONObject.quote(convId);
         webView.post(() ->
             webView.evaluateJavascript(
                 "window.dispatchEvent(new CustomEvent('chatsphere:open_conversation',{detail:{conversationId:" +
                     convJson +
+                    "}}));",
+                null
+            )
+        );
+    }
+
+    private void registerFcmListenersAndFetchToken() {
+        fcmTokenReceiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                String token = intent.getStringExtra(ChatSphereNotificationHelper.EXTRA_FCM_TOKEN);
+                emitFcmTokenToWebView(token);
+            }
+        };
+        ContextCompat.registerReceiver(
+            this,
+            fcmTokenReceiver,
+            new IntentFilter(ChatSphereNotificationHelper.ACTION_FCM_TOKEN),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        );
+
+        try {
+            if (!FirebaseApp.getApps(this).isEmpty()) {
+                FirebaseMessaging.getInstance()
+                    .getToken()
+                    .addOnSuccessListener(token -> {
+                        if (token != null && !token.trim().isEmpty()) {
+                            ChatSphereNotificationHelper.saveFcmToken(MainActivity.this, token);
+                            emitFcmTokenToWebView(token);
+                        }
+                    });
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private void emitFcmTokenToWebView(String token) {
+        if (token == null || token.trim().isEmpty()) return;
+        WebView webView = getBridge() != null ? getBridge().getWebView() : null;
+        if (webView == null) return;
+        String tokenJson = JSONObject.quote(token.trim());
+        webView.post(() ->
+            webView.evaluateJavascript(
+                "window.dispatchEvent(new CustomEvent('chatsphere:fcm_token',{detail:{token:" +
+                    tokenJson +
                     "}}));",
                 null
             )
@@ -386,20 +440,6 @@ public class MainActivity extends BridgeActivity {
                 REQUEST_POST_NOTIFICATIONS
             );
         }
-    }
-
-    private void createNotificationChannel() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
-        NotificationManager manager = getSystemService(NotificationManager.class);
-        if (manager == null) return;
-        NotificationChannel channel = new NotificationChannel(
-            NOTIFICATION_CHANNEL_ID,
-            "Messages",
-            NotificationManager.IMPORTANCE_HIGH
-        );
-        channel.setDescription("Incoming ChatSphere messages and calls");
-        channel.enableVibration(true);
-        manager.createNotificationChannel(channel);
     }
 
     private void handleWebViewDownload(
@@ -523,13 +563,7 @@ public class MainActivity extends BridgeActivity {
     private class AndroidNotificationBridge {
         @JavascriptInterface
         public boolean hasPermission() {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true;
-            return (
-                ContextCompat.checkSelfPermission(
-                    MainActivity.this,
-                    Manifest.permission.POST_NOTIFICATIONS
-                ) == PackageManager.PERMISSION_GRANTED
-            );
+            return ChatSphereNotificationHelper.hasPermission(MainActivity.this);
         }
 
         @JavascriptInterface
@@ -538,52 +572,49 @@ public class MainActivity extends BridgeActivity {
         }
 
         @JavascriptInterface
+        public String getFcmToken() {
+            return ChatSphereNotificationHelper.getFcmToken(MainActivity.this);
+        }
+
+        @JavascriptInterface
         public void show(String title, String body, String conversationId) {
-            if (!hasPermission()) return;
-            NotificationManager manager = getSystemService(NotificationManager.class);
-            if (manager == null) return;
-
-            Intent tapIntent = new Intent(MainActivity.this, MainActivity.class);
-            tapIntent.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-            if (conversationId != null && !conversationId.trim().isEmpty()) {
-                tapIntent.putExtra(EXTRA_CONVERSATION_ID, conversationId.trim());
-            }
-
-            int notifId =
-                conversationId != null && !conversationId.trim().isEmpty()
-                    ? conversationId.trim().hashCode()
-                    : (int) (System.currentTimeMillis() & 0x7fffffff);
-
-            PendingIntent pendingIntent = PendingIntent.getActivity(
+            ChatSphereNotificationHelper.showStackedNotification(
                 MainActivity.this,
-                notifId,
-                tapIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                title,
+                title,
+                body,
+                body,
+                conversationId,
+                "",
+                "",
+                "",
+                getBaseOrigin()
             );
+        }
 
-            NotificationCompat.Builder builder = new NotificationCompat.Builder(
-                MainActivity.this,
-                NOTIFICATION_CHANNEL_ID
-            )
-                .setSmallIcon(R.mipmap.ic_launcher)
-                .setContentTitle(title != null && !title.isEmpty() ? title : "ChatSphere")
-                .setContentText(body != null ? body : "New message")
-                .setStyle(new NotificationCompat.BigTextStyle().bigText(body != null ? body : ""))
-                .setPriority(NotificationCompat.PRIORITY_HIGH)
-                .setDefaults(NotificationCompat.DEFAULT_ALL)
-                .setAutoCancel(true)
-                .setContentIntent(pendingIntent);
-
-            manager.notify(notifId, builder.build());
+        @JavascriptInterface
+        public void showRich(String payloadJson) {
+            if (payloadJson == null || payloadJson.trim().isEmpty()) return;
+            try {
+                JSONObject data = new JSONObject(payloadJson);
+                ChatSphereNotificationHelper.showStackedNotification(
+                    MainActivity.this,
+                    data.optString("title", "ChatSphere"),
+                    data.optString("baseTitle", ""),
+                    data.optString("lineText", ""),
+                    data.optString("body", "New message"),
+                    data.optString("conversationId", ""),
+                    data.optString("messageId", ""),
+                    data.optString("recipientId", ""),
+                    data.optString("readToken", ""),
+                    getBaseOrigin()
+                );
+            } catch (Exception ignored) {}
         }
 
         @JavascriptInterface
         public void clear(String conversationId) {
-            if (conversationId == null || conversationId.trim().isEmpty()) return;
-            NotificationManager manager = getSystemService(NotificationManager.class);
-            if (manager != null) {
-                manager.cancel(conversationId.trim().hashCode());
-            }
+            ChatSphereNotificationHelper.clearConversation(MainActivity.this, conversationId);
         }
     }
 

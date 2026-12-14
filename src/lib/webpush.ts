@@ -1,9 +1,15 @@
 import { generateVAPIDKeys, sendNotification, setVapidDetails } from "web-push";
 import { prisma } from "@/lib/prisma";
 import { formatPushPreview, isMutedUntilActive } from "@/lib/utils";
-import { signPushAckToken } from "@/lib/pushAck";
+import { signPushAckToken, signPushReadToken } from "@/lib/pushAck";
+import { extractFcmToken, isFcmEndpoint, sendFcmDataMessage } from "@/lib/fcm";
 
-export { signPushAckToken, verifyPushAckToken } from "@/lib/pushAck";
+export {
+  signPushAckToken,
+  verifyPushAckToken,
+  signPushReadToken,
+  verifyPushReadToken,
+} from "@/lib/pushAck";
 
 interface VapidConfig {
   publicKey: string;
@@ -76,6 +82,28 @@ async function dispatchPushToSubscriptions(
 
   await Promise.allSettled(
     subscriptions.map(async (sub) => {
+      if (isFcmEndpoint(sub.endpoint)) {
+        const fcmToken = extractFcmToken(sub.endpoint);
+        if (!fcmToken) {
+          staleIds.push(sub.id);
+          return;
+        }
+        try {
+          const res = await sendFcmDataMessage(fcmToken, payloadObj);
+          if (res.ok) {
+            sent += 1;
+          } else {
+            failed += 1;
+            if (res.removeToken) staleIds.push(sub.id);
+            else if (res.error) console.warn("FCM delivery warning:", res.error);
+          }
+        } catch (err: any) {
+          failed += 1;
+          console.error("FCM delivery error:", err?.message || err);
+        }
+        return;
+      }
+
       try {
         await sendNotification(
           {
@@ -180,14 +208,21 @@ export async function sendPushToConversationRecipients(params: {
     timestamp: Date.now(),
   };
 
+  const baseOrigin =
+    process.env.NEXTAUTH_URL && !process.env.NEXTAUTH_URL.includes("localhost")
+      ? process.env.NEXTAUTH_URL.replace(/\/$/, "")
+      : "https://dosox.vercel.app";
+
   const results = await Promise.all(
     recipientBuckets.map((bucket) =>
       dispatchPushToSubscriptions(
         bucket.subscriptions,
         {
           ...basePayload,
+          baseOrigin,
           recipientId: bucket.recipientId,
           ackToken: signPushAckToken(params.messageId, bucket.recipientId, vapid.privateKey),
+          readToken: signPushReadToken(params.conversationId, bucket.recipientId, vapid.privateKey),
         },
         vapid
       )

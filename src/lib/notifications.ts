@@ -17,7 +17,9 @@ interface AndroidNotificationBridge {
   hasPermission?: () => boolean;
   requestPermission?: () => void;
   show?: (title: string, body: string, conversationId: string) => void;
+  showRich?: (payloadJson: string) => void;
   clear?: (conversationId: string) => void;
+  getFcmToken?: () => string;
 }
 
 function getAndroidNotificationBridge(): AndroidNotificationBridge | null {
@@ -51,7 +53,9 @@ function withDeviceTagLock(tag: string, task: () => Promise<void>): Promise<void
 
 export async function hasActivePushSubscription(): Promise<boolean> {
   if (getAndroidNotificationBridge()) {
-    return getDeviceNotificationPermission() === "granted";
+    // Allow instant socket-driven tray notifications while APK is backgrounded in memory;
+    // ChatSphereNotificationHelper deduplicates by messageId across Socket and FCM pushes.
+    return false;
   }
   if (pushSubscriptionActive === true) return true;
   if (
@@ -262,12 +266,23 @@ export async function subscribeToDevicePush(forceSync = false): Promise<Notifica
 
 export async function unsubscribeFromDevicePush(): Promise<void> {
   pushSubscriptionActive = false;
-  if (typeof window === "undefined" || !("serviceWorker" in navigator)) return;
+  if (typeof window === "undefined") return;
+  let storedEndpoint: string | null = null;
   try {
+    storedEndpoint = localStorage.getItem(PUSH_ENDPOINT_STORAGE_KEY);
     localStorage.removeItem(PUSH_ENDPOINT_STORAGE_KEY);
     localStorage.removeItem(PUSH_SYNC_AT_KEY);
   } catch {}
   try {
+    if (storedEndpoint && storedEndpoint.startsWith("fcm://")) {
+      await fetch("/api/push/subscribe", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ endpoint: storedEndpoint }),
+      }).catch(() => {});
+      return;
+    }
+    if (!("serviceWorker" in navigator)) return;
     const registration = await registerNotificationServiceWorker();
     const subscription = await registration?.pushManager?.getSubscription();
     if (!subscription) return;
@@ -280,9 +295,55 @@ export async function unsubscribeFromDevicePush(): Promise<void> {
   } catch {}
 }
 
+async function syncAndroidFcmToken(rawToken?: string | null, forceSync = false): Promise<void> {
+  if (typeof window === "undefined") return;
+  const token = rawToken?.trim() || getAndroidNotificationBridge()?.getFcmToken?.()?.trim() || "";
+  if (!token) return;
+
+  const endpoint = `fcm://${token}`;
+  try {
+    const lastEndpoint = localStorage.getItem(PUSH_ENDPOINT_STORAGE_KEY);
+    const lastSyncAt = Number(localStorage.getItem(PUSH_SYNC_AT_KEY) || "0");
+    if (
+      !forceSync &&
+      lastEndpoint === endpoint &&
+      Number.isFinite(lastSyncAt) &&
+      Date.now() - lastSyncAt < PUSH_RESYNC_TTL_MS
+    ) {
+      return;
+    }
+
+    const prevEndpoint = lastEndpoint && lastEndpoint !== endpoint ? lastEndpoint : undefined;
+    const res = await fetch("/api/push/subscribe", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        endpoint,
+        ...(prevEndpoint ? { previousEndpoint: prevEndpoint } : {}),
+        keys: { p256dh: "fcm-native-android", auth: "fcm-v1" },
+      }),
+    });
+    if (res.ok) {
+      localStorage.setItem(PUSH_ENDPOINT_STORAGE_KEY, endpoint);
+      localStorage.setItem(PUSH_SYNC_AT_KEY, String(Date.now()));
+    }
+  } catch {}
+}
+
+let fcmListenerBound = false;
+
 export async function syncPushSubscriptionOnLoad(): Promise<void> {
   await registerNotificationServiceWorker();
-  if (getAndroidNotificationBridge()) {
+  const androidBridge = getAndroidNotificationBridge();
+  if (androidBridge) {
+    if (!fcmListenerBound && typeof window !== "undefined") {
+      fcmListenerBound = true;
+      window.addEventListener("chatsphere:fcm_token", (evt: Event) => {
+        const detailToken = (evt as CustomEvent<{ token?: string }>).detail?.token;
+        void syncAndroidFcmToken(detailToken, true);
+      });
+    }
+    await syncAndroidFcmToken(androidBridge.getFcmToken?.(), false);
     window.dispatchEvent(new CustomEvent("chatsphere:push_status"));
     return;
   }
@@ -389,7 +450,20 @@ export async function showDeviceNotification(params: {
     if (!androidBridge.hasPermission?.()) return;
     if (!claimNotificationSlot(recentNotificationKeys, dedupeKey)) return;
     try {
-      androidBridge.show?.(params.title, params.body, params.conversationId || "");
+      if (typeof androidBridge.showRich === "function") {
+        androidBridge.showRich(
+          JSON.stringify({
+            title: params.title,
+            baseTitle: params.baseTitle || params.title,
+            lineText: params.lineText || params.body,
+            body: params.body,
+            conversationId: params.conversationId || "",
+            messageId: params.messageId || "",
+          })
+        );
+      } else {
+        androidBridge.show?.(params.title, params.body, params.conversationId || "");
+      }
     } catch {}
     return;
   }

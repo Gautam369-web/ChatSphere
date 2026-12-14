@@ -433,6 +433,8 @@ self.addEventListener("push", (event) => {
         data: {
           url: data.url || "/chat",
           conversationId: convId,
+          recipientId: data.recipientId || null,
+          readToken: data.readToken || null,
           lines: nextLines,
           totalCount,
           seenIds,
@@ -470,10 +472,18 @@ self.addEventListener("notificationclick", (event) => {
 
   if (event.action === "mark_read") {
     if (conversationId) {
+      const recipientId = event.notification.data?.recipientId;
+      const readToken = event.notification.data?.readToken;
       event.waitUntil(
         fetch(`/api/conversations/${encodeURIComponent(conversationId)}/read`, {
           method: "POST",
           credentials: "include",
+          ...(recipientId && readToken
+            ? {
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ recipientId, readToken }),
+              }
+            : {}),
         }).catch(() => {})
       );
     }

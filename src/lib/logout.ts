@@ -5,7 +5,7 @@ import { resetSocket } from "@/hooks/useSocket";
 import { useChatStore } from "@/store/useChatStore";
 import { clearOfflinePinVerifiers } from "@/lib/offlinePin";
 import { clearOfflineUserData } from "@/lib/offlineDb";
-import { clearOfflineServiceWorkerCache } from "@/lib/notifications";
+import { clearOfflineServiceWorkerCache, unsubscribeFromDevicePush } from "@/lib/notifications";
 
 export const PASSCODE_UNLOCK_PREFIX = "chatsphere_pin_unlocked_";
 
@@ -53,6 +53,7 @@ export async function fastLogout(userId?: string) {
         }
       });
       await Promise.all([
+        unsubscribeFromDevicePush().catch(() => {}),
         clearOfflineUserData(userId).catch(() => {}),
         clearOfflineServiceWorkerCache().catch(() => {}),
       ]);

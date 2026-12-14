@@ -4,7 +4,13 @@ import sanitizeHtml from "sanitize-html";
 import { sendMessageSchema, editMessageSchema, MAX_TEXT_MESSAGE_LENGTH } from "../src/lib/validations/message.ts";
 import { sanitizeMessageText } from "../src/lib/sanitize.ts";
 import { createMessageId } from "../src/lib/utils.ts";
-import { signPushAckToken, verifyPushAckToken } from "../src/lib/pushAck.ts";
+import {
+  signPushAckToken,
+  verifyPushAckToken,
+  signPushReadToken,
+  verifyPushReadToken,
+} from "../src/lib/pushAck.ts";
+import { buildFcmEndpoint, extractFcmToken, isFcmEndpoint } from "../src/lib/fcm.ts";
 
 test("Messages - XSS sanitization strips dangerous tags and scripts", () => {
   const maliciousInput = "<script>alert('xss')</script>Hello <b>World</b><img src=x onerror=alert(1)>";
@@ -103,4 +109,20 @@ test("Messages - Web Push HMAC ack token verifies matching recipient and rejects
   assert.equal(verifyPushAckToken("msg_123", "user_mallory", token, "vapid-secret-xyz"), false);
   assert.equal(verifyPushAckToken("msg_other", "user_bob", token, "vapid-secret-xyz"), false);
   assert.equal(verifyPushAckToken("msg_123", "user_bob", "wrong_token", "vapid-secret-xyz"), false);
+});
+
+test("Messages - Read receipt HMAC token and FCM endpoint helpers isolate scopes cleanly", () => {
+  const readTok = signPushReadToken("conv_abc", "user_bob", "vapid-secret-xyz");
+  assert.equal(verifyPushReadToken("conv_abc", "user_bob", readTok, "vapid-secret-xyz"), true);
+  assert.equal(verifyPushReadToken("conv_abc", "user_mallory", readTok, "vapid-secret-xyz"), false);
+  // Delivery ACK token cannot be reused as a read-receipt token
+  const ackTok = signPushAckToken("conv_abc", "user_bob", "vapid-secret-xyz");
+  assert.equal(verifyPushReadToken("conv_abc", "user_bob", ackTok, "vapid-secret-xyz"), false);
+
+  const ep = buildFcmEndpoint("token_xyz_123");
+  assert.equal(ep, "fcm://token_xyz_123");
+  assert.equal(isFcmEndpoint(ep), true);
+  assert.equal(extractFcmToken(ep), "token_xyz_123");
+  assert.equal(isFcmEndpoint("https://fcm.googleapis.com/fcm/send/abc"), false);
+  assert.equal(extractFcmToken("https://fcm.googleapis.com/fcm/send/abc"), null);
 });

@@ -2,16 +2,30 @@ import { NextResponse, after } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { getVapidConfig, verifyPushReadToken } from "@/lib/webpush";
 import { notifySocketServer } from "@/lib/socketNotify";
 
 export async function POST(req: Request, context: { params: Promise<{ id: string }> }) {
+  const { id: conversationId } = await context.params;
   const session = await getServerSession(authOptions);
-  if (!session?.user?.id) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  let userId = session?.user?.id || null;
+
+  if (!userId) {
+    const body = (await req.json().catch(() => ({}))) as {
+      recipientId?: unknown;
+      readToken?: unknown;
+    };
+    if (typeof body?.recipientId === "string" && typeof body?.readToken === "string") {
+      const vapid = await getVapidConfig();
+      if (verifyPushReadToken(conversationId, body.recipientId, body.readToken, vapid.privateKey)) {
+        userId = body.recipientId;
+      }
+    }
   }
 
-  const { id: conversationId } = await context.params;
-  const userId = session.user.id;
+  if (!userId) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
 
   try {
     const now = new Date();

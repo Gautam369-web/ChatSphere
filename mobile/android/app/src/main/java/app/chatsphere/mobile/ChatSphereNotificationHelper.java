@@ -1,0 +1,299 @@
+package app.chatsphere.mobile;
+
+import android.Manifest;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Build;
+import androidx.core.app.NotificationCompat;
+import androidx.core.content.ContextCompat;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+final class ChatSphereNotificationHelper {
+    static final String NOTIFICATION_CHANNEL_ID = "chatsphere_messages";
+    static final String EXTRA_CONVERSATION_ID = "conversationId";
+    static final String ACTION_FCM_TOKEN = "app.chatsphere.mobile.FCM_TOKEN";
+    static final String EXTRA_FCM_TOKEN = "token";
+    static final String ACTION_MARK_READ = "app.chatsphere.mobile.ACTION_MARK_READ";
+    static final String EXTRA_RECIPIENT_ID = "recipientId";
+    static final String EXTRA_READ_TOKEN = "readToken";
+    static final String EXTRA_BASE_ORIGIN = "baseOrigin";
+    static final String DEFAULT_ORIGIN = "https://dosox.vercel.app";
+
+    private static final String PREFS_NAME = "chatsphere_notif_prefs";
+    private static final String KEY_FCM_TOKEN = "fcm_token";
+    private static final String KEY_BASE_ORIGIN = "base_origin";
+    private static final String KEY_SEEN_IDS = "seen_message_ids";
+    private static final String KEY_LINES_PREFIX = "lines_";
+    private static final String KEY_COUNT_PREFIX = "count_";
+    private static final int MAX_STACK_LINES = 6;
+    private static final int MAX_SEEN_IDS = 50;
+    private static final Object STACK_LOCK = new Object();
+
+    private ChatSphereNotificationHelper() {}
+
+    static void createChannel(Context context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
+        NotificationManager manager = context.getSystemService(NotificationManager.class);
+        if (manager == null) return;
+        NotificationChannel channel = new NotificationChannel(
+            NOTIFICATION_CHANNEL_ID,
+            "Messages",
+            NotificationManager.IMPORTANCE_HIGH
+        );
+        channel.setDescription("Incoming ChatSphere messages and calls");
+        channel.enableVibration(true);
+        channel.setLockscreenVisibility(NotificationCompat.VISIBILITY_PRIVATE);
+        manager.createNotificationChannel(channel);
+    }
+
+    static boolean hasPermission(Context context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true;
+        return (
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+        );
+    }
+
+    static void saveOrigin(Context context, String origin) {
+        if (origin == null || !origin.startsWith("https://")) return;
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_BASE_ORIGIN, origin)
+            .apply();
+    }
+
+    static String getSavedOrigin(Context context) {
+        String val = context
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_BASE_ORIGIN, DEFAULT_ORIGIN);
+        return (val != null && val.startsWith("https://")) ? val : DEFAULT_ORIGIN;
+    }
+
+    static void saveFcmToken(Context context, String token) {
+        if (token == null || token.trim().isEmpty()) return;
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_FCM_TOKEN, token.trim())
+            .apply();
+    }
+
+    static String getFcmToken(Context context) {
+        String token = context
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_FCM_TOKEN, "");
+        return token != null ? token : "";
+    }
+
+    static boolean showStackedNotification(
+        Context context,
+        String title,
+        String baseTitle,
+        String lineText,
+        String body,
+        String conversationId,
+        String messageId,
+        String recipientId,
+        String readToken,
+        String baseOrigin
+    ) {
+        if (!hasPermission(context)) return false;
+        createChannel(context);
+        NotificationManager manager = context.getSystemService(NotificationManager.class);
+        if (manager == null) return false;
+
+        String cleanConvId = conversationId != null ? conversationId.trim() : "";
+        String cleanMsgId = messageId != null ? messageId.trim() : "";
+        String cleanTitle = title != null && !title.isEmpty() ? title : "ChatSphere";
+        String cleanBaseTitle = baseTitle != null && !baseTitle.isEmpty() ? baseTitle : cleanTitle;
+        String cleanBody = body != null && !body.isEmpty() ? body : "New message";
+        String cleanLine = lineText != null && !lineText.isEmpty() ? lineText : cleanBody;
+
+        JSONArray linesToShow = new JSONArray();
+        int totalCount = 1;
+
+        synchronized (STACK_LOCK) {
+            SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            JSONArray seenIds = parseJsonArray(prefs.getString(KEY_SEEN_IDS, "[]"));
+            if (!cleanMsgId.isEmpty() && arrayContains(seenIds, cleanMsgId)) {
+                return false;
+            }
+            if (!cleanMsgId.isEmpty()) {
+                seenIds.put(cleanMsgId);
+                seenIds = tailJsonArray(seenIds, MAX_SEEN_IDS);
+            }
+
+            SharedPreferences.Editor editor = prefs.edit().putString(KEY_SEEN_IDS, seenIds.toString());
+
+            if (!cleanConvId.isEmpty()) {
+                JSONArray prevLines = parseJsonArray(
+                    prefs.getString(KEY_LINES_PREFIX + cleanConvId, "[]")
+                );
+                int prevCount = prefs.getInt(KEY_COUNT_PREFIX + cleanConvId, prevLines.length());
+                prevLines.put(cleanLine);
+                linesToShow = tailJsonArray(prevLines, MAX_STACK_LINES);
+                totalCount = prevCount + 1;
+                editor.putString(KEY_LINES_PREFIX + cleanConvId, linesToShow.toString());
+                editor.putInt(KEY_COUNT_PREFIX + cleanConvId, totalCount);
+            } else {
+                linesToShow.put(cleanLine);
+            }
+            editor.apply();
+        }
+
+        int notifId =
+            !cleanConvId.isEmpty()
+                ? cleanConvId.hashCode()
+                : (int) (System.currentTimeMillis() & 0x7fffffff);
+
+        Intent tapIntent = new Intent(context, MainActivity.class);
+        tapIntent.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        if (!cleanConvId.isEmpty()) {
+            tapIntent.putExtra(EXTRA_CONVERSATION_ID, cleanConvId);
+        }
+        PendingIntent contentIntent = PendingIntent.getActivity(
+            context,
+            notifId,
+            tapIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+
+        String displayTitle =
+            totalCount > 1 ? cleanBaseTitle + " (" + totalCount + " messages)" : cleanTitle;
+
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(
+            context,
+            NOTIFICATION_CHANNEL_ID
+        )
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle(displayTitle)
+            .setContentText(cleanBody)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
+            .setNumber(totalCount)
+            .setAutoCancel(true)
+            .setContentIntent(contentIntent);
+
+        if (totalCount > 1 && linesToShow.length() > 1) {
+            NotificationCompat.InboxStyle inbox = new NotificationCompat.InboxStyle()
+                .setBigContentTitle(displayTitle)
+                .setSummaryText(totalCount + " unread messages");
+            for (int i = 0; i < linesToShow.length(); i++) {
+                String line = linesToShow.optString(i, "");
+                if (!line.isEmpty()) inbox.addLine(line);
+            }
+            builder.setStyle(inbox);
+        } else {
+            builder.setStyle(new NotificationCompat.BigTextStyle().bigText(cleanBody));
+        }
+
+        if (!cleanConvId.isEmpty()) {
+            Intent readIntent = new Intent(context, NotificationActionReceiver.class);
+            readIntent.setAction(ACTION_MARK_READ);
+            readIntent.putExtra(EXTRA_CONVERSATION_ID, cleanConvId);
+            if (recipientId != null && !recipientId.isEmpty()) {
+                readIntent.putExtra(EXTRA_RECIPIENT_ID, recipientId);
+            }
+            if (readToken != null && !readToken.isEmpty()) {
+                readIntent.putExtra(EXTRA_READ_TOKEN, readToken);
+            }
+            String safeOrigin =
+                baseOrigin != null && baseOrigin.startsWith("https://")
+                    ? baseOrigin
+                    : getSavedOrigin(context);
+            readIntent.putExtra(EXTRA_BASE_ORIGIN, safeOrigin);
+
+            PendingIntent readPending = PendingIntent.getBroadcast(
+                context,
+                notifId ^ 0x13572468,
+                readIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+            );
+            builder.addAction(0, "Mark as read", readPending);
+        }
+
+        manager.notify(notifId, builder.build());
+        return true;
+    }
+
+    static void clearConversation(Context context, String conversationId) {
+        if (conversationId == null || conversationId.trim().isEmpty()) return;
+        String cleanConvId = conversationId.trim();
+        NotificationManager manager = context.getSystemService(NotificationManager.class);
+        if (manager != null) {
+            manager.cancel(cleanConvId.hashCode());
+        }
+        synchronized (STACK_LOCK) {
+            context
+                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .remove(KEY_LINES_PREFIX + cleanConvId)
+                .remove(KEY_COUNT_PREFIX + cleanConvId)
+                .apply();
+        }
+    }
+
+    static boolean postJsonBlocking(String urlString, JSONObject payload) {
+        if (urlString == null || !urlString.startsWith("https://") || payload == null) {
+            return false;
+        }
+        HttpURLConnection conn = null;
+        try {
+            URL url = new URL(urlString);
+            if (!"https".equalsIgnoreCase(url.getProtocol())) return false;
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setRequestMethod("POST");
+            conn.setConnectTimeout(6000);
+            conn.setReadTimeout(6000);
+            conn.setDoOutput(true);
+            conn.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
+
+            byte[] bytes = payload.toString().getBytes(StandardCharsets.UTF_8);
+            conn.setFixedLengthStreamingMode(bytes.length);
+            try (OutputStream out = conn.getOutputStream()) {
+                out.write(bytes);
+            }
+            int code = conn.getResponseCode();
+            return code >= 200 && code < 300;
+        } catch (Exception ignored) {
+            return false;
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
+
+    private static JSONArray parseJsonArray(String raw) {
+        try {
+            return new JSONArray(raw != null ? raw : "[]");
+        } catch (Exception ignored) {
+            return new JSONArray();
+        }
+    }
+
+    private static boolean arrayContains(JSONArray arr, String target) {
+        for (int i = 0; i < arr.length(); i++) {
+            if (target.equals(arr.optString(i, ""))) return true;
+        }
+        return false;
+    }
+
+    private static JSONArray tailJsonArray(JSONArray arr, int limit) {
+        if (arr.length() <= limit) return arr;
+        JSONArray trimmed = new JSONArray();
+        for (int i = arr.length() - limit; i < arr.length(); i++) {
+            trimmed.put(arr.optString(i, ""));
+        }
+        return trimmed;
+    }
+}
