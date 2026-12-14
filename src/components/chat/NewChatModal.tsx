@@ -4,6 +4,8 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { UserSummary } from "@/types";
 import { UserSearchSkeleton } from "@/components/ui/Skeleton";
+import { SurfaceCard } from "@/components/ui/SurfaceCard";
+import { AdaptiveGlassTabs } from "@/components/ui/AdaptiveGlass";
 import {
   X,
   Search,
@@ -128,46 +130,27 @@ export function NewChatModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
-      <div className="w-full max-w-md rounded-3xl bg-slate-900 border border-slate-800 shadow-2xl overflow-hidden flex flex-col max-h-[88dvh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs">
+      <SurfaceCard className="w-full max-w-md rounded-3xl overflow-hidden flex flex-col max-h-[88dvh]">
         {/* Modal Header */}
-        <div className="p-4 border-b border-slate-800 flex items-center justify-between">
-          <div className="flex items-center gap-1.5">
-            <button
-              onClick={() => setTab("code")}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
-                tab === "code"
-                  ? "bg-indigo-600 text-white shadow"
-                  : "text-slate-400 hover:text-white"
-              }`}
-            >
-              Direct ID
-            </button>
-            <button
-              onClick={() => setTab("direct")}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
-                tab === "direct"
-                  ? "bg-indigo-600 text-white shadow"
-                  : "text-slate-400 hover:text-white"
-              }`}
-            >
-              People
-            </button>
-            <button
-              onClick={() => setTab("group")}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
-                tab === "group"
-                  ? "bg-indigo-600 text-white shadow"
-                  : "text-slate-400 hover:text-white"
-              }`}
-            >
-              New Group
-            </button>
-          </div>
+        <div className="p-4 border-b border-slate-200/70 dark:border-white/10 flex items-center justify-between gap-2">
+          <AdaptiveGlassTabs
+            aria-label="New conversation type"
+            size="sm"
+            value={tab}
+            onValueChange={setTab}
+            highlightClassName="bg-[#D9FDD3] text-[#0B5D2E] dark:bg-[#103629] dark:text-[#25D366]"
+            options={[
+              { value: "code", label: "Direct ID" },
+              { value: "direct", label: "People" },
+              { value: "group", label: "New Group" },
+            ]}
+          />
 
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
+            aria-label="Close modal"
+            className="size-8 flex items-center justify-center rounded-full text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-white/10 transition cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -375,7 +358,7 @@ export function NewChatModal({
             </button>
           </form>
         )}
-      </div>
+      </SurfaceCard>
     </div>
   );
 }

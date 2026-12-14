@@ -13,6 +13,7 @@ import { requestAndEnableDeviceNotifications } from "@/lib/notifications";
 import { useChatStore } from "@/store/useChatStore";
 import { ConversationItem } from "@/types";
 import { InstallAppPrompt } from "@/components/ui/InstallAppPrompt";
+import { AdaptiveGlassTabs } from "@/components/ui/AdaptiveGlass";
 import {
   Search,
   Plus,
@@ -431,7 +432,7 @@ export function ConversationList({
               onClick={() => setShowDirectIdDrawer((v) => !v)}
               aria-expanded={showDirectIdDrawer}
               aria-label={`Direct ID ${myConnectCode}`}
-              className="min-h-[38px] px-3 rounded-full bg-white/75 dark:bg-white/10 backdrop-blur-xl border border-white/80 dark:border-white/15 shadow-xs flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-white hover:bg-white/95 dark:hover:bg-white/15 transition-colors cursor-pointer"
+              className="min-h-[38px] px-3 rounded-full macos-glass-pill flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-white transition-colors cursor-pointer"
               title="Tap to share or connect by Direct ID"
             >
               <KeyRound className="w-3.5 h-3.5 text-[#15803d] dark:text-[#25D366]" aria-hidden="true" />
@@ -444,7 +445,7 @@ export function ConversationList({
                 onClick={handleRefresh}
                 disabled={isRefreshing}
                 aria-label="Refresh conversations and messages"
-                className="size-10 rounded-full bg-white/75 dark:bg-white/10 backdrop-blur-xl border border-white/80 dark:border-white/15 text-slate-800 dark:text-white shadow-xs flex items-center justify-center hover:bg-white/95 dark:hover:bg-white/15 transition-colors active:scale-95 disabled:opacity-50 cursor-pointer"
+                className="size-10 rounded-full macos-glass-pill text-slate-800 dark:text-white flex items-center justify-center transition-colors active:scale-95 disabled:opacity-50 cursor-pointer"
                 title="Refresh messages and status"
               >
                 <RotateCw className={`w-4 h-4 ${isRefreshing ? "animate-spin text-[#25D366]" : ""}`} aria-hidden="true" />
@@ -564,7 +565,7 @@ export function ConversationList({
           )}
 
           {/* Glass Search Bar */}
-          <div className="relative flex items-center gap-2 rounded-full bg-white/80 dark:bg-white/[0.09] backdrop-blur-xl border border-slate-200/80 dark:border-white/10 px-3 min-h-[42px] shadow-xs focus-within:ring-2 focus-within:ring-[#25D366]/50 transition-shadow">
+          <div className="relative flex items-center gap-2 rounded-full macos-glass-pill px-3 min-h-[42px] focus-within:ring-2 focus-within:ring-[#25D366]/50 transition-shadow">
             <button
               type="button"
               onClick={() => onOpenCommandPalette?.()}
@@ -598,24 +599,21 @@ export function ConversationList({
             )}
           </div>
 
-          {/* Soft Filter Pills with Active WhatsApp Green */}
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar" role="tablist" aria-label="Conversation filters">
-            {(["all", "unread", "direct", "groups"] as const).map((filter) => (
-              <button
-                key={filter}
-                type="button"
-                role="tab"
-                aria-selected={activeFilter === filter}
-                onClick={() => setActiveFilter(filter)}
-                className={`min-h-[34px] px-3.5 py-1 rounded-full text-xs font-semibold capitalize transition-colors shrink-0 cursor-pointer ${
-                  activeFilter === filter
-                    ? "bg-[#D9FDD3] text-[#0B5D2E] dark:bg-[#103629] dark:text-[#25D366]"
-                    : "bg-slate-200/65 dark:bg-white/[0.08] text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/[0.14]"
-                }`}
-              >
-                {filter}
-              </button>
-            ))}
+          {/* Soft Filter Pills with Active WhatsApp Green & Adaptive Glass Lens */}
+          <div className="overflow-x-auto no-scrollbar pb-0.5">
+            <AdaptiveGlassTabs
+              aria-label="Conversation filters"
+              size="sm"
+              value={activeFilter}
+              onValueChange={setActiveFilter}
+              highlightClassName="bg-[#D9FDD3] text-[#0B5D2E] dark:bg-[#103629] dark:text-[#25D366]"
+              options={[
+                { value: "all", label: "All" },
+                { value: "unread", label: "Unread" },
+                { value: "direct", label: "Direct" },
+                { value: "groups", label: "Groups" },
+              ]}
+            />
           </div>
         </div>
       </div>

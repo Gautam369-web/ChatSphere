@@ -19,6 +19,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { GoogleButton } from "@/components/auth/GoogleButton";
+import { AdaptiveGlassCard } from "@/components/ui/AdaptiveGlass";
 import { clearPasscodeSessionLock } from "@/lib/logout";
 
 export default function RegisterPage() {
@@ -204,14 +205,17 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="min-h-dvh w-full flex items-center justify-center p-4 bg-slate-50 dark:bg-slate-950 transition-colors duration-200">
+    <div className="relative isolate min-h-dvh w-full flex items-center justify-center p-4 transition-colors duration-200 overflow-hidden">
+      <div className="liquid-backdrop">
+        <div className="liquid-backdrop-grid" />
+      </div>
       <motion.div
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.2 }}
-        className="w-full max-w-md"
+        className="w-full max-w-md relative z-10"
       >
-        <div className="bg-white dark:bg-slate-900 p-6 sm:p-8 rounded-3xl shadow-xl border border-slate-200/90 dark:border-slate-800">
+        <AdaptiveGlassCard tint={0.34} blur={2.5} className="p-6 sm:p-8 rounded-3xl">
           {/* Logo & Header */}
           <div className="flex flex-col items-center text-center mb-6">
             <img
@@ -479,7 +483,7 @@ export default function RegisterPage() {
               Sign In
             </Link>
           </p>
-        </div>
+        </AdaptiveGlassCard>
       </motion.div>
     </div>
   );

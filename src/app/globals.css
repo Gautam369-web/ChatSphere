@@ -1,8 +1,9 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+@config "../../tailwind.config.ts";
+@custom-variant dark (&:where(.dark, .dark *, [data-theme=dark], [data-theme=dark] *));
 
 :root {
+  --glass-surface: #f2f5f9;
   --background: 220 20% 98%;
   --foreground: 224 71.4% 4.1%;
   --card: 0 0% 100%;
@@ -26,6 +27,7 @@
 }
 
 .dark {
+  --glass-surface: #0b141a;
   --background: 228 15% 10%;
   --foreground: 210 20% 98%;
   --card: 228 18% 13%;
@@ -174,35 +176,138 @@ textarea {
   }
 }
 
-/* Glassmorphism utility classes */
+/* macOS Clear Liquid Glass + Adaptive Memory/Battery Performance Surfaces */
 .glass-panel {
-  background: rgba(255, 255, 255, 0.7);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.4);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0.46) 100%);
+  backdrop-filter: blur(12px) saturate(165%);
+  -webkit-backdrop-filter: blur(12px) saturate(165%);
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  box-shadow:
+    0 12px 32px rgba(15, 23, 42, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    inset 0 -1px 0 rgba(15, 23, 42, 0.04);
 }
 
 .dark .glass-panel {
-  background: rgba(22, 27, 34, 0.75);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: linear-gradient(155deg, rgba(26, 35, 48, 0.68) 0%, rgba(15, 23, 33, 0.56) 100%);
+  backdrop-filter: blur(12px) saturate(165%);
+  -webkit-backdrop-filter: blur(12px) saturate(165%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    0 16px 38px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
 
 .glass-dropdown {
-  background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.6);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  box-shadow:
+    0 14px 36px rgba(15, 23, 42, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
 }
 
 .dark .glass-dropdown {
-  background: rgba(19, 23, 31, 0.88);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+  background: rgba(19, 27, 36, 0.86);
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    0 14px 36px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.macos-glass-pill {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.76) 0%, rgba(255, 255, 255, 0.54) 100%);
+  backdrop-filter: blur(12px) saturate(170%);
+  -webkit-backdrop-filter: blur(12px) saturate(170%);
+  border: 1px solid rgba(255, 255, 255, 0.82);
+  box-shadow:
+    0 4px 16px rgba(15, 23, 42, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+}
+
+.dark .macos-glass-pill {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.05) 100%);
+  backdrop-filter: blur(12px) saturate(160%);
+  -webkit-backdrop-filter: blur(12px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    0 6px 20px rgba(0, 0, 0, 0.36),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+/* Subtle macOS refraction backdrop for Auth, Welcome Hero & Floating Chrome */
+.liquid-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 46% 62% at 12% 24%, rgba(37, 211, 102, 0.14), rgba(56, 189, 248, 0.1) 48%, transparent 78%),
+    radial-gradient(ellipse 68% 46% at 88% 12%, rgba(99, 102, 241, 0.1), rgba(16, 185, 129, 0.08) 45%, transparent 75%),
+    linear-gradient(180deg, #ffffff 0%, #f5f7fb 52%, #edf2f7 100%);
+}
+
+.dark .liquid-backdrop {
+  background:
+    radial-gradient(ellipse 46% 62% at 12% 24%, rgba(37, 211, 102, 0.16), rgba(56, 189, 248, 0.11) 48%, transparent 78%),
+    radial-gradient(ellipse 68% 46% at 88% 12%, rgba(99, 102, 241, 0.12), rgba(16, 185, 129, 0.08) 45%, transparent 75%),
+    linear-gradient(180deg, #0d1621 0%, #091018 52%, #070b11 100%);
+}
+
+.liquid-backdrop-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgba(15, 23, 42, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 23, 42, 0.045) 1px, transparent 1px),
+    linear-gradient(to right, rgba(15, 23, 42, 0.07) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 23, 42, 0.07) 1px, transparent 1px);
+  background-size: 48px 48px, 48px 48px, 240px 240px, 240px 240px;
+}
+
+.dark .liquid-backdrop-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.032) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.032) 1px, transparent 1px),
+    linear-gradient(to right, rgba(37, 211, 102, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(37, 211, 102, 0.05) 1px, transparent 1px);
+  background-size: 48px 48px, 48px 48px, 240px 240px, 240px 240px;
+}
+
+/* Keep focus rings clean around LiquidGlass hosts */
+[data-glass-host] input:focus,
+[data-glass-host] input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+/* Automatic battery & low-memory mobile protection: drops heavy backdrop-blur compositor passes */
+html[data-glass-tier="light"] .glass-panel,
+html[data-glass-tier="light"] .glass-dropdown,
+html[data-glass-tier="light"] .macos-glass-pill,
+html[data-glass-tier="light"] [class*="backdrop-blur"] {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html[data-glass-tier="light"] .macos-glass-pill {
+  background: rgba(255, 255, 255, 0.94);
+}
+
+html.dark[data-glass-tier="light"] .macos-glass-pill {
+  background: rgba(26, 35, 44, 0.95);
+}
+
+html[data-glass-tier="light"] .glass-panel {
+  background: rgba(255, 255, 255, 0.96);
+}
+
+html.dark[data-glass-tier="light"] .glass-panel {
+  background: rgba(24, 33, 41, 0.96);
 }
 
 /* WhatsApp Subtle Doodle Chat Wallpaper */

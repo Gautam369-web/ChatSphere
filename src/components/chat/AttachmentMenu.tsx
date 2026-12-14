@@ -97,9 +97,7 @@ export function AttachmentMenu({
         type="file"
         ref={folderInputRef}
         onChange={handleFolderSelected}
-        // @ts-expect-error webkitdirectory and directory are standard folder selection attributes
-        webkitdirectory=""
-        directory=""
+        {...({ webkitdirectory: "", directory: "" } as Record<string, string>)}
         multiple
         className="hidden"
       />

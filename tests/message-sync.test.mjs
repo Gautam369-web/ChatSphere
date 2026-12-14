@@ -17,6 +17,7 @@ import {
   enqueueOutboxEntry,
   removeOutboxEntry,
   shouldOfferAppUpdate,
+  resolveAdaptiveGlassProfile,
 } from "../src/lib/utils.ts";
 
 test("sync preserves unsent optimistic and newer real-time messages while deduplicating matched DB rows", () => {
@@ -327,5 +328,82 @@ test("shouldOfferAppUpdate handles waiting SW, build mismatches, dev skips, and 
       dismissedBuildId: "sw-waiting",
     }),
     false
+  );
+});
+
+test("resolveAdaptiveGlassProfile adapts glass tier cleanly for RAM, battery, motion, and device", () => {
+  // Desktop with generous RAM and plugged-in / healthy battery gets full macOS WebGL clear glass
+  assert.deepEqual(
+    resolveAdaptiveGlassProfile({
+      isDesktopWide: true,
+      hasFinePointer: true,
+      deviceMemoryGb: 8,
+      hardwareConcurrency: 8,
+      batteryLevel: 0.8,
+      batteryCharging: false,
+    }),
+    {
+      tier: "full",
+      enableWebGL: true,
+      enableLiveBackdrop: true,
+      blurPx: 14,
+      reason: "desktop-webgl",
+    }
+  );
+
+  // Mobile/touch device with healthy specs stays in lightweight frosted tier without WebGL
+  assert.equal(
+    resolveAdaptiveGlassProfile({
+      isDesktopWide: false,
+      hasFinePointer: false,
+      deviceMemoryGb: 6,
+      hardwareConcurrency: 6,
+      batteryLevel: 0.75,
+      batteryCharging: false,
+    }).tier,
+    "frosted"
+  );
+
+  // Low-RAM phone (<= 3GB) drops to zero-blur light tier for 60 FPS smoothness
+  assert.deepEqual(
+    resolveAdaptiveGlassProfile({
+      isDesktopWide: false,
+      hasFinePointer: false,
+      deviceMemoryGb: 2,
+      hardwareConcurrency: 4,
+      batteryLevel: 0.9,
+      batteryCharging: false,
+    }),
+    {
+      tier: "light",
+      enableWebGL: false,
+      enableLiveBackdrop: false,
+      blurPx: 0,
+      reason: "low-memory",
+    }
+  );
+
+  // Low battery while unplugged (<= 20%) drops to light tier, but charging restores capability
+  assert.equal(
+    resolveAdaptiveGlassProfile({
+      isDesktopWide: true,
+      hasFinePointer: true,
+      deviceMemoryGb: 16,
+      hardwareConcurrency: 8,
+      batteryLevel: 0.15,
+      batteryCharging: false,
+    }).reason,
+    "low-battery"
+  );
+  assert.equal(
+    resolveAdaptiveGlassProfile({
+      isDesktopWide: true,
+      hasFinePointer: true,
+      deviceMemoryGb: 16,
+      hardwareConcurrency: 8,
+      batteryLevel: 0.15,
+      batteryCharging: true,
+    }).tier,
+    "full"
   );
 });

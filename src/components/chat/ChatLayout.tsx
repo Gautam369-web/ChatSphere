@@ -13,6 +13,8 @@ import { MessageList } from "./MessageList";
 import { ChatInput } from "./ChatInput";
 import { MessageItem, UserSummary } from "@/types";
 import { MessageSquare, Sparkles, X, Bell, Forward, Copy, Trash2, Check, Search, Send, Users, WifiOff, RefreshCw } from "lucide-react";
+import { AdaptiveGlassCard } from "@/components/ui/AdaptiveGlass";
+import { SurfaceCard } from "@/components/ui/SurfaceCard";
 import {
   enqueueOutboxEntry,
   removeOutboxEntry,
@@ -1377,23 +1379,33 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
                 )}
               </>
             ) : (
-              <div className="flex-1 flex flex-col items-center justify-center text-center p-6 bg-slate-50 dark:bg-slate-950/70">
-                <img
-                  src="/icons/logo.png"
-                  alt="ChatSphere"
-                  className="size-16 object-contain mb-4 !outline-none"
-                />
-                <h3 className="text-xl font-bold text-slate-900 dark:text-white">Select a conversation</h3>
-                <p className="text-sm text-slate-600 dark:text-slate-400 mt-1 max-w-sm">
-                  Choose a chat from the sidebar or click the plus button to start a new direct message or group channel.
-                </p>
-                <button
-                  onClick={() => setIsNewChatModalOpen(true)}
-                  className="mt-5 px-5 py-2.5 rounded-full bg-[#25D366] hover:bg-[#1DAB61] text-[#042f1a] text-xs font-semibold shadow-xs transition-colors active:scale-95 flex items-center gap-2 cursor-pointer"
+              <div className="relative isolate flex-1 flex flex-col items-center justify-center text-center p-6 overflow-hidden">
+                <div className="liquid-backdrop">
+                  <div className="liquid-backdrop-grid" />
+                </div>
+                <AdaptiveGlassCard
+                  live
+                  tint={0.32}
+                  blur={2.5}
+                  className="relative z-10 w-full max-w-sm rounded-3xl p-7 flex flex-col items-center text-center"
                 >
-                  <Sparkles className="w-4 h-4" />
-                  <span>Start a New Chat</span>
-                </button>
+                  <img
+                    src="/icons/logo.png"
+                    alt="ChatSphere"
+                    className="size-16 object-contain mb-4 !outline-none"
+                  />
+                  <h3 className="text-xl font-bold text-slate-900 dark:text-white">Select a conversation</h3>
+                  <p className="text-sm text-slate-600 dark:text-slate-300 mt-1 max-w-sm">
+                    Choose a chat from the sidebar or click the plus button to start a new direct message or group channel.
+                  </p>
+                  <button
+                    onClick={() => setIsNewChatModalOpen(true)}
+                    className="mt-5 px-5 py-2.5 rounded-full bg-[#25D366] hover:bg-[#1DAB61] text-[#042f1a] text-xs font-semibold shadow-xs transition-colors active:scale-95 flex items-center gap-2 cursor-pointer"
+                  >
+                    <Sparkles className="w-4 h-4" />
+                    <span>Start a New Chat</span>
+                  </button>
+                </AdaptiveGlassCard>
               </div>
             )}
           </main>

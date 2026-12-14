@@ -171,7 +171,7 @@ export function SidebarNav({ currentTab, onTabChange, unreadTotal, isChatOpen }:
       {!isChatOpen && (
         <nav
           aria-label="Mobile navigation"
-          className="md:hidden fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 w-[calc(100%-1.5rem)] max-w-md rounded-full bg-white/85 dark:bg-[#1c1c1e]/85 border border-slate-200/80 dark:border-white/15 backdrop-blur-xl flex items-center justify-between gap-1 z-50 p-1.5 shadow-xl shadow-slate-900/10 dark:shadow-black/50 transition-colors duration-200"
+          className="md:hidden fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 w-[calc(100%-1.5rem)] max-w-md rounded-full macos-glass-pill flex items-center justify-between gap-1 z-50 p-1.5 transition-colors duration-200"
         >
           {/* Chats */}
           <button

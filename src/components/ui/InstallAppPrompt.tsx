@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { Download, Share, MoreVertical, X } from "lucide-react";
 import { useInstallPrompt } from "@/hooks/useInstallPrompt";
+import { SurfaceCard } from "@/components/ui/SurfaceCard";
 
 interface InstallAppPromptProps {
   dismissKey?: string;
@@ -37,8 +38,8 @@ export function InstallAppPrompt({
   };
 
   return (
-    <div
-      className={`rounded-2xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 p-2.5 sm:p-3 space-y-2 ${className}`}
+    <SurfaceCard
+      className={`rounded-2xl p-2.5 sm:p-3 space-y-2 ${className}`}
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0 flex-1">
@@ -104,6 +105,6 @@ export function InstallAppPrompt({
           )}
         </div>
       )}
-    </div>
+    </SurfaceCard>
   );
 }

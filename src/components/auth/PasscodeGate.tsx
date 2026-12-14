@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback, useRef } from "react";
 import { Lock, ShieldAlert, Eye, EyeOff, Delete, LogOut, ArrowRight } from "lucide-react";
 import { ChatLayout } from "@/components/chat/ChatLayout";
 import { PASSCODE_UNLOCK_PREFIX, fastLogout } from "@/lib/logout";
+import { AdaptiveGlassCard } from "@/components/ui/AdaptiveGlass";
 import { UserSummary } from "@/types";
 
 interface PasscodeGateProps {
@@ -204,8 +205,11 @@ export function PasscodeGate({ initialUser, hasPasscode }: PasscodeGateProps) {
   }
 
   return (
-    <div className="min-h-dvh w-full flex items-center justify-center p-4 bg-slate-50 dark:bg-[#0b141a] transition-colors">
-      <div className="w-full max-w-sm bg-white dark:bg-[#111b21] border border-slate-200/80 dark:border-slate-800 rounded-3xl p-6 shadow-2xl space-y-5">
+    <div className="relative isolate min-h-dvh w-full flex items-center justify-center p-4 transition-colors overflow-hidden">
+      <div className="liquid-backdrop">
+        <div className="liquid-backdrop-grid" />
+      </div>
+      <AdaptiveGlassCard tint={0.34} blur={2.5} className="w-full max-w-sm rounded-3xl p-6 space-y-5 relative z-10">
         {/* User & Brand Header */}
         <div className="flex flex-col items-center text-center gap-2">
           <div className="relative">
@@ -295,8 +299,8 @@ export function PasscodeGate({ initialUser, hasPasscode }: PasscodeGateProps) {
                   onClick={() => handleKeyPress(key)}
                   className={`min-h-[50px] rounded-2xl font-semibold text-base transition active:scale-95 flex items-center justify-center cursor-pointer disabled:opacity-50 ${
                     key === "C" || key === "DEL"
-                      ? "bg-slate-100 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 text-xs hover:bg-slate-200 dark:hover:bg-slate-700"
-                      : "bg-slate-100/80 dark:bg-slate-800/50 hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-900 dark:text-white"
+                      ? "bg-slate-100/80 dark:bg-white/[0.06] text-slate-600 dark:text-slate-300 text-xs hover:bg-slate-200/80 dark:hover:bg-white/10"
+                      : "macos-glass-pill text-slate-900 dark:text-white"
                   }`}
                 >
                   {key === "DEL" ? <Delete className="w-5 h-5" /> : key}
@@ -372,7 +376,7 @@ export function PasscodeGate({ initialUser, hasPasscode }: PasscodeGateProps) {
             <span>Sign out / Switch account</span>
           </button>
         </div>
-      </div>
+      </AdaptiveGlassCard>
     </div>
   );
 }

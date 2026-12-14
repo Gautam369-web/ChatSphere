@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { RefreshCw, Sparkles, X } from "lucide-react";
+import { SurfaceCard } from "@/components/ui/SurfaceCard";
 import { registerNotificationServiceWorker } from "@/lib/notifications";
 import { shouldOfferAppUpdate } from "@/lib/utils";
 
@@ -244,7 +245,7 @@ export function AppUpdatePrompt() {
       aria-live="polite"
       className="fixed top-[max(0.75rem,env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-[120] w-[calc(100%-1.5rem)] max-w-md animate-in slide-in-from-top-3 fade-in duration-200"
     >
-      <div className="rounded-2xl bg-white/95 dark:bg-[#1f2c34]/95 backdrop-blur-xl border border-slate-200/90 dark:border-white/15 shadow-2xl shadow-black/20 p-3 flex items-center justify-between gap-2.5">
+      <SurfaceCard className="rounded-2xl p-3 flex items-center justify-between gap-2.5">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="size-9 rounded-xl bg-[#25D366]/15 text-[#15803d] dark:text-[#25D366] flex items-center justify-center shrink-0">
             <Sparkles className="w-4 h-4" aria-hidden="true" />
@@ -289,7 +290,7 @@ export function AppUpdatePrompt() {
             <X className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
         </div>
-      </div>
+      </SurfaceCard>
     </div>
   );
 }

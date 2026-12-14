@@ -529,3 +529,130 @@ export function shouldOfferAppUpdate(params: {
 
   return dismissedId !== serverId;
 }
+
+
+export type GlassTier = "full" | "frosted" | "light";
+export type GlassAdaptationReason =
+  | "desktop-webgl"
+  | "mobile-device"
+  | "low-memory"
+  | "low-battery"
+  | "save-data"
+  | "reduced-motion";
+
+export interface AdaptiveGlassSignals {
+  isDesktopWide: boolean;
+  hasFinePointer: boolean;
+  reducedMotion?: boolean;
+  saveData?: boolean;
+  deviceMemoryGb?: number | null;
+  hardwareConcurrency?: number | null;
+  batteryLevel?: number | null;
+  batteryCharging?: boolean | null;
+}
+
+export interface AdaptiveGlassProfile {
+  tier: GlassTier;
+  enableWebGL: boolean;
+  enableLiveBackdrop: boolean;
+  blurPx: number;
+  reason: GlassAdaptationReason;
+}
+
+export function resolveAdaptiveGlassProfile(
+  signals: AdaptiveGlassSignals
+): AdaptiveGlassProfile {
+  if (signals.reducedMotion) {
+    return {
+      tier: "light",
+      enableWebGL: false,
+      enableLiveBackdrop: false,
+      blurPx: 0,
+      reason: "reduced-motion",
+    };
+  }
+
+  if (signals.saveData) {
+    return {
+      tier: "light",
+      enableWebGL: false,
+      enableLiveBackdrop: false,
+      blurPx: 0,
+      reason: "save-data",
+    };
+  }
+
+  const batteryLevel =
+    typeof signals.batteryLevel === "number" && Number.isFinite(signals.batteryLevel)
+      ? signals.batteryLevel
+      : null;
+  const unplugged = signals.batteryCharging === false;
+
+  if (unplugged && batteryLevel !== null && batteryLevel <= 0.2) {
+    return {
+      tier: "light",
+      enableWebGL: false,
+      enableLiveBackdrop: false,
+      blurPx: 0,
+      reason: "low-battery",
+    };
+  }
+
+  const mem =
+    typeof signals.deviceMemoryGb === "number" && Number.isFinite(signals.deviceMemoryGb)
+      ? signals.deviceMemoryGb
+      : null;
+  const cores =
+    typeof signals.hardwareConcurrency === "number" &&
+    Number.isFinite(signals.hardwareConcurrency)
+      ? signals.hardwareConcurrency
+      : null;
+
+  if ((mem !== null && mem <= 3) || (cores !== null && cores <= 2)) {
+    return {
+      tier: "light",
+      enableWebGL: false,
+      enableLiveBackdrop: false,
+      blurPx: 0,
+      reason: "low-memory",
+    };
+  }
+
+  if (!signals.isDesktopWide || !signals.hasFinePointer) {
+    return {
+      tier: "frosted",
+      enableWebGL: false,
+      enableLiveBackdrop: false,
+      blurPx: 10,
+      reason: "mobile-device",
+    };
+  }
+
+  if (unplugged && batteryLevel !== null && batteryLevel <= 0.35) {
+    return {
+      tier: "frosted",
+      enableWebGL: false,
+      enableLiveBackdrop: false,
+      blurPx: 12,
+      reason: "low-battery",
+    };
+  }
+
+  if (mem !== null && mem <= 4) {
+    return {
+      tier: "frosted",
+      enableWebGL: false,
+      enableLiveBackdrop: false,
+      blurPx: 12,
+      reason: "low-memory",
+    };
+  }
+
+  return {
+    tier: "full",
+    enableWebGL: true,
+    enableLiveBackdrop: true,
+    blurPx: 14,
+    reason: "desktop-webgl",
+  };
+}

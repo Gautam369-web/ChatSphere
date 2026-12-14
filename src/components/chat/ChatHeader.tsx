@@ -6,6 +6,7 @@ import { useSession } from "next-auth/react";
 import { formatLastSeen } from "@/lib/utils";
 import { useChatStore } from "@/store/useChatStore";
 import { useSocket } from "@/hooks/useSocket";
+import { AdaptiveGlassButtonGroup, AdaptiveGlassButtonGroupItem } from "@/components/ui/AdaptiveGlass";
 import { ConversationItem } from "@/types";
 import {
   Phone,
@@ -239,7 +240,7 @@ export function ChatHeader({
 
   return (
     <>
-    <header className="h-16 px-2.5 sm:px-4 border-b border-slate-200/80 dark:border-white/10 bg-white/85 dark:bg-[#0b141a]/85 backdrop-blur-xl flex items-center justify-between gap-1 z-30 shrink-0 sticky top-0 w-full transition-colors duration-200">
+    <header className="h-16 px-2.5 sm:px-4 border-b border-slate-200/70 dark:border-white/10 glass-panel rounded-none flex items-center justify-between gap-1 z-30 shrink-0 sticky top-0 w-full transition-colors duration-200">
       <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 flex-1 mr-1">
         {/* Mobile Back Button */}
         {onBackMobile && (
@@ -306,33 +307,29 @@ export function ChatHeader({
           disabled={isRefreshing}
           aria-label="Refresh messages and status"
           title="Refresh Messages & Status"
-          className="size-9 flex items-center justify-center rounded-full bg-slate-100/80 dark:bg-white/[0.08] text-slate-600 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white hover:bg-slate-200/80 dark:hover:bg-white/[0.14] active:scale-95 transition-colors disabled:opacity-50 cursor-pointer"
+          className="size-9 flex items-center justify-center rounded-full macos-glass-pill text-slate-600 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white active:scale-95 transition-colors disabled:opacity-50 cursor-pointer"
         >
           <RotateCw className={`w-4 h-4 ${isRefreshing ? "animate-spin text-[#25D366]" : ""}`} aria-hidden="true" />
         </button>
 
         {/* 1-to-1 Calls */}
         {!conversation.isGroup && otherUser && (
-          <>
-            <button
-              type="button"
+          <AdaptiveGlassButtonGroup size="sm" aria-label="Call controls">
+            <AdaptiveGlassButtonGroupItem
               onClick={() => onInitiateCall("audio")}
               aria-label={`Voice call ${title}`}
               title="Voice Call"
-              className="size-9 flex items-center justify-center rounded-full bg-slate-100/80 dark:bg-white/[0.08] text-slate-600 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white hover:bg-slate-200/80 dark:hover:bg-white/[0.14] active:scale-95 transition-colors cursor-pointer"
             >
               <Phone className="w-4 h-4" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
+            </AdaptiveGlassButtonGroupItem>
+            <AdaptiveGlassButtonGroupItem
               onClick={() => onInitiateCall("video")}
               aria-label={`Video call ${title}`}
               title="Video Call"
-              className="size-9 flex items-center justify-center rounded-full bg-slate-100/80 dark:bg-white/[0.08] text-slate-600 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white hover:bg-slate-200/80 dark:hover:bg-white/[0.14] active:scale-95 transition-colors cursor-pointer"
             >
               <Video className="w-4 h-4" aria-hidden="true" />
-            </button>
-          </>
+            </AdaptiveGlassButtonGroupItem>
+          </AdaptiveGlassButtonGroup>
         )}
 
         {/* WhatsApp-Style 3-Dots More Options Menu */}

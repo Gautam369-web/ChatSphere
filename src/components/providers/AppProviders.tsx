@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ThemeProvider, useTheme } from "./ThemeProvider";
 import { registerNotificationServiceWorker } from "@/lib/notifications";
 import { AppUpdatePrompt } from "@/components/ui/AppUpdatePrompt";
+import { useAdaptiveGlass } from "@/lib/useDesktopGlass";
 
 export { useTheme };
 
@@ -21,6 +22,8 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
         },
       })
   );
+
+  useAdaptiveGlass();
 
   useEffect(() => {
     registerNotificationServiceWorker().catch(() => {});

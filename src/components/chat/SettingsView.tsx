@@ -13,6 +13,8 @@ import {
 } from "@/lib/notifications";
 import { SettingsSkeleton } from "@/components/ui/Skeleton";
 import { InstallAppPrompt } from "@/components/ui/InstallAppPrompt";
+import { SurfaceCard } from "@/components/ui/SurfaceCard";
+import { useAdaptiveGlass } from "@/lib/useDesktopGlass";
 import {
   User,
   Moon,
@@ -31,6 +33,7 @@ import {
 export function SettingsView() {
   const { data: session, update } = useSession();
   const { theme, setTheme } = useTheme();
+  const adaptiveGlass = useAdaptiveGlass();
 
   const [formData, setFormData] = useState({
     name: "",
@@ -197,7 +200,7 @@ export function SettingsView() {
       ) : (
       <form onSubmit={handleSubmit} className="space-y-6">
         {/* Profile Details Card */}
-        <div className="p-6 rounded-3xl bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+        <SurfaceCard className="p-6 rounded-3xl space-y-4">
           <h2 className="text-sm font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 flex items-center gap-2">
             <User className="w-4 h-4" />
             <span>Public Profile</span>
@@ -267,10 +270,10 @@ export function SettingsView() {
               />
             </div>
           </div>
-        </div>
+        </SurfaceCard>
 
         {/* Theme & Display Section */}
-        <div className="p-6 rounded-3xl bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+        <SurfaceCard className="p-6 rounded-3xl space-y-4">
           <h2 className="text-sm font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 flex items-center gap-2">
             <Sun className="w-4 h-4" />
             <span>Appearance & Theme</span>
@@ -289,10 +292,10 @@ export function SettingsView() {
                   key={t.id}
                   type="button"
                   onClick={() => setTheme(t.id as any)}
-                  className={`p-3.5 rounded-2xl border flex flex-col items-center gap-2 transition ${
+                  className={`p-3.5 rounded-2xl border flex flex-col items-center gap-2 transition cursor-pointer ${
                     isSelected
                       ? "bg-indigo-50 dark:bg-indigo-600/20 border-indigo-500 text-indigo-600 dark:text-indigo-300 shadow-sm"
-                      : "bg-slate-50 dark:bg-slate-950/60 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                      : "bg-slate-50/80 dark:bg-slate-950/60 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                   }`}
                 >
                   <Icon className="w-5 h-5" />
@@ -301,10 +304,57 @@ export function SettingsView() {
               );
             })}
           </div>
-        </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl bg-slate-50/70 dark:bg-slate-950/50 border border-slate-200/80 dark:border-white/10 text-xs">
+            <div className="min-w-0">
+              <p className="font-semibold text-slate-800 dark:text-slate-200">
+                macOS Clear Liquid Glass
+              </p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                {adaptiveGlass.tier === "full"
+                  ? "Full WebGL2 optical glass enabled for your display"
+                  : adaptiveGlass.reason === "low-battery"
+                  ? "Low battery detected — adapted glass to save battery"
+                  : adaptiveGlass.reason === "low-memory"
+                  ? "Low device memory detected — running 60 FPS lightweight mode"
+                  : adaptiveGlass.reason === "reduced-motion"
+                  ? "Reduced motion enabled — static clear surface active"
+                  : "Mobile frosted clear glass mode active"}
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0 font-mono text-[11px]">
+              {adaptiveGlass.memoryGb !== null && (
+                <span className="px-2 py-0.5 rounded-full bg-white/80 dark:bg-white/10 border border-slate-200/80 dark:border-white/10">
+                  {adaptiveGlass.memoryGb}GB RAM
+                </span>
+              )}
+              {adaptiveGlass.batteryLevel !== null && (
+                <span className="px-2 py-0.5 rounded-full bg-white/80 dark:bg-white/10 border border-slate-200/80 dark:border-white/10">
+                  {Math.round(adaptiveGlass.batteryLevel * 100)}%
+                  {adaptiveGlass.batteryCharging ? " ⚡" : ""}
+                </span>
+              )}
+              <span
+                className={`px-2 py-0.5 rounded-full font-semibold ${
+                  adaptiveGlass.tier === "full"
+                    ? "bg-[#25D366]/15 text-[#15803d] dark:text-[#25D366]"
+                    : adaptiveGlass.tier === "frosted"
+                    ? "bg-indigo-500/15 text-indigo-600 dark:text-indigo-300"
+                    : "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                }`}
+              >
+                {adaptiveGlass.tier === "full"
+                  ? "WebGL Clear"
+                  : adaptiveGlass.tier === "frosted"
+                  ? "Frosted"
+                  : "Eco Mode"}
+              </span>
+            </div>
+          </div>
+        </SurfaceCard>
 
         {/* Privacy & Security Section */}
-        <div className="p-6 rounded-3xl bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+        <SurfaceCard className="p-6 rounded-3xl space-y-4">
           <h2 className="text-sm font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 flex items-center gap-2">
             <Shield className="w-4 h-4" />
             <span>Notifications &amp; Privacy</span>
@@ -477,7 +527,7 @@ export function SettingsView() {
               </button>
             </div>
           </div>
-        </div>
+        </SurfaceCard>
 
         {/* Save Preferences Button */}
         <div className="flex justify-end">
