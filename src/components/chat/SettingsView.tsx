@@ -319,7 +319,7 @@ export function SettingsView() {
                   ? "Low device memory detected — running 60 FPS lightweight mode"
                   : adaptiveGlass.reason === "reduced-motion"
                   ? "Reduced motion enabled — static clear surface active"
-                  : "Mobile frosted clear glass mode active"}
+                  : "Mobile Liquid Glass active on bottom dock + frosted surfaces"}
               </p>
             </div>
             <div className="flex items-center gap-1.5 shrink-0 font-mono text-[11px]">

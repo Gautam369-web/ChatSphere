@@ -18,6 +18,7 @@ import {
   removeOutboxEntry,
   shouldOfferAppUpdate,
   resolveAdaptiveGlassProfile,
+  canUseInteractiveWebGLLens,
 } from "../src/lib/utils.ts";
 
 test("sync preserves unsent optimistic and newer real-time messages while deduplicating matched DB rows", () => {
@@ -406,4 +407,7 @@ test("resolveAdaptiveGlassProfile adapts glass tier cleanly for RAM, battery, mo
     }).tier,
     "full"
   );
+  assert.equal(canUseInteractiveWebGLLens({ tier: "full" }), true);
+  assert.equal(canUseInteractiveWebGLLens({ tier: "frosted" }), true);
+  assert.equal(canUseInteractiveWebGLLens({ tier: "light" }), false);
 });

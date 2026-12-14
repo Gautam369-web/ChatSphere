@@ -18,6 +18,8 @@ interface NavigatorWithCapabilities extends Navigator {
 }
 
 export interface AdaptiveGlassState extends AdaptiveGlassProfile {
+  ready: boolean;
+  isMobileViewport: boolean;
   memoryGb: number | null;
   cpuCores: number | null;
   batteryLevel: number | null;
@@ -25,6 +27,8 @@ export interface AdaptiveGlassState extends AdaptiveGlassProfile {
 }
 
 const DEFAULT_SSR_STATE: AdaptiveGlassState = {
+  ready: false,
+  isMobileViewport: false,
   tier: "frosted",
   enableWebGL: false,
   enableLiveBackdrop: false,
@@ -66,8 +70,9 @@ function startCapabilityWatchers() {
     const batteryLevel = batteryRef ? batteryRef.level : null;
     const batteryCharging = batteryRef ? batteryRef.charging : null;
 
+    const isDesktopWide = window.innerWidth >= 768;
     const profile = resolveAdaptiveGlassProfile({
-      isDesktopWide: window.innerWidth >= 768,
+      isDesktopWide,
       hasFinePointer: window.matchMedia("(pointer: fine)").matches,
       reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
       saveData,
@@ -79,6 +84,8 @@ function startCapabilityWatchers() {
 
     publish({
       ...profile,
+      ready: true,
+      isMobileViewport: !isDesktopWide,
       memoryGb,
       cpuCores,
       batteryLevel,

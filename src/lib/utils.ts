@@ -656,3 +656,10 @@ export function resolveAdaptiveGlassProfile(
     reason: "desktop-webgl",
   };
 }
+
+
+export function canUseInteractiveWebGLLens(
+  profile: Pick<AdaptiveGlassProfile, "tier">
+): boolean {
+  return profile.tier !== "light";
+}
