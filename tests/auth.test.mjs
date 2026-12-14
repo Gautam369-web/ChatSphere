@@ -2,6 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import bcrypt from "bcryptjs";
 import { registerSchema, loginSchema, passcodeActionSchema } from "../src/lib/validations/auth.ts";
+import {
+  buildMobileAuthIdentifier,
+  buildMobileDeepLink,
+  extractUserIdFromMobileIdentifier,
+  generateMobileAuthCode,
+  isValidMobileAuthCode,
+} from "../src/lib/mobileAuth.ts";
 
 test("Auth Validation - Register schema requires valid fields", () => {
   // Valid registration
@@ -79,4 +86,21 @@ test("Auth Validation - 4-digit passcode verify and setup schemas", () => {
   assert.equal(passcodeActionSchema.safeParse({ action: "verify", passcode: "123" }).success, false);
   assert.equal(passcodeActionSchema.safeParse({ action: "verify", passcode: "12345" }).success, false);
   assert.equal(passcodeActionSchema.safeParse({ action: "verify", passcode: "abcd" }).success, false);
+});
+
+test("Mobile Auth Handoff - generates valid single-use hex codes, identifiers, and deep links", () => {
+  const code = generateMobileAuthCode();
+  assert.equal(isValidMobileAuthCode(code), true);
+  assert.equal(code.length, 64);
+
+  assert.equal(isValidMobileAuthCode("not-hex"), false);
+  assert.equal(isValidMobileAuthCode("a".repeat(63)), false);
+  assert.equal(isValidMobileAuthCode(null), false);
+
+  const identifier = buildMobileAuthIdentifier("user_123");
+  assert.equal(identifier, "mobile-google:user_123");
+  assert.equal(extractUserIdFromMobileIdentifier(identifier), "user_123");
+  assert.equal(extractUserIdFromMobileIdentifier("other:user_123"), null);
+
+  assert.equal(buildMobileDeepLink(code), `chatsphere://auth?code=${code}`);
 });

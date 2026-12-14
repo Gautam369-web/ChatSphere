@@ -5,6 +5,10 @@ import { PrismaAdapter } from "@next-auth/prisma-adapter";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { sendLoginAlertEmail } from "@/lib/email";
+import {
+  extractUserIdFromMobileIdentifier,
+  isValidMobileAuthCode,
+} from "@/lib/mobileAuth";
 
 export const authOptions: NextAuthOptions = {
   adapter: PrismaAdapter(prisma),
@@ -87,6 +91,57 @@ export const authOptions: NextAuthOptions = {
         };
       },
     }),
+    CredentialsProvider({
+      id: "mobile-handoff",
+      name: "MobileHandoff",
+      credentials: {
+        code: { label: "Code", type: "text" },
+      },
+      async authorize(credentials) {
+        const rawCode = credentials?.code?.trim();
+        if (!isValidMobileAuthCode(rawCode)) {
+          throw new Error("Invalid or expired Google sign-in code");
+        }
+
+        const record = await prisma.verificationToken.findUnique({
+          where: { token: rawCode },
+        });
+        const now = new Date();
+        const userId = extractUserIdFromMobileIdentifier(record?.identifier);
+        if (!record || !userId || record.expires <= now) {
+          throw new Error("Google sign-in session expired. Please try again.");
+        }
+
+        // Atomic single-use claim so the code cannot be replayed
+        const claimed = await prisma.verificationToken.deleteMany({
+          where: {
+            token: rawCode,
+            identifier: record.identifier,
+            expires: { gt: now },
+          },
+        });
+        if (claimed.count !== 1) {
+          throw new Error("Google sign-in code was already used.");
+        }
+
+        const user = await prisma.user.findUnique({
+          where: { id: userId },
+        });
+        if (!user) {
+          throw new Error("Account not found");
+        }
+
+        return {
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          username: user.username || user.email.split("@")[0],
+          connectCode: user.connectCode || Math.floor(10000 + Math.random() * 90000).toString(),
+          image: user.image,
+          role: user.role,
+        };
+      },
+    }),
   ],
   callbacks: {
     async signIn({ user, account }) {
@@ -119,7 +174,7 @@ export const authOptions: NextAuthOptions = {
         } catch (err) {
           console.error("Google signIn callback warning:", err);
         }
-      } else if (user.email) {
+      } else if (user.email && account?.provider !== "mobile-handoff") {
         await sendLoginAlertEmail({
           eventType: "USER_LOGIN",
           name: user.name,

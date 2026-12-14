@@ -488,21 +488,45 @@ export async function warmOfflineAppShell(force = false): Promise<void> {
   if (typeof window === "undefined" || !("serviceWorker" in navigator)) return;
   if (typeof navigator.onLine === "boolean" && !navigator.onLine) return;
   if (didWarmShell && !force) return;
-  didWarmShell = true;
+
   try {
     const reg =
       (await registerNotificationServiceWorker()) ||
       (await navigator.serviceWorker.getRegistration());
     const worker = navigator.serviceWorker.controller || reg?.active;
-    if (!worker) return;
-    const urls =
-      typeof performance !== "undefined" && performance.getEntriesByType
-        ? performance
-            .getEntriesByType("resource")
-            .map((r) => r.name)
-            .filter((n) => n.includes("/_next/static/"))
-        : [];
-    worker.postMessage({ type: "WARM_APP_SHELL", urls });
+    if (!worker) {
+      const pending = reg?.installing || reg?.waiting;
+      if (pending) {
+        const onState = () => {
+          if (pending.state === "activated") {
+            pending.removeEventListener("statechange", onState);
+            void warmOfflineAppShell(true);
+          }
+        };
+        pending.addEventListener("statechange", onState);
+      }
+      return;
+    }
+
+    didWarmShell = true;
+    const collected = new Set<string>();
+    if (typeof performance !== "undefined" && performance.getEntriesByType) {
+      performance
+        .getEntriesByType("resource")
+        .map((r) => r.name)
+        .filter((n) => n.includes("/_next/static/"))
+        .forEach((n) => collected.add(n));
+    }
+    if (typeof document !== "undefined") {
+      document.querySelectorAll("script[src], link[href]").forEach((el) => {
+        const url = (el as HTMLScriptElement).src || (el as HTMLLinkElement).href || "";
+        if (url.includes("/_next/static/")) {
+          collected.add(url);
+        }
+      });
+    }
+
+    worker.postMessage({ type: "WARM_APP_SHELL", urls: Array.from(collected) });
   } catch {}
 }
 

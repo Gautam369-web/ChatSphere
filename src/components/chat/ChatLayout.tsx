@@ -533,13 +533,35 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
       }
     })();
 
-    void warmOfflineAppShell();
-    const onControllerChange = () => void warmOfflineAppShell();
+    void warmOfflineAppShell(true);
+    const dynamicWarmTimer =
+      typeof navigator === "undefined" || navigator.onLine
+        ? setTimeout(() => {
+            if (typeof navigator !== "undefined" && !navigator.onLine) return;
+            Promise.allSettled([
+              import("./InfoPanel"),
+              import("./NewChatModal"),
+              import("./SettingsView"),
+              import("./ContactsView"),
+            ]).then(() => {
+              void warmOfflineAppShell(true);
+            });
+          }, 2500)
+        : null;
+    const onControllerChange = () => void warmOfflineAppShell(true);
+    const onSwMessage = (event: MessageEvent) => {
+      if (event.data?.type === "AUTH_REQUIRED") {
+        void fastLogout(currentUser?.id);
+      }
+    };
     navigator.serviceWorker?.addEventListener?.("controllerchange", onControllerChange);
+    navigator.serviceWorker?.addEventListener?.("message", onSwMessage);
 
     return () => {
       cancelled = true;
+      if (dynamicWarmTimer) clearTimeout(dynamicWarmTimer);
       navigator.serviceWorker?.removeEventListener?.("controllerchange", onControllerChange);
+      navigator.serviceWorker?.removeEventListener?.("message", onSwMessage);
     };
   }, [currentUser?.id, setConversations, setMessages, syncMessages, setActiveConversationId]);
 

@@ -4,6 +4,16 @@ import React, { useEffect, useState } from "react";
 import { signIn } from "next-auth/react";
 import { AdaptiveGlassButton } from "@/components/ui/AdaptiveGlass";
 
+interface AndroidAuthBridge {
+  openGoogleAuth?: (startUrl: string) => void;
+}
+
+function getAndroidAuthBridge(): AndroidAuthBridge | null {
+  if (typeof window === "undefined") return null;
+  const bridge = (window as { AndroidAuth?: AndroidAuthBridge }).AndroidAuth;
+  return bridge && typeof bridge.openGoogleAuth === "function" ? bridge : null;
+}
+
 interface GoogleButtonProps {
   text?: string;
   callbackUrl?: string;
@@ -11,23 +21,46 @@ interface GoogleButtonProps {
 
 export function GoogleButton({ text = "Continue with Google", callbackUrl = "/chat" }: GoogleButtonProps) {
   const [isLoading, setIsLoading] = useState(false);
+  const [hasNativeAuthBridge, setHasNativeAuthBridge] = useState(false);
   const [isAndroidWebView, setIsAndroidWebView] = useState(false);
   const [webViewNotice, setWebViewNotice] = useState(false);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
+    const nativeBridge = Boolean(getAndroidAuthBridge());
     const isCapacitor = Boolean(
       (window as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.()
     );
     const isWvUa = /\bAndroid\b/i.test(navigator.userAgent) && /\bwv\b/i.test(navigator.userAgent);
+    setHasNativeAuthBridge(nativeBridge);
     setIsAndroidWebView(isCapacitor || isWvUa);
+
+    if (!nativeBridge) return;
+    const handleFocus = () => setIsLoading(false);
+    window.addEventListener("focus", handleFocus);
+    return () => window.removeEventListener("focus", handleFocus);
   }, []);
 
   const handleGoogleSignIn = async () => {
-    if (isAndroidWebView) {
+    const authBridge = getAndroidAuthBridge();
+    if (authBridge?.openGoogleAuth) {
+      setWebViewNotice(false);
+      setIsLoading(true);
+      try {
+        authBridge.openGoogleAuth(`${window.location.origin}/mobile-auth/start`);
+        setTimeout(() => setIsLoading(false), 3000);
+      } catch {
+        setIsLoading(false);
+        setWebViewNotice(true);
+      }
+      return;
+    }
+
+    if (isAndroidWebView && !hasNativeAuthBridge) {
       setWebViewNotice(true);
       return;
     }
+
     try {
       setIsLoading(true);
       await signIn("google", { callbackUrl });
@@ -76,7 +109,7 @@ export function GoogleButton({ text = "Continue with Google", callbackUrl = "/ch
 
       {webViewNotice && (
         <p role="status" className="text-[11px] text-amber-700 dark:text-amber-300 text-center px-2">
-          Google Sign-In cannot run inside the Android app browser. Please sign in with Email &amp; Password below.
+          Update the Android APK or open in your device browser to sign in with Google, or use Email &amp; Password below.
         </p>
       )}
     </div>

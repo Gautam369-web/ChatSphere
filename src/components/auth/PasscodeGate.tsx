@@ -65,8 +65,13 @@ export function PasscodeGate({ initialUser, hasPasscode }: PasscodeGateProps) {
       }
 
       const freshEmail = sessionStorage.getItem("chatsphere_pin_just_signed_up");
+      const freshPin = sessionStorage.getItem("chatsphere_pin_just_signed_up_pin");
       if (freshEmail && freshEmail === initialUser.email.toLowerCase()) {
         sessionStorage.removeItem("chatsphere_pin_just_signed_up");
+        sessionStorage.removeItem("chatsphere_pin_just_signed_up_pin");
+        if (freshPin && /^\d{4}$/.test(freshPin)) {
+          void saveOfflinePinVerifier(initialUser.id, freshPin);
+        }
         sessionStorage.setItem(unlockStorageKey, "1");
         setStatus("unlocked");
         return;

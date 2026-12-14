@@ -164,6 +164,7 @@ export default function RegisterPage() {
             "chatsphere_pin_just_signed_up",
             formData.email.trim().toLowerCase()
           );
+          sessionStorage.setItem("chatsphere_pin_just_signed_up_pin", formData.passcode);
         } catch {}
         window.location.replace("/chat");
       } else {

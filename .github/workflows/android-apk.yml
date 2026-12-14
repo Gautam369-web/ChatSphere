@@ -6,7 +6,7 @@ on:
       server_url:
         description: "Live HTTPS URL for ChatSphere web app"
         required: true
-        default: "https://dosox.vercel.app"
+        default: "https://dosox.vercel.app/chat"
   push:
     branches:
       - main
@@ -18,7 +18,7 @@ jobs:
   build-android-apk:
     runs-on: ubuntu-latest
     env:
-      CAPACITOR_SERVER_URL: ${{ github.event.inputs.server_url || 'https://dosox.vercel.app' }}
+      CAPACITOR_SERVER_URL: ${{ github.event.inputs.server_url || 'https://dosox.vercel.app/chat' }}
 
     steps:
       - name: Checkout repository

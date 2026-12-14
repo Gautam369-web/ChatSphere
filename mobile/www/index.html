@@ -58,18 +58,20 @@
   </head>
   <body>
     <main class="card">
-      <h1>You are offline</h1>
+      <h1>Waiting for connection</h1>
       <p>
-        Unable to connect to ChatSphere right now. Check your mobile data or Wi-Fi connection and tap Try Again.
+        Open ChatSphere once while connected and sign in so your chats can sync for offline access. Check Wi-Fi or mobile data and tap Retry.
       </p>
-      <button type="button" id="retryBtn">Try Again</button>
+      <button type="button" id="retryBtn">Retry Connection</button>
     </main>
     <script>
       (function () {
         var params = new URLSearchParams(window.location.search);
         var retry = params.get("retry") || "";
         var safeTarget =
-          /^https?:\/\//i.test(retry) ? retry : "https://dosox.vercel.app/chat";
+          /^https:\/\/dosox\.vercel\.app(\/|$)/i.test(retry)
+            ? retry
+            : "https://dosox.vercel.app/chat";
         document.getElementById("retryBtn").addEventListener("click", function () {
           window.location.replace(safeTarget);
         });

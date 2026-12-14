@@ -1,6 +1,6 @@
 /** @type {import('@capacitor/cli').CapacitorConfig} */
 const serverUrl =
-  (process.env.CAPACITOR_SERVER_URL || "").trim() || "https://dosox.vercel.app";
+  (process.env.CAPACITOR_SERVER_URL || "").trim() || "https://dosox.vercel.app/chat";
 const isCleartext = serverUrl.startsWith("http://");
 
 const config = {

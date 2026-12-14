@@ -11,6 +11,9 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.media.MediaScannerConnection;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -25,8 +28,11 @@ import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.webkit.WebViewClient;
 import android.widget.Toast;
 import androidx.activity.OnBackPressedCallback;
+import androidx.annotation.NonNull;
+import androidx.browser.customtabs.CustomTabsIntent;
 import androidx.core.app.ActivityCompat;
 import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
@@ -47,22 +53,30 @@ public class MainActivity extends BridgeActivity {
     private static final String NOTIFICATION_CHANNEL_ID = "chatsphere_messages";
     private static final String EXTRA_CONVERSATION_ID = "conversationId";
     private static final String OFFLINE_ASSET_URL = "file:///android_asset/public/index.html";
+    private static final String FALLBACK_ORIGIN = "https://dosox.vercel.app";
 
     private final ExecutorService ioExecutor = Executors.newSingleThreadExecutor();
     private String pendingConversationId = null;
+    private String pendingAuthCode = null;
+    private ConnectivityManager.NetworkCallback networkCallback = null;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
         createNotificationChannel();
-        captureConversationExtra(getIntent());
+        captureIntentExtras(getIntent());
 
         WebView webView = getBridge() != null ? getBridge().getWebView() : null;
         if (webView != null && getBridge() != null) {
             WebSettings settings = webView.getSettings();
             settings.setMediaPlaybackRequiresUserGesture(false);
             settings.setDomStorageEnabled(true);
+            syncWebViewCacheMode(webView);
+
+            CookieManager cookieManager = CookieManager.getInstance();
+            cookieManager.setAcceptCookie(true);
+            cookieManager.setAcceptThirdPartyCookies(webView, true);
 
             // Apply system bar, notch, and IME keyboard insets cleanly across Android 10-15
             ViewCompat.setOnApplyWindowInsetsListener(webView, (v, windowInsets) -> {
@@ -84,6 +98,7 @@ public class MainActivity extends BridgeActivity {
             });
 
             webView.addJavascriptInterface(new AndroidNotificationBridge(), "AndroidNotifications");
+            webView.addJavascriptInterface(new AndroidAuthBridge(), "AndroidAuth");
 
             webView.setDownloadListener((url, userAgent, contentDisposition, mimetype, contentLength) ->
                 handleWebViewDownload(url, userAgent, contentDisposition, mimetype)
@@ -94,6 +109,7 @@ public class MainActivity extends BridgeActivity {
                     @Override
                     public void onPageFinished(WebView view, String url) {
                         super.onPageFinished(view, url);
+                        CookieManager.getInstance().flush();
                         flushPendingConversationOpen(view);
                     }
 
@@ -105,16 +121,35 @@ public class MainActivity extends BridgeActivity {
                     ) {
                         super.onReceivedError(view, request, error);
                         if (request != null && request.isForMainFrame()) {
+                            int code = error != null ? error.getErrorCode() : WebViewClient.ERROR_UNKNOWN;
+                            boolean isRealNetworkFailure =
+                                !isNetworkAvailable() ||
+                                code == WebViewClient.ERROR_HOST_LOOKUP ||
+                                code == WebViewClient.ERROR_CONNECT ||
+                                code == WebViewClient.ERROR_TIMEOUT ||
+                                code == WebViewClient.ERROR_IO;
                             String failingUrl = request.getUrl() != null ? request.getUrl().toString() : "";
-                            if (!failingUrl.startsWith("file://")) {
+                            if (isRealNetworkFailure && !failingUrl.startsWith("file://")) {
                                 view.loadUrl(OFFLINE_ASSET_URL + "?retry=" + Uri.encode(failingUrl));
                             }
                         }
                     }
                 }
             );
+
+            // Re-run initial load with updated cacheMode or Google deep-link callback if needed
+            if (pendingAuthCode != null) {
+                flushPendingAuthCode(webView);
+            } else if (!isNetworkAvailable()) {
+                String appUrl = getBridge().getAppUrl();
+                if (appUrl != null && !appUrl.isEmpty()) {
+                    webView.stopLoading();
+                    webView.loadUrl(appUrl);
+                }
+            }
         }
 
+        registerNetworkObserver();
         requestNotificationsPermissionIfNeeded();
 
         getOnBackPressedDispatcher().addCallback(
@@ -160,18 +195,43 @@ public class MainActivity extends BridgeActivity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        captureConversationExtra(intent);
+        captureIntentExtras(intent);
         WebView webView = getBridge() != null ? getBridge().getWebView() : null;
         if (webView != null) {
-            flushPendingConversationOpen(webView);
+            if (pendingAuthCode != null) {
+                flushPendingAuthCode(webView);
+            } else {
+                flushPendingConversationOpen(webView);
+            }
         }
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        WebView webView = getBridge() != null ? getBridge().getWebView() : null;
+        if (webView != null) {
+            syncWebViewCacheMode(webView);
+        }
+    }
+
+    @Override
+    public void onPause() {
+        CookieManager.getInstance().flush();
+        super.onPause();
+    }
+
+    @Override
+    public void onStop() {
+        CookieManager.getInstance().flush();
+        super.onStop();
     }
 
     @Override
     public void onRequestPermissionsResult(
         int requestCode,
-        String[] permissions,
-        int[] grantResults
+        @NonNull String[] permissions,
+        @NonNull int[] grantResults
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == REQUEST_POST_NOTIFICATIONS) {
@@ -189,16 +249,115 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onDestroy() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && networkCallback != null) {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm != null) {
+                try {
+                    cm.unregisterNetworkCallback(networkCallback);
+                } catch (Exception ignored) {}
+            }
+            networkCallback = null;
+        }
         ioExecutor.shutdownNow();
         super.onDestroy();
     }
 
-    private void captureConversationExtra(Intent intent) {
+    private void captureIntentExtras(Intent intent) {
         if (intent == null) return;
         String convId = intent.getStringExtra(EXTRA_CONVERSATION_ID);
         if (convId != null && !convId.trim().isEmpty()) {
             pendingConversationId = convId.trim();
         }
+        Uri data = intent.getData();
+        if (
+            data != null &&
+            "chatsphere".equalsIgnoreCase(data.getScheme()) &&
+            "auth".equalsIgnoreCase(data.getHost())
+        ) {
+            String code = data.getQueryParameter("code");
+            if (code != null && code.trim().matches("^[a-fA-F0-9]{64}$")) {
+                pendingAuthCode = code.trim();
+            }
+        }
+    }
+
+    private String getBaseOrigin() {
+        if (getBridge() != null && getBridge().getAppUrl() != null) {
+            try {
+                Uri appUri = Uri.parse(getBridge().getAppUrl());
+                if (appUri.getScheme() != null && appUri.getAuthority() != null) {
+                    return appUri.getScheme() + "://" + appUri.getAuthority();
+                }
+            } catch (Exception ignored) {}
+        }
+        return FALLBACK_ORIGIN;
+    }
+
+    private void flushPendingAuthCode(WebView webView) {
+        if (pendingAuthCode == null || pendingAuthCode.isEmpty()) return;
+        String code = pendingAuthCode;
+        pendingAuthCode = null;
+        String callbackUrl = getBaseOrigin() + "/mobile-auth/callback?code=" + Uri.encode(code);
+        webView.post(() -> {
+            webView.stopLoading();
+            webView.loadUrl(callbackUrl);
+        });
+    }
+
+    private boolean isNetworkAvailable() {
+        ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+        if (cm == null) return true;
+        Network network = cm.getActiveNetwork();
+        if (network == null) return false;
+        NetworkCapabilities caps = cm.getNetworkCapabilities(network);
+        return (
+            caps != null &&
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        );
+    }
+
+    private void syncWebViewCacheMode(WebView webView) {
+        if (webView == null) return;
+        boolean online = isNetworkAvailable();
+        webView
+            .getSettings()
+            .setCacheMode(online ? WebSettings.LOAD_DEFAULT : WebSettings.LOAD_CACHE_ELSE_NETWORK);
+    }
+
+    private void registerNetworkObserver() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return;
+        ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+        if (cm == null) return;
+        networkCallback = new ConnectivityManager.NetworkCallback() {
+            @Override
+            public void onAvailable(@NonNull Network network) {
+                updateWebViewConnectivity(true);
+            }
+
+            @Override
+            public void onLost(@NonNull Network network) {
+                updateWebViewConnectivity(isNetworkAvailable());
+            }
+        };
+        try {
+            cm.registerDefaultNetworkCallback(networkCallback);
+        } catch (Exception ignored) {
+            networkCallback = null;
+        }
+    }
+
+    private void updateWebViewConnectivity(boolean online) {
+        runOnUiThread(() -> {
+            WebView webView = getBridge() != null ? getBridge().getWebView() : null;
+            if (webView != null) {
+                webView
+                    .getSettings()
+                    .setCacheMode(
+                        online ? WebSettings.LOAD_DEFAULT : WebSettings.LOAD_CACHE_ELSE_NETWORK
+                    );
+            }
+        });
     }
 
     private void flushPendingConversationOpen(WebView webView) {
@@ -425,6 +584,36 @@ public class MainActivity extends BridgeActivity {
             if (manager != null) {
                 manager.cancel(conversationId.trim().hashCode());
             }
+        }
+    }
+
+    private class AndroidAuthBridge {
+        @JavascriptInterface
+        public void openGoogleAuth(String startUrl) {
+            if (startUrl == null || startUrl.trim().isEmpty()) return;
+            Uri targetUri = Uri.parse(startUrl.trim());
+            Uri baseUri = Uri.parse(getBaseOrigin());
+            if (
+                !"https".equalsIgnoreCase(targetUri.getScheme()) ||
+                targetUri.getHost() == null ||
+                !targetUri.getHost().equalsIgnoreCase(baseUri.getHost())
+            ) {
+                return;
+            }
+            runOnUiThread(() -> {
+                try {
+                    CustomTabsIntent customTabs = new CustomTabsIntent.Builder()
+                        .setShowTitle(true)
+                        .build();
+                    customTabs.launchUrl(MainActivity.this, targetUri);
+                } catch (Exception ex) {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, targetUri));
+                    } catch (Exception ignored) {
+                        Toast.makeText(MainActivity.this, "No browser available", Toast.LENGTH_SHORT).show();
+                    }
+                }
+            });
         }
     }
 }
