@@ -4,7 +4,11 @@ import React, { useState, useEffect, useCallback, useRef } from "react";
 import { Lock, ShieldAlert, Eye, EyeOff, Delete, LogOut, ArrowRight } from "lucide-react";
 import { ChatLayout } from "@/components/chat/ChatLayout";
 import { PASSCODE_UNLOCK_PREFIX, fastLogout } from "@/lib/logout";
-import { saveOfflinePinVerifier, verifyOfflinePin } from "@/lib/offlinePin";
+import {
+  clearOfflinePinVerifiers,
+  saveOfflinePinVerifier,
+  verifyOfflinePin,
+} from "@/lib/offlinePin";
 import { warmOfflineAppShell } from "@/lib/notifications";
 import { AdaptiveGlassButton, AdaptiveGlassCard } from "@/components/ui/AdaptiveGlass";
 import { AvatarImage } from "@/components/ui/AvatarImage";
@@ -96,12 +100,49 @@ export function PasscodeGate({ initialUser, hasPasscode }: PasscodeGateProps) {
       setError("");
 
       try {
-        if (typeof navigator !== "undefined" && !navigator.onLine) {
-          const offlineResult = await verifyOfflinePin(initialUser.id, candidate);
-          if (offlineResult === "matched") {
-            markUnlocked();
-            return;
+        // Verify local PBKDF2 hash first (~80ms) for instant unlock on known devices
+        const offlineResult = await verifyOfflinePin(initialUser.id, candidate);
+        if (offlineResult === "matched") {
+          markUnlocked();
+
+          if (typeof navigator === "undefined" || navigator.onLine) {
+            void fetch("/api/auth/passcode", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ action: "verify", passcode: candidate }),
+            })
+              .then(async (res) => {
+                if (res.ok || res.status === 503) return;
+                const data = await res.json().catch(() => ({}));
+                if (res.status === 401 && data?.error === "Account not found") {
+                  await fastLogout(initialUser.id);
+                  return;
+                }
+                if (data?.needsSetup) {
+                  clearOfflinePinVerifiers(initialUser.id);
+                  try {
+                    sessionStorage.removeItem(unlockStorageKey);
+                  } catch {}
+                  setPin("");
+                  setStatus("setup");
+                  return;
+                }
+                if (res.status === 401) {
+                  clearOfflinePinVerifiers(initialUser.id);
+                  try {
+                    sessionStorage.removeItem(unlockStorageKey);
+                  } catch {}
+                  setPin("");
+                  setError(data?.error || "Passcode changed — please enter your updated 4-digit passcode");
+                  setStatus("locked");
+                }
+              })
+              .catch(() => {});
           }
+          return;
+        }
+
+        if (typeof navigator !== "undefined" && !navigator.onLine) {
           setPin("");
           setError(
             offlineResult === "invalid"
@@ -117,11 +158,6 @@ export function PasscodeGate({ initialUser, hasPasscode }: PasscodeGateProps) {
           body: JSON.stringify({ action: "verify", passcode: candidate }),
         });
         if (res.status === 503) {
-          const offlineResult = await verifyOfflinePin(initialUser.id, candidate);
-          if (offlineResult === "matched") {
-            markUnlocked();
-            return;
-          }
           setPin("");
           setError(
             offlineResult === "invalid"
@@ -150,23 +186,14 @@ export function PasscodeGate({ initialUser, hasPasscode }: PasscodeGateProps) {
         setPin("");
         setError(data?.error || "Incorrect 4-digit passcode");
       } catch {
-        const offlineResult = await verifyOfflinePin(initialUser.id, candidate);
-        if (offlineResult === "matched") {
-          markUnlocked();
-          return;
-        }
         setPin("");
-        setError(
-          offlineResult === "invalid"
-            ? "Incorrect 4-digit passcode"
-            : "Unable to verify passcode offline. Connect once online and retry."
-        );
+        setError("Unable to verify passcode right now. Please try again.");
       } finally {
         isSubmittingRef.current = false;
         setIsSubmitting(false);
       }
     },
-    [initialUser.id, markUnlocked]
+    [initialUser.id, markUnlocked, unlockStorageKey]
   );
 
   const handleDigitInput = useCallback(

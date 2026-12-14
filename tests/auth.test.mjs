@@ -5,6 +5,7 @@ import { registerSchema, loginSchema, passcodeActionSchema } from "../src/lib/va
 import {
   buildMobileAuthIdentifier,
   buildMobileDeepLink,
+  doesOAuthProfileMatchUser,
   extractUserIdFromMobileIdentifier,
   generateMobileAuthCode,
   isValidMobileAuthCode,
@@ -103,4 +104,8 @@ test("Mobile Auth Handoff - generates valid single-use hex codes, identifiers, a
   assert.equal(extractUserIdFromMobileIdentifier("other:user_123"), null);
 
   assert.equal(buildMobileDeepLink(code), `chatsphere://auth?code=${code}`);
+
+  assert.equal(doesOAuthProfileMatchUser("gkk.devx@gmail.com", "GKK.DevX@gmail.com"), true);
+  assert.equal(doesOAuthProfileMatchUser("test@gmail.com", "gkk.devx@gmail.com"), false);
+  assert.equal(doesOAuthProfileMatchUser("test@gmail.com", null), true);
 });

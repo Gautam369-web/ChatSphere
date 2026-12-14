@@ -21,22 +21,23 @@ export default async function MobileAuthCompletePage() {
   const code = generateMobileAuthCode();
   const now = new Date();
 
-  await prisma.verificationToken
-    .deleteMany({
-      where: {
-        identifier: { startsWith: MOBILE_AUTH_IDENTIFIER_PREFIX },
-        expires: { lt: now },
+  await Promise.all([
+    prisma.verificationToken
+      .deleteMany({
+        where: {
+          identifier: { startsWith: MOBILE_AUTH_IDENTIFIER_PREFIX },
+          expires: { lt: now },
+        },
+      })
+      .catch(() => {}),
+    prisma.verificationToken.create({
+      data: {
+        identifier: buildMobileAuthIdentifier(dbUser.id),
+        token: code,
+        expires: new Date(now.getTime() + 2 * 60 * 1000),
       },
-    })
-    .catch(() => {});
-
-  await prisma.verificationToken.create({
-    data: {
-      identifier: buildMobileAuthIdentifier(dbUser.id),
-      token: code,
-      expires: new Date(now.getTime() + 2 * 60 * 1000),
-    },
-  });
+    }),
+  ]);
 
   return (
     <MobileAuthReturnClient

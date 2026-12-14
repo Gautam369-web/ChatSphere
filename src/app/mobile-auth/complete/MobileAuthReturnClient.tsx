@@ -10,10 +10,7 @@ export function MobileAuthReturnClient({
   email: string;
 }) {
   useEffect(() => {
-    const timer = setTimeout(() => {
-      window.location.replace(deepLink);
-    }, 60);
-    return () => clearTimeout(timer);
+    window.location.replace(deepLink);
   }, [deepLink]);
 
   return (

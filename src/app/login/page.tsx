@@ -25,6 +25,7 @@ import {
   AdaptiveGlassThemeButton,
 } from "@/components/ui/AdaptiveGlass";
 import { clearPasscodeSessionLock } from "@/lib/logout";
+import { clearOfflineServiceWorkerCache } from "@/lib/notifications";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -49,6 +50,12 @@ export default function LoginPage() {
       if (remembered) {
         setEmail(remembered);
         setRememberDevice(true);
+      }
+      const errParam = new URLSearchParams(window.location.search).get("error");
+      if (errParam === "OAuthAccountMismatch" || errParam === "OAuthAccountNotLinked") {
+        setErrorMessage(
+          "Your browser held an earlier account session. Please tap Continue with Google again to sign in cleanly."
+        );
       }
     } catch {}
   }, []);
@@ -101,6 +108,7 @@ export default function LoginPage() {
             localStorage.removeItem("chatsphere_remember_email");
           }
         } catch {}
+        await clearOfflineServiceWorkerCache();
         window.location.replace("/chat");
       } else {
         setErrorMessage("Sign in failed. Please check your credentials and try again.");
@@ -148,6 +156,7 @@ export default function LoginPage() {
       });
 
       if (signInRes?.ok) {
+        await clearOfflineServiceWorkerCache();
         window.location.replace("/chat");
       }
     } catch {

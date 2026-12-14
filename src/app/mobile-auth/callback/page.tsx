@@ -3,6 +3,8 @@
 import React, { useEffect, useState } from "react";
 import { signIn } from "next-auth/react";
 import Link from "next/link";
+import { clearPasscodeSessionLock } from "@/lib/logout";
+import { clearOfflineServiceWorkerCache } from "@/lib/notifications";
 
 const CODE_REGEX = /^[a-f0-9]{64}$/i;
 
@@ -30,6 +32,8 @@ export default function MobileAuthCallbackPage() {
         if (!active) return;
 
         if (res?.ok) {
+          clearPasscodeSessionLock();
+          await clearOfflineServiceWorkerCache();
           window.location.replace("/chat");
           return;
         }

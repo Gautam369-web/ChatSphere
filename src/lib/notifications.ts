@@ -531,10 +531,18 @@ export async function warmOfflineAppShell(force = false): Promise<void> {
 }
 
 export async function clearOfflineServiceWorkerCache(): Promise<void> {
-  if (typeof window === "undefined" || !("serviceWorker" in navigator)) return;
+  if (typeof window === "undefined") return;
   try {
-    const reg = await navigator.serviceWorker.getRegistration();
-    const worker = navigator.serviceWorker.controller || reg?.active;
-    worker?.postMessage({ type: "CLEAR_USER_CACHE" });
+    if ("caches" in window) {
+      await Promise.all([
+        caches.delete("chatsphere-runtime-v4"),
+        caches.delete("chatsphere-runtime-v3"),
+      ]).catch(() => {});
+    }
+    if ("serviceWorker" in navigator) {
+      const reg = await navigator.serviceWorker.getRegistration();
+      const worker = navigator.serviceWorker.controller || reg?.active;
+      worker?.postMessage({ type: "CLEAR_USER_CACHE" });
+    }
   } catch {}
 }

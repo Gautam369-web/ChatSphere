@@ -25,6 +25,7 @@ import {
   AdaptiveGlassThemeButton,
 } from "@/components/ui/AdaptiveGlass";
 import { clearPasscodeSessionLock } from "@/lib/logout";
+import { clearOfflineServiceWorkerCache } from "@/lib/notifications";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -166,6 +167,7 @@ export default function RegisterPage() {
           );
           sessionStorage.setItem("chatsphere_pin_just_signed_up_pin", formData.passcode);
         } catch {}
+        await clearOfflineServiceWorkerCache();
         window.location.replace("/chat");
       } else {
         window.location.replace("/login");

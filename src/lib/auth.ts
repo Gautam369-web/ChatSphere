@@ -6,6 +6,7 @@ import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { sendLoginAlertEmail } from "@/lib/email";
 import {
+  doesOAuthProfileMatchUser,
   extractUserIdFromMobileIdentifier,
   isValidMobileAuthCode,
 } from "@/lib/mobileAuth";
@@ -144,9 +145,28 @@ export const authOptions: NextAuthOptions = {
     }),
   ],
   callbacks: {
-    async signIn({ user, account }) {
+    async signIn({ user, account, profile }) {
       if (account?.provider === "google") {
         try {
+          const profileEmail =
+            typeof (profile as { email?: unknown } | undefined)?.email === "string"
+              ? (profile as { email: string }).email.toLowerCase()
+              : null;
+
+          if (!doesOAuthProfileMatchUser(user.email, profileEmail)) {
+            if (account.providerAccountId) {
+              await prisma.account
+                .deleteMany({
+                  where: {
+                    provider: "google",
+                    providerAccountId: account.providerAccountId,
+                  },
+                })
+                .catch(() => {});
+            }
+            return "/login?error=OAuthAccountMismatch";
+          }
+
           const lowerEmail = user.email?.toLowerCase();
           if (lowerEmail) {
             const dbUser = await prisma.user.findUnique({

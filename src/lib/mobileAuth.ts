@@ -26,3 +26,13 @@ export function extractUserIdFromMobileIdentifier(identifier?: string | null): s
 export function buildMobileDeepLink(code: string): string {
   return `chatsphere://auth?code=${encodeURIComponent(code)}`;
 }
+
+export function doesOAuthProfileMatchUser(
+  userEmail?: string | null,
+  profileEmail?: string | null
+): boolean {
+  const cleanProfile = typeof profileEmail === "string" ? profileEmail.trim().toLowerCase() : "";
+  const cleanUser = typeof userEmail === "string" ? userEmail.trim().toLowerCase() : "";
+  if (!cleanProfile || !cleanUser) return true;
+  return cleanProfile === cleanUser;
+}
