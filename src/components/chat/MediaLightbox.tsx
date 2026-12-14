@@ -63,7 +63,7 @@ export function MediaLightbox({ src, fileName, fileSize, onClose }: MediaLightbo
           <a
             href={src}
             download={fileName || "picture.png"}
-            className="min-h-[40px] px-4 rounded-full bg-emerald-600/90 hover:bg-emerald-500 border border-white/20 text-white text-xs font-semibold flex items-center gap-1.5 shadow-lg transition-colors"
+            className="min-h-[40px] px-4 rounded-full bg-[#9102E0]/95 hover:bg-[#7C02C0] border border-white/20 text-[#FAFAFB] text-xs font-semibold flex items-center gap-1.5 shadow-lg transition-colors"
             title="Download Picture"
           >
             <Download className="w-4 h-4 shrink-0" />

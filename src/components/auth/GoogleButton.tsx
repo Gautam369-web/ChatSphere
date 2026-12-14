@@ -80,7 +80,7 @@ export function GoogleButton({ text = "Continue with Google", callbackUrl = "/ch
         className="w-full bg-white/90 hover:bg-white text-slate-800 dark:bg-white/10 dark:hover:bg-white/15 dark:text-slate-100 border border-black/10 dark:border-white/15"
       >
         {isLoading ? (
-          <div className="w-5 h-5 border-2 border-[#25D366] border-t-transparent rounded-full animate-spin" />
+          <div className="w-5 h-5 border-2 border-[#9102E0] border-t-transparent rounded-full animate-spin" />
         ) : (
           <>
             {/* Official Google G SVG */}
@@ -108,7 +108,7 @@ export function GoogleButton({ text = "Continue with Google", callbackUrl = "/ch
       </AdaptiveGlassButton>
 
       {webViewNotice && (
-        <p role="status" className="text-[11px] text-amber-700 dark:text-amber-300 text-center px-2">
+        <p role="status" className="text-[11px] text-[#7C02C0] dark:text-[#BC25FA] text-center px-2">
           Update the Android APK or open in your device browser to sign in with Google, or use Email &amp; Password below.
         </p>
       )}

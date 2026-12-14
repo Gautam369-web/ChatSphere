@@ -281,14 +281,14 @@ self.addEventListener("fetch", (event) => {
             const chatHit = await runtimeCache.match("/chat");
             if (chatHit) {
               return new Response(
-                "<!doctype html><html><head><meta charset='utf-8'></head><body style='background:#0b141a'><script>location.replace('/chat')</script></body></html>",
+                "<!doctype html><html><head><meta charset='utf-8'></head><body style='background:#0E0916'><script>location.replace('/chat')</script></body></html>",
                 { status: 200, headers: { "Content-Type": "text/html; charset=utf-8" } }
               );
             }
             const loginHit = await runtimeCache.match("/login");
             if (loginHit) {
               return new Response(
-                "<!doctype html><html><head><meta charset='utf-8'></head><body style='background:#0b141a'><script>location.replace('/login')</script></body></html>",
+                "<!doctype html><html><head><meta charset='utf-8'></head><body style='background:#0E0916'><script>location.replace('/login')</script></body></html>",
                 { status: 200, headers: { "Content-Type": "text/html; charset=utf-8" } }
               );
             }
@@ -302,7 +302,7 @@ self.addEventListener("fetch", (event) => {
             return toNonRedirectedResponse(directHit);
           }
           return new Response(
-            "<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'></head><body style='background:#0b141a;color:#f4f4f5;font-family:system-ui,-apple-system,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100dvh;margin:0;padding:24px;text-align:center'><div style='max-width:340px;padding:28px 22px;border-radius:28px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.14)'><h2 style='margin:0 0 8px;font-size:20px'>You are offline</h2><p style='margin:0 0 18px;font-size:13px;line-height:1.5;color:#cbd5e1'>Open ChatSphere once while connected and sign in so offline mode can sync your workspace.</p><button onclick='location.reload()' style='border:0;border-radius:999px;padding:10px 22px;font-size:14px;font-weight:600;background:#25d366;color:#042f1a;cursor:pointer'>Retry</button></div></body></html>",
+            "<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'></head><body style='background:#0E0916;color:#FAFAFB;font-family:system-ui,-apple-system,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100dvh;margin:0;padding:24px;text-align:center'><div style='max-width:340px;padding:28px 22px;border-radius:28px;background:rgba(145,2,224,0.12);border:1px solid rgba(192,194,208,0.18)'><h2 style='margin:0 0 8px;font-size:20px'>You are offline</h2><p style='margin:0 0 18px;font-size:13px;line-height:1.5;color:#C0C2D0'>Open ChatSphere once while connected and sign in so offline mode can sync your workspace.</p><button onclick='location.reload()' style='border:0;border-radius:999px;padding:10px 22px;font-size:14px;font-weight:600;background:#9102E0;color:#FAFAFB;cursor:pointer'>Retry</button></div></body></html>",
             { status: 200, headers: { "Content-Type": "text/html; charset=utf-8" } }
           );
         }

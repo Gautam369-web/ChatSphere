@@ -76,12 +76,12 @@ function ResetPasswordForm() {
           role="alert"
           className={`mb-5 p-3 rounded-xl text-xs flex items-center gap-2 ${
             status.type === "success"
-              ? "bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 text-emerald-700 dark:text-emerald-300"
+              ? "bg-[#F3E6FE] dark:bg-[#2E0260]/45 border border-[#9102E0]/25 dark:border-[#BC25FA]/35 text-[#430281] dark:text-[#FAFAFB]"
               : "bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 text-rose-700 dark:text-rose-300"
           }`}
         >
           {status.type === "success" ? (
-            <CheckCircle className="w-4 h-4 shrink-0 text-emerald-400" />
+            <CheckCircle className="w-4 h-4 shrink-0 text-[#9102E0] dark:text-[#BC25FA]" />
           ) : (
             <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
           )}
@@ -102,7 +102,7 @@ function ResetPasswordForm() {
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
               required
-              className="w-full min-h-[44px] bg-white/75 dark:bg-white/[0.06] border border-black/[0.09] dark:border-white/[0.12] rounded-2xl py-2.5 pl-10 pr-4 text-slate-900 dark:text-white text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#3291FF]/60"
+              className="w-full min-h-[44px] bg-white/75 dark:bg-white/[0.06] border border-black/[0.09] dark:border-white/[0.12] rounded-2xl py-2.5 pl-10 pr-4 text-slate-900 dark:text-white text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#9102E0]/60"
             />
           </div>
         </div>
@@ -119,7 +119,7 @@ function ResetPasswordForm() {
               onChange={(e) => setConfirmPassword(e.target.value)}
               placeholder="••••••••"
               required
-              className="w-full min-h-[44px] bg-white/75 dark:bg-white/[0.06] border border-black/[0.09] dark:border-white/[0.12] rounded-2xl py-2.5 pl-10 pr-4 text-slate-900 dark:text-white text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#3291FF]/60"
+              className="w-full min-h-[44px] bg-white/75 dark:bg-white/[0.06] border border-black/[0.09] dark:border-white/[0.12] rounded-2xl py-2.5 pl-10 pr-4 text-slate-900 dark:text-white text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#9102E0]/60"
             />
           </div>
         </div>
@@ -129,7 +129,7 @@ function ResetPasswordForm() {
           size="lg"
           material="tinted"
           disabled={isLoading}
-          className="w-full bg-[#0a6cff] hover:bg-[#005ae0] text-white"
+          className="w-full bg-[#9102E0] hover:bg-[#7C02C0] text-[#FAFAFB]"
         >
           {isLoading ? (
             <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />

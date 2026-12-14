@@ -725,12 +725,12 @@ export function canUseInteractiveWebGLLens(
 }
 
 const AVATAR_PALETTE = [
-  ["#0a6cff", "#5aa9ff"],
-  ["#15803d", "#25D366"],
-  ["#0284c7", "#38bdf8"],
-  ["#7c3aed", "#a78bfa"],
-  ["#d97706", "#fbbf24"],
-  ["#db2777", "#f472b6"],
+  ["#9102E0", "#BC25FA"],
+  ["#6002A1", "#9F05EF"],
+  ["#430281", "#7C02C0"],
+  ["#2E0260", "#B41EF2"],
+  ["#50028F", "#C0C2D0"],
+  ["#7C02C0", "#D0D2DC"],
 ] as const;
 
 export function isGeneratedPlaceholderAvatar(url?: string | null): boolean {

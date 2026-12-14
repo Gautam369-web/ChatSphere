@@ -14,7 +14,7 @@ const config = {
   },
   android: {
     allowMixedContent: isCleartext,
-    backgroundColor: "#0b141a",
+    backgroundColor: "#0e0916",
   },
 };
 

@@ -31,13 +31,13 @@ export function CommandPalette({ isOpen, onClose, onOpenNewChat }: CommandPalett
       {
         value: "actions",
         label: "Actions",
-        icon: <Zap className="w-4 h-4 text-[#0a6cff] dark:text-[#5aa9ff]" />,
+        icon: <Zap className="w-4 h-4 text-[#9102E0] dark:text-[#BC25FA]" />,
         items: [
           {
             value: "new-chat",
             label: "Start a new conversation",
             description: "Direct chat, group, or Direct ID",
-            icon: <MessageSquare className="w-4 h-4 text-[#25D366]" />,
+            icon: <MessageSquare className="w-4 h-4 text-[#9102E0] dark:text-[#BC25FA]" />,
             keywords: ["chat", "new", "group", "direct"],
           },
           {
@@ -46,9 +46,9 @@ export function CommandPalette({ isOpen, onClose, onOpenNewChat }: CommandPalett
             description: "Switch Light or Dark appearance",
             icon:
               resolvedTheme === "dark" ? (
-                <Sun className="w-4 h-4 text-amber-400" />
+                <Sun className="w-4 h-4 text-[#BC25FA]" />
               ) : (
-                <Moon className="w-4 h-4 text-[#0a6cff]" />
+                <Moon className="w-4 h-4 text-[#9102E0]" />
               ),
             keywords: ["dark", "light", "appearance", "theme"],
           },
@@ -64,15 +64,15 @@ export function CommandPalette({ isOpen, onClose, onOpenNewChat }: CommandPalett
       {
         value: "chats",
         label: "Chats",
-        icon: <MessageSquare className="w-4 h-4 text-[#25D366]" />,
+        icon: <MessageSquare className="w-4 h-4 text-[#9102E0] dark:text-[#BC25FA]" />,
         items: conversations.map((c) => ({
           value: c.id,
           label: c.name || "Direct Chat",
           description: c.isGroup ? `${c.members.length} members` : "Direct conversation",
           icon: c.isGroup ? (
-            <Users className="w-4 h-4 text-[#0a6cff] dark:text-[#5aa9ff]" />
+            <Users className="w-4 h-4 text-[#7C02C0] dark:text-[#BC25FA]" />
           ) : (
-            <MessageSquare className="w-4 h-4 text-[#25D366]" />
+            <MessageSquare className="w-4 h-4 text-[#9102E0] dark:text-[#BC25FA]" />
           ),
           keywords: [c.isGroup ? "group" : "direct"],
         })),

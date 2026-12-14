@@ -1320,10 +1320,10 @@ export function CallModal({
             : showVideoLayout
             ? "max-w-4xl h-[92dvh] sm:h-[88dvh] max-h-[760px] rounded-[30px]"
             : "max-w-sm rounded-[30px]"
-        } bg-[#10181f]/82 backdrop-blur-2xl border border-white/[0.14] shadow-[0_32px_90px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.16)] flex flex-col items-center justify-between overflow-hidden animate-in zoom-in-95`}
+        } bg-[#0E0916]/88 backdrop-blur-2xl border border-white/[0.14] shadow-[0_32px_90px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.16)] flex flex-col items-center justify-between overflow-hidden animate-in zoom-in-95`}
       >
         {/* Subtle Ambient Glow */}
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-72 h-72 bg-emerald-500/12 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-72 h-72 bg-[#9102E0]/16 rounded-full blur-3xl pointer-events-none" />
 
         {/* Top Header Bar */}
         <div className="w-full px-4 sm:px-5 py-3.5 sm:py-4 flex items-center justify-between z-20 bg-gradient-to-b from-black/55 to-transparent">
@@ -1331,10 +1331,10 @@ export function CallModal({
             <span
               className={`w-2.5 h-2.5 rounded-full shrink-0 ${
                 isMediaConnected
-                  ? "bg-emerald-500 animate-pulse"
+                  ? "bg-[#BC25FA] animate-pulse"
                   : isAccepted
-                  ? "bg-amber-400 animate-pulse"
-                  : "bg-amber-400 animate-ping"
+                  ? "bg-[#9102E0] animate-pulse"
+                  : "bg-[#BC25FA] animate-ping"
               }`}
             />
             <span className="text-xs font-semibold text-white/95 uppercase tracking-wider truncate tabular-nums">
@@ -1353,7 +1353,7 @@ export function CallModal({
               <button
                 type="button"
                 onClick={handleUnlockAudio}
-                className="px-2.5 py-1.5 rounded-full bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-bold flex items-center gap-1 cursor-pointer shadow-lg"
+                className="px-2.5 py-1.5 rounded-full bg-[#9102E0] hover:bg-[#7C02C0] text-[#FAFAFB] text-[11px] font-bold flex items-center gap-1 cursor-pointer shadow-lg"
               >
                 <Volume2 className="w-3.5 h-3.5" />
                 <span>Tap for Audio</span>
@@ -1374,14 +1374,14 @@ export function CallModal({
 
         {/* Notification / Error + Retry alert */}
         {errorMessage && (
-          <div className="absolute top-14 left-1/2 -translate-x-1/2 z-30 max-w-[92%] px-3.5 py-2 rounded-xl bg-amber-500/20 border border-amber-500/40 text-amber-200 text-xs flex items-center gap-2 text-center animate-in fade-in">
-            <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
+          <div className="absolute top-14 left-1/2 -translate-x-1/2 z-30 max-w-[92%] px-3.5 py-2 rounded-xl bg-[#2E0260]/65 border border-[#9102E0]/50 text-[#FAFAFB] text-xs flex items-center gap-2 text-center animate-in fade-in">
+            <AlertCircle className="w-4 h-4 text-[#BC25FA] shrink-0" />
             <span className="leading-snug">{errorMessage}</span>
             {isAccepted && !isMediaConnected && (
               <button
                 type="button"
                 onClick={() => triggerIceRestart("Retrying peer connection...")}
-                className="px-2 py-1 rounded-lg bg-amber-400 text-slate-950 font-bold text-[11px] shrink-0 cursor-pointer hover:bg-amber-300"
+                className="px-2 py-1 rounded-lg bg-[#9102E0] text-[#FAFAFB] font-bold text-[11px] shrink-0 cursor-pointer hover:bg-[#7C02C0]"
               >
                 Retry
               </button>
@@ -1426,7 +1426,7 @@ export function CallModal({
             {(!isMediaConnected || (!hasRemoteVideo && !(isRelayFallback && relayRemoteVideoUrl))) && (
               <div className="flex flex-col items-center justify-center p-6 text-center z-10 space-y-4">
                 <div className="relative">
-                  <div className="w-24 h-24 sm:w-32 sm:h-32 rounded-full overflow-hidden ring-4 ring-emerald-500/40 shadow-2xl bg-slate-800">
+                  <div className="w-24 h-24 sm:w-32 sm:h-32 rounded-full overflow-hidden ring-4 ring-[#9102E0]/45 shadow-2xl bg-[#171024]">
                     <AvatarImage
                       src={activeCall.caller.image}
                       alt={activeCall.caller.name || "User"}
@@ -1435,7 +1435,7 @@ export function CallModal({
                     />
                   </div>
                   {!isMediaConnected && (
-                    <span className="absolute -inset-2 rounded-full border-2 border-emerald-400/50 animate-ping pointer-events-none" />
+                    <span className="absolute -inset-2 rounded-full border-2 border-[#BC25FA]/55 animate-ping pointer-events-none" />
                   )}
                 </div>
 
@@ -1443,7 +1443,7 @@ export function CallModal({
                   <h3 className="text-lg sm:text-2xl font-bold text-white mb-1">
                     {activeCall.caller.name || activeCall.caller.username || "Contact"}
                   </h3>
-                  <p className="text-sm font-medium text-emerald-400 tabular-nums">{statusText}</p>
+                  <p className="text-sm font-medium text-[#BC25FA] tabular-nums">{statusText}</p>
                 </div>
               </div>
             )}
@@ -1475,7 +1475,7 @@ export function CallModal({
           /* Voice Call Center Avatar Screen */
           <div className="flex-1 flex flex-col items-center justify-center p-6 text-center z-10 space-y-5 my-auto">
             <div className="relative">
-              <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-full overflow-hidden ring-4 ring-emerald-500/40 shadow-2xl bg-slate-800">
+              <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-full overflow-hidden ring-4 ring-[#9102E0]/45 shadow-2xl bg-[#171024]">
                 <AvatarImage
                   src={activeCall.caller.image}
                   alt={activeCall.caller.name || "User"}
@@ -1485,7 +1485,7 @@ export function CallModal({
               </div>
 
               {!isMediaConnected && (
-                <span className="absolute -inset-3 rounded-full border-2 border-emerald-500/60 animate-ping pointer-events-none" />
+                <span className="absolute -inset-3 rounded-full border-2 border-[#BC25FA]/55 animate-ping pointer-events-none" />
               )}
             </div>
 
@@ -1493,7 +1493,7 @@ export function CallModal({
               <h3 className="text-xl sm:text-2xl font-bold text-white mb-1.5">
                 {activeCall.caller.name || activeCall.caller.username || "Contact"}
               </h3>
-              <p className="text-sm font-semibold text-emerald-400 tabular-nums">{statusText}</p>
+              <p className="text-sm font-semibold text-[#BC25FA] tabular-nums">{statusText}</p>
             </div>
           </div>
         )}
@@ -1520,10 +1520,10 @@ export function CallModal({
                 className="flex flex-col items-center gap-1.5 group cursor-pointer"
                 title="Accept"
               >
-                <div className="w-16 h-16 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white flex items-center justify-center shadow-xl shadow-emerald-600/50 group-active:scale-95 transition-transform animate-bounce">
+                <div className="w-16 h-16 rounded-full bg-[#9102E0] hover:bg-[#7C02C0] text-[#FAFAFB] flex items-center justify-center shadow-xl shadow-[#9102E0]/45 group-active:scale-95 transition-transform animate-bounce">
                   <Phone className="w-7 h-7" />
                 </div>
-                <span className="text-xs font-bold text-emerald-400">Accept</span>
+                <span className="text-xs font-bold text-[#BC25FA]">Accept</span>
               </button>
             </div>
           ) : (
@@ -1578,7 +1578,7 @@ export function CallModal({
                     onClick={toggleScreenShare}
                     className={`hidden sm:flex p-3.5 rounded-full border transition-colors cursor-pointer ${
                       isScreenSharing
-                        ? "bg-[#0a6cff] border-[#5aa9ff]/50 text-white shadow-lg shadow-[#0a6cff]/30"
+                        ? "bg-[#9102E0] border-[#BC25FA]/50 text-[#FAFAFB] shadow-lg shadow-[#9102E0]/30"
                         : "bg-white/[0.12] hover:bg-white/[0.22] border-white/[0.14] text-white"
                     }`}
                     title={isScreenSharing ? "Stop Sharing" : "Share Screen"}

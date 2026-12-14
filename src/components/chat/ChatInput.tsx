@@ -437,10 +437,10 @@ export function ChatInput({
       {replyingTo && (
         <div className="mb-2 p-2.5 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-2 min-w-0 flex-1">
-            <Reply className="w-4 h-4 text-[#0a6cff] dark:text-[#5aa9ff] shrink-0" />
+            <Reply className="w-4 h-4 text-[#9102E0] dark:text-[#BC25FA] shrink-0" />
             <div className="truncate min-w-0">
               <span className="text-slate-500 dark:text-slate-400">Replying to </span>
-              <span className="font-semibold text-[#0a6cff] dark:text-[#5aa9ff]">
+              <span className="font-semibold text-[#7C02C0] dark:text-[#BC25FA]">
                 {replyingTo.sender?.name || replyingTo.sender?.username}
               </span>
               <span className="text-slate-400 dark:text-slate-500 ml-1.5 truncate">
@@ -553,7 +553,7 @@ export function ChatInput({
               placeholder={
                 stagedAttachments.length > 0 ? "Add a caption..." : "Message"
               }
-              className="block w-full max-h-24 min-h-[38px] macos-glass-pill rounded-[20px] py-[7px] sm:py-2 px-3.5 text-base sm:text-sm leading-[22px] sm:leading-5 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 resize-none overflow-hidden focus:outline-none focus:ring-1 focus:ring-[#25D366]/70 transition-colors select-text"
+              className="block w-full max-h-24 min-h-[38px] macos-glass-pill rounded-[20px] py-[7px] sm:py-2 px-3.5 text-base sm:text-sm leading-[22px] sm:leading-5 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 resize-none overflow-hidden focus:outline-none focus:ring-1 focus:ring-[#9102E0]/70 transition-colors select-text"
             />
           </div>
 
@@ -572,7 +572,7 @@ export function ChatInput({
                 handleSend();
               }}
               title="Send Message"
-              className="!h-[38px] !w-[38px] !px-0 bg-[#25D366] hover:bg-[#1DAB61] text-[#042f1a] shrink-0"
+              className="!h-[38px] !w-[38px] !px-0 bg-[#9102E0] hover:bg-[#7C02C0] text-[#FAFAFB] shrink-0"
             >
               <Send className="w-4 h-4" aria-hidden="true" />
             </AdaptiveGlassButton>

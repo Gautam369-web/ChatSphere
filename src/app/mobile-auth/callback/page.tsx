@@ -52,8 +52,8 @@ export default function MobileAuthCallbackPage() {
   }, []);
 
   return (
-    <div className="min-h-dvh w-full flex items-center justify-center p-6 bg-[#f6f7f8] dark:bg-[#08090a] text-slate-900 dark:text-white">
-      <div className="w-full max-w-sm rounded-3xl p-6 bg-white dark:bg-[#121417] border border-black/10 dark:border-white/10 shadow-xl text-center space-y-4">
+    <div className="min-h-dvh w-full flex items-center justify-center p-6 bg-[#F5F6F9] dark:bg-[#0E0916] text-slate-900 dark:text-white">
+      <div className="w-full max-w-sm rounded-3xl p-6 bg-[#FAFAFB] dark:bg-[#171024] border border-[#E3E5EB] dark:border-white/10 shadow-xl text-center space-y-4">
         <img
           src="/icons/logo.png"
           alt="ChatSphere"
@@ -65,7 +65,7 @@ export default function MobileAuthCallbackPage() {
             <p className="text-xs text-rose-600 dark:text-rose-400">{error}</p>
             <Link
               href="/login"
-              className="block w-full py-3 rounded-full bg-[#25D366] hover:bg-[#1fb858] text-slate-950 font-semibold text-sm transition-colors"
+              className="block w-full py-3 rounded-full bg-[#9102E0] hover:bg-[#7C02C0] text-[#FAFAFB] font-semibold text-sm transition-colors"
             >
               Back to Login
             </Link>
@@ -77,7 +77,7 @@ export default function MobileAuthCallbackPage() {
               Setting up your ChatSphere session...
             </p>
             <div className="flex justify-center py-2">
-              <div className="w-6 h-6 border-2 border-[#25D366] border-t-transparent rounded-full animate-spin" />
+              <div className="w-6 h-6 border-2 border-[#9102E0] border-t-transparent rounded-full animate-spin" />
             </div>
           </>
         )}

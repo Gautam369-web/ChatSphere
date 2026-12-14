@@ -3,50 +3,50 @@
 @custom-variant dark (&:where(.dark, .dark *, [data-theme=dark], [data-theme=dark] *));
 
 :root {
-  --glass-surface: #ececee;
-  --background: 240 20% 99%;
-  --foreground: 240 5% 4.5%;
-  --card: 0 0% 100%;
-  --card-foreground: 240 5% 4.5%;
-  --popover: 0 0% 100%;
-  --popover-foreground: 240 5% 4.5%;
-  --primary: 215 100% 52%;
-  --primary-foreground: 0 0% 100%;
-  --secondary: 240 10% 95.5%;
-  --secondary-foreground: 240 5% 10%;
-  --muted: 240 10% 95.5%;
-  --muted-foreground: 240 4% 42%;
-  --accent: 240 10% 95.5%;
-  --accent-foreground: 240 5% 10%;
+  --glass-surface: #eff0f4;
+  --background: 228 20% 97%;
+  --foreground: 258 24% 11%;
+  --card: 240 20% 99%;
+  --card-foreground: 258 24% 11%;
+  --popover: 240 20% 99%;
+  --popover-foreground: 258 24% 11%;
+  --primary: 279 98% 44%;
+  --primary-foreground: 240 20% 99%;
+  --secondary: 230 18% 93%;
+  --secondary-foreground: 268 95% 25%;
+  --muted: 230 18% 93%;
+  --muted-foreground: 258 10% 42%;
+  --accent: 275 88% 94%;
+  --accent-foreground: 268 95% 25%;
   --destructive: 0 84.2% 60.2%;
   --destructive-foreground: 0 0% 98%;
-  --border: 240 6% 90%;
-  --input: 240 6% 90%;
-  --ring: 212 100% 60%;
+  --border: 230 16% 85%;
+  --input: 230 16% 85%;
+  --ring: 282 95% 56%;
   --radius: 0.75rem;
 }
 
 .dark {
-  --glass-surface: #121315;
-  --background: 210 11% 3.5%;
-  --foreground: 240 5% 96%;
-  --card: 220 10% 5.5%;
-  --card-foreground: 240 5% 96%;
-  --popover: 220 10% 5.5%;
-  --popover-foreground: 240 5% 96%;
-  --primary: 215 100% 52%;
-  --primary-foreground: 0 0% 100%;
-  --secondary: 220 8% 8.5%;
-  --secondary-foreground: 240 5% 96%;
-  --muted: 220 8% 8.5%;
-  --muted-foreground: 230 5% 58%;
-  --accent: 220 8% 10%;
-  --accent-foreground: 240 5% 96%;
+  --glass-surface: #161021;
+  --background: 263 42% 6%;
+  --foreground: 240 20% 98%;
+  --card: 264 38% 9%;
+  --card-foreground: 240 20% 98%;
+  --popover: 264 38% 9%;
+  --popover-foreground: 240 20% 98%;
+  --primary: 279 98% 44%;
+  --primary-foreground: 240 20% 99%;
+  --secondary: 264 32% 13%;
+  --secondary-foreground: 232 14% 78%;
+  --muted: 264 32% 13%;
+  --muted-foreground: 232 14% 75%;
+  --accent: 271 97% 25%;
+  --accent-foreground: 240 20% 99%;
   --destructive: 0 62.8% 30.6%;
   --destructive-foreground: 0 0% 98%;
-  --border: 220 8% 13%;
-  --input: 220 8% 13%;
-  --ring: 212 100% 60%;
+  --border: 264 24% 18%;
+  --input: 264 24% 18%;
+  --ring: 282 95% 56%;
 }
 
 * {
@@ -177,81 +177,81 @@ textarea {
   }
 }
 
-/* Pure Apple dark frosted surface tuning */
+/* Metallic silver & deep royal plum frosted surface tuning matching logo */
 .glass-panel {
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0.56) 100%);
+  background: linear-gradient(155deg, rgba(250, 250, 251, 0.84) 0%, rgba(239, 240, 244, 0.68) 100%);
   backdrop-filter: blur(12px) saturate(150%);
   -webkit-backdrop-filter: blur(12px) saturate(150%);
-  border: 1px solid rgba(0, 0, 0, 0.08);
+  border: 1px solid rgba(177, 178, 194, 0.35);
   box-shadow:
-    0 10px 30px rgba(0, 0, 0, 0.06),
-    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+    0 10px 30px rgba(36, 2, 81, 0.06),
+    inset 0 1px 0 rgba(250, 250, 251, 0.94);
 }
 
 .dark .glass-panel {
-  background: linear-gradient(155deg, rgba(24, 25, 28, 0.76) 0%, rgba(14, 15, 18, 0.68) 100%);
+  background: linear-gradient(155deg, rgba(28, 18, 45, 0.82) 0%, rgba(14, 9, 22, 0.74) 100%);
   backdrop-filter: blur(12px) saturate(150%);
   -webkit-backdrop-filter: blur(12px) saturate(150%);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(192, 194, 208, 0.14);
   box-shadow:
-    0 14px 36px rgba(0, 0, 0, 0.48),
-    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    0 14px 36px rgba(0, 0, 0, 0.52),
+    inset 0 1px 0 rgba(192, 194, 208, 0.14);
 }
 
 .glass-dropdown {
-  background: rgba(255, 255, 255, 0.88);
+  background: rgba(250, 250, 251, 0.92);
   backdrop-filter: blur(14px) saturate(150%);
   -webkit-backdrop-filter: blur(14px) saturate(150%);
-  border: 1px solid rgba(0, 0, 0, 0.09);
+  border: 1px solid rgba(177, 178, 194, 0.35);
   box-shadow:
-    0 14px 36px rgba(0, 0, 0, 0.12),
-    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    0 14px 36px rgba(36, 2, 81, 0.12),
+    inset 0 1px 0 rgba(250, 250, 251, 0.95);
 }
 
 .dark .glass-dropdown {
-  background: rgba(18, 19, 22, 0.88);
+  background: rgba(22, 14, 36, 0.92);
   backdrop-filter: blur(14px) saturate(150%);
   -webkit-backdrop-filter: blur(14px) saturate(150%);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(192, 194, 208, 0.16);
   box-shadow:
-    0 14px 36px rgba(0, 0, 0, 0.55),
-    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    0 14px 36px rgba(0, 0, 0, 0.58),
+    inset 0 1px 0 rgba(192, 194, 208, 0.14);
 }
 
 .macos-glass-pill {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0.48) 100%);
+  background: linear-gradient(180deg, rgba(250, 250, 251, 0.86) 0%, rgba(227, 229, 235, 0.62) 100%);
   backdrop-filter: blur(14px) saturate(185%);
   -webkit-backdrop-filter: blur(14px) saturate(185%);
-  border: 1px solid rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(250, 250, 251, 0.9);
   box-shadow:
-    0 6px 20px rgba(15, 23, 42, 0.08),
-    inset 0 1px 0 rgba(255, 255, 255, 0.98),
-    inset 0 -1px 0 rgba(15, 23, 42, 0.05);
+    0 6px 20px rgba(36, 2, 81, 0.08),
+    inset 0 1px 0 rgba(250, 250, 251, 0.98),
+    inset 0 -1px 0 rgba(177, 178, 194, 0.25);
 }
 
 .dark .macos-glass-pill {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.06) 100%);
+  background: linear-gradient(180deg, rgba(192, 194, 208, 0.14) 0%, rgba(67, 2, 129, 0.16) 100%);
   backdrop-filter: blur(14px) saturate(175%);
   -webkit-backdrop-filter: blur(14px) saturate(175%);
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(192, 194, 208, 0.2);
   box-shadow:
-    0 8px 24px rgba(0, 0, 0, 0.4),
-    inset 0 1px 0 rgba(255, 255, 255, 0.26),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.18);
+    0 8px 24px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(250, 250, 251, 0.22),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.22);
 }
 
-/* Clean neutral architectural backdrop with fine radial-faded grid only (zero green/blue wash) */
+/* Clean logo silver-ice and deep plum backdrop with radial-faded grid only */
 .liquid-backdrop {
   position: absolute;
   inset: 0;
   z-index: -1;
   pointer-events: none;
   overflow: hidden;
-  background-color: #fbfbfc;
+  background-color: #f5f6f9;
 }
 
 .dark .liquid-backdrop {
-  background-color: #08090a;
+  background-color: #0e0916;
 }
 
 .liquid-backdrop-grid {
@@ -319,28 +319,28 @@ html[data-glass-tier="light"] [class*="backdrop-blur"] {
 }
 
 html[data-glass-tier="light"] .macos-glass-pill {
-  background: rgba(255, 255, 255, 0.94);
+  background: rgba(250, 250, 251, 0.95);
 }
 
 html.dark[data-glass-tier="light"] .macos-glass-pill {
-  background: rgba(26, 35, 44, 0.95);
+  background: rgba(23, 16, 36, 0.96);
 }
 
 html[data-glass-tier="light"] .glass-panel {
-  background: rgba(255, 255, 255, 0.96);
+  background: rgba(250, 250, 251, 0.97);
 }
 
 html.dark[data-glass-tier="light"] .glass-panel {
-  background: rgba(24, 33, 41, 0.96);
+  background: rgba(22, 14, 34, 0.97);
 }
 
-/* WhatsApp Subtle Doodle Chat Wallpaper */
+/* Logo Metallic Silver & Royal Violet Chat Wallpaper */
 .whatsapp-doodle-bg {
-  background-color: #efeae2;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='360' viewBox='0 0 360 360' fill='none' stroke='%23887d6e' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' opacity='0.08'%3E%3Cpath d='M30 30 h30 a6 6 0 0 1 6 6 v16 a6 6 0 0 1 -6 6 h-18 l-8 8 v-8 h-4 a6 6 0 0 1 -6 -6 v-16 a6 6 0 0 1 6 -6 z'/%3E%3Cpath d='M140 45 c-6-10 -22-6 -22 6 c0 14 22 24 22 24 s22-10 22-24 c0-12 -16-16 -22-6 z'/%3E%3Cpath d='M250 40 h24 v16 a8 8 0 0 1 -8 8 h-8 a8 8 0 0 1 -8 -8 z'/%3E%3Cpath d='M274 44 h6 a4 4 0 0 1 4 4 v4 a4 4 0 0 1 -4 4 h-6'/%3E%3Cpath d='M60 160 l4 8 l9 1 l-7 6 l2 9 l-8 -4 l-8 4 l2 -9 l-7 -6 l9 -1 z'/%3E%3Cpath d='M190 145 v22 a5 5 0 1 1 -4 -4.8 v-17.2 h14 v22 a5 5 0 1 1 -4 -4.8 v-17.2 z'/%3E%3Cpath d='M300 150 l-28 17 l7 -11 l21 -6 z'/%3E%3Ccircle cx='115' cy='270' r='18'/%3E%3Ccircle cx='110' cy='266' r='1.5' fill='%23887d6e'/%3E%3Ccircle cx='120' cy='266' r='1.5' fill='%23887d6e'/%3E%3Cpath d='M109 276 q6 6 12 0'/%3E%3Cpath d='M225 270 a18 18 0 0 1 36 0 v10 h-7 v-8 h7'/%3E%3Cpath d='M225 272 h-7 v8 h7'/%3E%3Cpath d='M310 260 l7 -11 l7 11 l-7 11 z'/%3E%3Crect x='45' y='260' width='22' height='16' rx='3'/%3E%3Ccircle cx='56' cy='268' r='4'/%3E%3Cpath d='M52 256 h8 v4 h-8 z'/%3E%3Ccircle cx='175' cy='260' r='12'/%3E%3Cpath d='M175 253 v7 h5'/%3E%3C/svg%3E");
+  background-color: #f5f6f9;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='360' viewBox='0 0 360 360' fill='none' stroke='%236002A1' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' opacity='0.06'%3E%3Cpath d='M30 30 h30 a6 6 0 0 1 6 6 v16 a6 6 0 0 1 -6 6 h-18 l-8 8 v-8 h-4 a6 6 0 0 1 -6 -6 v-16 a6 6 0 0 1 6 -6 z'/%3E%3Cpath d='M140 45 c-6-10 -22-6 -22 6 c0 14 22 24 22 24 s22-10 22-24 c0-12 -16-16 -22-6 z'/%3E%3Cpath d='M250 40 h24 v16 a8 8 0 0 1 -8 8 h-8 a8 8 0 0 1 -8 -8 z'/%3E%3Cpath d='M274 44 h6 a4 4 0 0 1 4 4 v4 a4 4 0 0 1 -4 4 h-6'/%3E%3Cpath d='M60 160 l4 8 l9 1 l-7 6 l2 9 l-8 -4 l-8 4 l2 -9 l-7 -6 l9 -1 z'/%3E%3Cpath d='M190 145 v22 a5 5 0 1 1 -4 -4.8 v-17.2 h14 v22 a5 5 0 1 1 -4 -4.8 v-17.2 z'/%3E%3Cpath d='M300 150 l-28 17 l7 -11 l21 -6 z'/%3E%3Ccircle cx='115' cy='270' r='18'/%3E%3Ccircle cx='110' cy='266' r='1.5' fill='%236002A1'/%3E%3Ccircle cx='120' cy='266' r='1.5' fill='%236002A1'/%3E%3Cpath d='M109 276 q6 6 12 0'/%3E%3Cpath d='M225 270 a18 18 0 0 1 36 0 v10 h-7 v-8 h7'/%3E%3Cpath d='M225 272 h-7 v8 h7'/%3E%3Cpath d='M310 260 l7 -11 l7 11 l-7 11 z'/%3E%3Crect x='45' y='260' width='22' height='16' rx='3'/%3E%3Ccircle cx='56' cy='268' r='4'/%3E%3Cpath d='M52 256 h8 v4 h-8 z'/%3E%3Ccircle cx='175' cy='260' r='12'/%3E%3Cpath d='M175 253 v7 h5'/%3E%3C/svg%3E");
 }
 
 .dark .whatsapp-doodle-bg {
-  background-color: #0b141a;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='360' viewBox='0 0 360 360' fill='none' stroke='%238696a0' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' opacity='0.045'%3E%3Cpath d='M30 30 h30 a6 6 0 0 1 6 6 v16 a6 6 0 0 1 -6 6 h-18 l-8 8 v-8 h-4 a6 6 0 0 1 -6 -6 v-16 a6 6 0 0 1 6 -6 z'/%3E%3Cpath d='M140 45 c-6-10 -22-6 -22 6 c0 14 22 24 22 24 s22-10 22-24 c0-12 -16-16 -22-6 z'/%3E%3Cpath d='M250 40 h24 v16 a8 8 0 0 1 -8 8 h-8 a8 8 0 0 1 -8 -8 z'/%3E%3Cpath d='M274 44 h6 a4 4 0 0 1 4 4 v4 a4 4 0 0 1 -4 4 h-6'/%3E%3Cpath d='M60 160 l4 8 l9 1 l-7 6 l2 9 l-8 -4 l-8 4 l2 -9 l-7 -6 l9 -1 z'/%3E%3Cpath d='M190 145 v22 a5 5 0 1 1 -4 -4.8 v-17.2 h14 v22 a5 5 0 1 1 -4 -4.8 v-17.2 z'/%3E%3Cpath d='M300 150 l-28 17 l7 -11 l21 -6 z'/%3E%3Ccircle cx='115' cy='270' r='18'/%3E%3Ccircle cx='110' cy='266' r='1.5' fill='%238696a0'/%3E%3Ccircle cx='120' cy='266' r='1.5' fill='%238696a0'/%3E%3Cpath d='M109 276 q6 6 12 0'/%3E%3Cpath d='M225 270 a18 18 0 0 1 36 0 v10 h-7 v-8 h7'/%3E%3Cpath d='M225 272 h-7 v8 h7'/%3E%3Cpath d='M310 260 l7 -11 l7 11 l-7 11 z'/%3E%3Crect x='45' y='260' width='22' height='16' rx='3'/%3E%3Ccircle cx='56' cy='268' r='4'/%3E%3Cpath d='M52 256 h8 v4 h-8 z'/%3E%3Ccircle cx='175' cy='260' r='12'/%3E%3Cpath d='M175 253 v7 h5'/%3E%3C/svg%3E");
+  background-color: #0e0916;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='360' viewBox='0 0 360 360' fill='none' stroke='%23C0C2D0' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' opacity='0.05'%3E%3Cpath d='M30 30 h30 a6 6 0 0 1 6 6 v16 a6 6 0 0 1 -6 6 h-18 l-8 8 v-8 h-4 a6 6 0 0 1 -6 -6 v-16 a6 6 0 0 1 6 -6 z'/%3E%3Cpath d='M140 45 c-6-10 -22-6 -22 6 c0 14 22 24 22 24 s22-10 22-24 c0-12 -16-16 -22-6 z'/%3E%3Cpath d='M250 40 h24 v16 a8 8 0 0 1 -8 8 h-8 a8 8 0 0 1 -8 -8 z'/%3E%3Cpath d='M274 44 h6 a4 4 0 0 1 4 4 v4 a4 4 0 0 1 -4 4 h-6'/%3E%3Cpath d='M60 160 l4 8 l9 1 l-7 6 l2 9 l-8 -4 l-8 4 l2 -9 l-7 -6 l9 -1 z'/%3E%3Cpath d='M190 145 v22 a5 5 0 1 1 -4 -4.8 v-17.2 h14 v22 a5 5 0 1 1 -4 -4.8 v-17.2 z'/%3E%3Cpath d='M300 150 l-28 17 l7 -11 l21 -6 z'/%3E%3Ccircle cx='115' cy='270' r='18'/%3E%3Ccircle cx='110' cy='266' r='1.5' fill='%23C0C2D0'/%3E%3Ccircle cx='120' cy='266' r='1.5' fill='%23C0C2D0'/%3E%3Cpath d='M109 276 q6 6 12 0'/%3E%3Cpath d='M225 270 a18 18 0 0 1 36 0 v10 h-7 v-8 h7'/%3E%3Cpath d='M225 272 h-7 v8 h7'/%3E%3Cpath d='M310 260 l7 -11 l7 11 l-7 11 z'/%3E%3Crect x='45' y='260' width='22' height='16' rx='3'/%3E%3Ccircle cx='56' cy='268' r='4'/%3E%3Cpath d='M52 256 h8 v4 h-8 z'/%3E%3Ccircle cx='175' cy='260' r='12'/%3E%3Cpath d='M175 253 v7 h5'/%3E%3C/svg%3E");
 }

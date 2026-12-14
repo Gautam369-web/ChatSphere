@@ -78,13 +78,13 @@ export function AttachmentTray({
               ) : (
                 <div className="w-11 h-11 rounded-lg bg-slate-100 dark:bg-slate-900 flex items-center justify-center shrink-0 text-slate-600 dark:text-slate-300">
                   {att.isFolderArchive || badge.category === "folder" ? (
-                    <FolderArchive className="w-5 h-5 text-amber-500" />
+                    <FolderArchive className="w-5 h-5 text-[#9102E0] dark:text-[#BC25FA]" />
                   ) : att.type === "VIDEO" ? (
-                    <Film className="w-5 h-5 text-[#0a6cff] dark:text-[#5aa9ff]" />
+                    <Film className="w-5 h-5 text-[#7C02C0] dark:text-[#BC25FA]" />
                   ) : att.type === "AUDIO" ? (
-                    <Music className="w-5 h-5 text-teal-500" />
+                    <Music className="w-5 h-5 text-[#9102E0] dark:text-[#BC25FA]" />
                   ) : (
-                    <FileText className="w-5 h-5 text-emerald-500" />
+                    <FileText className="w-5 h-5 text-[#6002A1] dark:text-[#C0C2D0]" />
                   )}
                 </div>
               )}

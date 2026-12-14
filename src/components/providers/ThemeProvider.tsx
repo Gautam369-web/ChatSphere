@@ -26,7 +26,7 @@ const ThemeContext = createContext<ThemeContextType>({
 
 function syncThemeColorMeta(isDark: boolean) {
   if (typeof document === "undefined") return;
-  const color = isDark ? "#08090a" : "#fbfbfc";
+  const color = isDark ? "#0E0916" : "#F5F6F9";
   document.querySelectorAll('meta[name="theme-color"]').forEach((el) => {
     el.setAttribute("content", color);
   });

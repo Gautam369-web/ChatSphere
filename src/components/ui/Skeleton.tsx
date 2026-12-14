@@ -25,7 +25,7 @@ export function Skeleton({ className, rounded = "xl", ...props }: SkeletonProps)
     <div
       aria-hidden="true"
       className={cn(
-        "skeleton-shimmer bg-slate-200/80 dark:bg-slate-800/80",
+        "skeleton-shimmer bg-[#E3E5EB]/80 dark:bg-[#1E1530]/80",
         radiusClass,
         className
       )}
@@ -78,8 +78,8 @@ export function MessageListSkeleton() {
             rounded="lg"
             className={`h-9 ${row.width} max-w-[75%] ${
               row.mine
-                ? "!bg-[#0a6cff]/15 dark:!bg-emerald-900/40"
-                : "!bg-white/80 dark:!bg-slate-800/80"
+                ? "!bg-[#9102E0]/15 dark:!bg-[#430281]/50"
+                : "!bg-[#FAFAFB]/80 dark:!bg-[#171024]/80"
             }`}
           />
         </div>

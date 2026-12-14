@@ -7,7 +7,7 @@ import { AdaptiveGlassActionButton } from "@/components/ui/AdaptiveGlass";
 import { registerNotificationServiceWorker } from "@/lib/notifications";
 import { shouldOfferAppUpdate } from "@/lib/utils";
 
-const UPDATE_WAVE_BLUE = ["#0b3fb8", "#0a6cff", "#5aa9ff", "#d6e9ff"] as const;
+const UPDATE_WAVE_VIOLET = ["#2E0260", "#6002A1", "#9102E0", "#BC25FA"] as const;
 
 const DISMISSED_VERSION_KEY = "chatsphere_dismissed_update_id";
 const LAST_CHECK_STORAGE_KEY = "chatsphere_last_version_check_at";
@@ -261,7 +261,7 @@ export function AppUpdatePrompt() {
     >
       <SurfaceCard className="rounded-2xl p-3 flex items-center justify-between gap-2.5">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="size-9 rounded-xl bg-[#0a6cff]/12 text-[#0a6cff] dark:text-[#5aa9ff] flex items-center justify-center shrink-0">
+          <div className="size-9 rounded-xl bg-[#9102E0]/12 text-[#9102E0] dark:text-[#BC25FA] flex items-center justify-center shrink-0">
             <Sparkles className="w-4 h-4" aria-hidden="true" />
           </div>
           <div className="min-w-0">
@@ -285,14 +285,14 @@ export function AppUpdatePrompt() {
           <AdaptiveGlassActionButton
             size="sm"
             material="tinted"
-            className="bg-[#0a6cff] hover:bg-[#005ae0] text-white"
+            className="bg-[#9102E0] hover:bg-[#7C02C0] text-[#FAFAFB]"
             pendingLabel="Updating"
             successLabel="Updated"
             icon={<RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />}
             onAction={handleApplyUpdate}
             sweep={{
               from: "center",
-              colors: UPDATE_WAVE_BLUE,
+              colors: UPDATE_WAVE_VIOLET,
               change: triggerReloadAfterWave,
             }}
           >

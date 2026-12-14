@@ -89,7 +89,7 @@ export function AdminView() {
       {/* Header */}
       <div className="mb-6">
         <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2.5">
-          <Shield className="w-6 h-6 text-amber-500 dark:text-amber-400" />
+          <Shield className="w-6 h-6 text-[#9102E0] dark:text-[#BC25FA]" />
           <span>Platform Administration & Safety</span>
         </h1>
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
@@ -122,7 +122,7 @@ export function AdminView() {
             <SurfaceCard className="p-5 flex flex-col justify-between">
               <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-medium">
                 <span>Total Users</span>
-                <Users className="w-4 h-4 text-[#0a6cff] dark:text-[#5aa9ff]" />
+                <Users className="w-4 h-4 text-[#9102E0] dark:text-[#BC25FA]" />
               </div>
               <p className="text-3xl font-extrabold text-slate-900 dark:text-white mt-3 tabular-nums">
                 {stats.totalUsers}
@@ -132,7 +132,7 @@ export function AdminView() {
             <SurfaceCard className="p-5 flex flex-col justify-between">
               <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-medium">
                 <span>Total Messages</span>
-                <MessageSquare className="w-4 h-4 text-emerald-500 dark:text-emerald-400" />
+                <MessageSquare className="w-4 h-4 text-[#7C02C0] dark:text-[#BC25FA]" />
               </div>
               <p className="text-3xl font-extrabold text-slate-900 dark:text-white mt-3 tabular-nums">
                 {stats.totalMessages}
@@ -142,7 +142,7 @@ export function AdminView() {
             <SurfaceCard className="p-5 flex flex-col justify-between">
               <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-medium">
                 <span>Active Chats</span>
-                <TrendingUp className="w-4 h-4 text-amber-500 dark:text-amber-400" />
+                <TrendingUp className="w-4 h-4 text-[#6002A1] dark:text-[#BC25FA]" />
               </div>
               <p className="text-3xl font-extrabold text-slate-900 dark:text-white mt-3 tabular-nums">
                 {stats.totalConversations}
@@ -197,9 +197,9 @@ export function AdminView() {
                     <span
                       className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                         u.role === "ADMIN"
-                          ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                          ? "bg-[#F1DFFD] dark:bg-[#430281]/70 text-[#430281] dark:text-[#BC25FA]"
                           : u.role === "MODERATOR"
-                          ? "bg-[#0a6cff]/15 text-[#0b3fb8] dark:text-[#5aa9ff]"
+                          ? "bg-[#9102E0]/15 text-[#7C02C0] dark:text-[#BC25FA]"
                           : "bg-black/[0.05] dark:bg-white/[0.08] text-slate-600 dark:text-slate-300"
                       }`}
                     >
@@ -249,8 +249,8 @@ export function AdminView() {
                     <span
                       className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                         rep.status === "PENDING"
-                          ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
-                          : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                          ? "bg-[#E3E5EB] dark:bg-[#2E0260]/60 text-[#240251] dark:text-[#D0D2DC]"
+                          : "bg-[#9102E0]/15 text-[#7C02C0] dark:text-[#BC25FA]"
                       }`}
                     >
                       {rep.status}
@@ -270,7 +270,7 @@ export function AdminView() {
                       size="sm"
                       material="tinted"
                       onClick={() => handleReportAction(rep.id, "RESOLVED")}
-                      className="bg-emerald-600 hover:bg-emerald-500 text-white"
+                      className="bg-[#9102E0] hover:bg-[#7C02C0] text-[#FAFAFB]"
                     >
                       Resolve
                     </AdaptiveGlassButton>

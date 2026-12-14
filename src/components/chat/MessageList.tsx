@@ -163,12 +163,12 @@ export function MessageList({
             >
               {isLoadingMore ? (
                 <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#0a6cff] dark:text-[#5aa9ff]" />
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#9102E0] dark:text-[#BC25FA]" />
                   <span>Loading older messages...</span>
                 </>
               ) : (
                 <>
-                  <ChevronUp className="w-3.5 h-3.5 text-[#0a6cff] dark:text-[#5aa9ff]" />
+                  <ChevronUp className="w-3.5 h-3.5 text-[#9102E0] dark:text-[#BC25FA]" />
                   <span>Load older messages</span>
                 </>
               )}
@@ -251,7 +251,7 @@ export function MessageList({
         >
           <ArrowDown className="w-4 h-4" />
           {unseenCount > 0 && (
-            <span className="text-[11px] font-bold px-1.5 py-0.5 rounded-full bg-[#25D366] text-[#042f1a] leading-none tabular-nums">
+            <span className="text-[11px] font-bold px-1.5 py-0.5 rounded-full bg-[#9102E0] text-[#FAFAFB] leading-none tabular-nums">
               {unseenCount}
             </span>
           )}

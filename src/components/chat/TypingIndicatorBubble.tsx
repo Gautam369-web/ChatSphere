@@ -32,15 +32,15 @@ export function TypingIndicatorBubble({
     >
       <div className="flex flex-col items-start max-w-[80%]">
         {showNames && (
-          <span className="text-[11px] font-semibold text-[#0a6cff] dark:text-[#53bdeb] px-1.5 mb-0.5 truncate max-w-[200px]">
+          <span className="text-[11px] font-semibold text-[#7C02C0] dark:text-[#BC25FA] px-1.5 mb-0.5 truncate max-w-[200px]">
             {activeNames.join(", ")}
           </span>
         )}
         <div className="glass-panel rounded-[14px] rounded-tl-none px-3.5 py-2.5 flex items-center gap-1.5">
           {isRecording ? (
             <>
-              <Mic className="w-4 h-4 text-[#15803d] dark:text-[#25D366] animate-pulse shrink-0" aria-hidden="true" />
-              <span className="text-xs font-medium text-[#15803d] dark:text-[#25D366]">
+              <Mic className="w-4 h-4 text-[#9102E0] dark:text-[#BC25FA] animate-pulse shrink-0" aria-hidden="true" />
+              <span className="text-xs font-medium text-[#9102E0] dark:text-[#BC25FA]">
                 recording audio...
               </span>
             </>

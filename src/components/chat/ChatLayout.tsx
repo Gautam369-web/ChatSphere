@@ -1483,7 +1483,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
       {/* 1-Tap Device Notification Prompt (when inside a chat on mobile or desktop) */}
       {showNotifPrompt && !liveNotification && activeConversationId && (
         <SurfaceCard className="fixed bottom-16 md:bottom-5 right-4 z-50 max-w-xs !rounded-2xl p-3 flex items-center gap-2.5">
-          <div className="size-9 rounded-full bg-[#D9FDD3] dark:bg-[#103629] text-[#0B5D2E] dark:text-[#25D366] flex items-center justify-center shrink-0">
+          <div className="size-9 rounded-full bg-[#F1DFFD] dark:bg-[#430281]/75 text-[#7C02C0] dark:text-[#BC25FA] flex items-center justify-center shrink-0">
             <Bell className="w-4 h-4" aria-hidden="true" />
           </div>
           <div className="min-w-0 flex-1">
@@ -1500,7 +1500,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
               await requestAndEnableDeviceNotifications();
               setShowNotifPrompt(false);
             }}
-            className="min-h-[32px] px-3 py-1 rounded-full bg-[#25D366] hover:bg-[#1DAB61] text-[#042f1a] text-xs font-semibold shrink-0 cursor-pointer transition-colors"
+            className="min-h-[32px] px-3 py-1 rounded-full bg-[#9102E0] hover:bg-[#7C02C0] text-[#FAFAFB] text-xs font-semibold shrink-0 cursor-pointer transition-colors"
           >
             Allow
           </button>
@@ -1531,7 +1531,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
         >
           <div className="flex items-center gap-3 min-w-0 flex-1">
             <div className="relative shrink-0">
-              <div className="size-10 rounded-full overflow-hidden bg-slate-200 dark:bg-slate-700 ring-2 ring-[#25D366]/60">
+              <div className="size-10 rounded-full overflow-hidden bg-slate-200 dark:bg-slate-700 ring-2 ring-[#9102E0]/60">
                 <AvatarImage
                   src={liveNotification.sender?.image}
                   alt={liveNotification.sender?.name || "User"}
@@ -1539,7 +1539,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
                   className="w-full h-full object-cover"
                 />
               </div>
-              <span className="absolute -bottom-0.5 -right-0.5 size-3 rounded-full bg-[#25D366] ring-2 ring-white dark:ring-[#1c1c1e]" />
+              <span className="absolute -bottom-0.5 -right-0.5 size-3 rounded-full bg-[#9102E0] ring-2 ring-white dark:ring-[#171024]" />
             </div>
 
             <div className="flex-1 min-w-0">
@@ -1547,7 +1547,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
                 <span className="text-xs font-bold text-slate-950 dark:text-white truncate">
                   {liveNotification.sender?.name || liveNotification.sender?.username || "Chat"}
                 </span>
-                <span className="text-[10px] text-[#15803d] dark:text-[#25D366] font-semibold shrink-0">
+                <span className="text-[10px] text-[#7C02C0] dark:text-[#BC25FA] font-semibold shrink-0">
                   Now
                 </span>
               </div>
@@ -1634,8 +1634,8 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
                     role="status"
                     className={`px-3 py-1.5 text-xs font-medium flex items-center justify-between gap-2 border-b shrink-0 ${
                       !isBrowserOnline
-                        ? "bg-amber-50 dark:bg-amber-950/40 border-amber-200/80 dark:border-amber-800/50 text-amber-800 dark:text-amber-200"
-                        : "bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200/80 dark:border-emerald-800/40 text-emerald-800 dark:text-emerald-200"
+                        ? "bg-[#F5F6F9] dark:bg-[#2E0260]/60 border-[#D0D2DC] dark:border-[#6002A1]/60 text-[#240251] dark:text-[#FAFAFB]"
+                        : "bg-[#F3E6FE] dark:bg-[#2E0260]/45 border-[#9102E0]/25 dark:border-[#BC25FA]/35 text-[#430281] dark:text-[#FAFAFB]"
                     }`}
                   >
                     <span className="flex items-center gap-2 truncate">
@@ -1650,7 +1650,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
                       <button
                         type="button"
                         onClick={() => void flushOutbox()}
-                        className="px-2.5 py-0.5 rounded-full bg-emerald-600/15 hover:bg-emerald-600/25 text-emerald-700 dark:text-emerald-300 font-semibold flex items-center gap-1 shrink-0 cursor-pointer"
+                        className="px-2.5 py-0.5 rounded-full bg-[#9102E0]/15 hover:bg-[#9102E0]/25 text-[#7C02C0] dark:text-[#BC25FA] font-semibold flex items-center gap-1 shrink-0 cursor-pointer"
                       >
                         <RefreshCw className="w-3 h-3" />
                         <span>Retry now</span>
@@ -1747,7 +1747,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
                           setForwardTargetIds(new Set());
                           setForwardSearch("");
                         }}
-                        className="px-3.5 py-1.5 rounded-full bg-[#25D366] hover:bg-[#1DAB61] text-[#042f1a] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                        className="px-3.5 py-1.5 rounded-full bg-[#9102E0] hover:bg-[#7C02C0] text-[#FAFAFB] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
                       >
                         <Forward className="w-3.5 h-3.5" />
                         <span>Forward</span>
@@ -1808,7 +1808,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
                     material="tinted"
                     size="md"
                     onClick={() => setIsNewChatModalOpen(true)}
-                    className="mt-5 px-5 bg-[#25D366] hover:bg-[#1DAB61] text-[#042f1a]"
+                    className="mt-5 px-5 bg-[#9102E0] hover:bg-[#7C02C0] text-[#FAFAFB]"
                     icon={<Sparkles className="w-4 h-4" />}
                     iconPosition="start"
                   >
@@ -1916,13 +1916,13 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
                         });
                       }}
                       className={`w-full px-3 py-2.5 rounded-xl flex items-center justify-between gap-3 transition-colors cursor-pointer ${
-                        checked ? "bg-[#25D366]/10" : "hover:bg-slate-100 dark:hover:bg-white/5"
+                        checked ? "bg-[#9102E0]/12 dark:bg-[#9102E0]/20" : "hover:bg-slate-100 dark:hover:bg-white/5"
                       }`}
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <div className="size-10 rounded-full overflow-hidden bg-slate-200 dark:bg-slate-700 shrink-0 flex items-center justify-center">
                           {c.isGroup && !c.avatar ? (
-                            <Users className="w-4 h-4 text-[#25D366]" />
+                            <Users className="w-4 h-4 text-[#9102E0] dark:text-[#BC25FA]" />
                           ) : (
                             <AvatarImage src={avatar} alt={label} className="w-full h-full object-cover" />
                           )}
@@ -1934,7 +1934,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
                       <span
                         className={`size-5 rounded-full border-2 flex items-center justify-center shrink-0 ${
                           checked
-                            ? "bg-[#25D366] border-[#25D366] text-[#042f1a]"
+                            ? "bg-[#9102E0] border-[#9102E0] text-[#FAFAFB]"
                             : "border-slate-300 dark:border-slate-600"
                         }`}
                       >
@@ -1976,7 +1976,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
                     }
                   }
                 }}
-                className="px-4 py-2 rounded-full bg-[#25D366] hover:bg-[#1DAB61] disabled:opacity-40 text-[#042f1a] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                className="px-4 py-2 rounded-full bg-[#9102E0] hover:bg-[#7C02C0] disabled:opacity-40 text-[#FAFAFB] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
               >
                 <Send className="w-3.5 h-3.5" />
                 <span>Forward ({forwardTargetIds.size})</span>

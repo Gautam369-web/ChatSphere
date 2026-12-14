@@ -22,18 +22,18 @@ interface AttachmentBadgeCardProps {
 }
 
 const CATEGORY_STYLES: Record<FileCategory, { bg: string; text: string }> = {
-  folder: { bg: "bg-amber-500/20", text: "text-amber-400" },
-  pdf: { bg: "bg-rose-500/20", text: "text-rose-400" },
-  word: { bg: "bg-blue-500/20", text: "text-blue-400" },
-  sheet: { bg: "bg-emerald-500/20", text: "text-emerald-400" },
-  slides: { bg: "bg-orange-500/20", text: "text-orange-400" },
-  archive: { bg: "bg-amber-500/20", text: "text-amber-300" },
-  code: { bg: "bg-violet-500/20", text: "text-violet-400" },
-  audio: { bg: "bg-teal-500/20", text: "text-teal-400" },
-  video: { bg: "bg-[#0a6cff]/20", text: "text-[#5aa9ff]" },
-  image: { bg: "bg-pink-500/20", text: "text-pink-400" },
-  text: { bg: "bg-slate-500/20", text: "text-slate-300" },
-  file: { bg: "bg-[#0a6cff]/15", text: "text-[#5aa9ff]" },
+  folder: { bg: "bg-[#9102E0]/20", text: "text-[#9102E0] dark:text-[#BC25FA]" },
+  pdf: { bg: "bg-[#6002A1]/20", text: "text-[#7C02C0] dark:text-[#BC25FA]" },
+  word: { bg: "bg-[#7C02C0]/20", text: "text-[#7C02C0] dark:text-[#BC25FA]" },
+  sheet: { bg: "bg-[#430281]/20", text: "text-[#6002A1] dark:text-[#C0C2D0]" },
+  slides: { bg: "bg-[#9102E0]/15", text: "text-[#9102E0] dark:text-[#BC25FA]" },
+  archive: { bg: "bg-[#50028F]/20", text: "text-[#6002A1] dark:text-[#C0C2D0]" },
+  code: { bg: "bg-[#9102E0]/20", text: "text-[#9102E0] dark:text-[#BC25FA]" },
+  audio: { bg: "bg-[#7C02C0]/20", text: "text-[#7C02C0] dark:text-[#BC25FA]" },
+  video: { bg: "bg-[#9102E0]/20", text: "text-[#9102E0] dark:text-[#BC25FA]" },
+  image: { bg: "bg-[#BC25FA]/20", text: "text-[#9102E0] dark:text-[#BC25FA]" },
+  text: { bg: "bg-[#C0C2D0]/25", text: "text-slate-600 dark:text-[#C0C2D0]" },
+  file: { bg: "bg-[#9102E0]/15", text: "text-[#7C02C0] dark:text-[#BC25FA]" },
 };
 
 function CategoryIcon({ category, className }: { category: FileCategory; className: string }) {

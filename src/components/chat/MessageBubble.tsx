@@ -233,7 +233,7 @@ export const MessageBubble = React.memo(function MessageBubble({
         selectionMode ? "cursor-pointer select-none" : ""
       } ${
         isSelected
-          ? "bg-[#25D366]/15 dark:bg-[#25D366]/15"
+          ? "bg-[#9102E0]/15 dark:bg-[#9102E0]/20"
           : ""
       } ${
         isMine ? "justify-end" : "justify-start"
@@ -243,7 +243,7 @@ export const MessageBubble = React.memo(function MessageBubble({
         <div
           className={`mr-2.5 size-5 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors ${
             isSelected
-              ? "bg-[#25D366] border-[#25D366] text-[#042f1a]"
+              ? "bg-[#9102E0] border-[#9102E0] text-[#FAFAFB]"
               : "border-slate-400 dark:border-slate-500 bg-transparent"
           }`}
         >
@@ -273,7 +273,7 @@ export const MessageBubble = React.memo(function MessageBubble({
           <div className="relative">
             <button
               onClick={() => setShowQuickReactions(!showQuickReactions)}
-              className="p-1 hover:bg-black/[0.06] dark:hover:bg-white/[0.08] text-slate-600 dark:text-slate-300 hover:text-amber-500 dark:hover:text-amber-400 rounded-full transition cursor-pointer"
+              className="p-1 hover:bg-black/[0.06] dark:hover:bg-white/[0.08] text-slate-600 dark:text-slate-300 hover:text-[#9102E0] dark:hover:text-[#BC25FA] rounded-full transition cursor-pointer"
               title="React"
             >
               <Smile className="w-3.5 h-3.5" />
@@ -323,19 +323,19 @@ export const MessageBubble = React.memo(function MessageBubble({
           {/* Pin */}
           <button
             onClick={() => onPin(message.id)}
-            className="p-1 hover:bg-black/[0.06] dark:hover:bg-white/[0.08] text-slate-600 dark:text-slate-300 hover:text-amber-500 dark:hover:text-amber-400 rounded-full transition cursor-pointer"
+            className="p-1 hover:bg-black/[0.06] dark:hover:bg-white/[0.08] text-slate-600 dark:text-slate-300 hover:text-[#9102E0] dark:hover:text-[#BC25FA] rounded-full transition cursor-pointer"
             title="Pin message"
           >
-            <Pin className={`w-3.5 h-3.5 ${message.isPinned ? "fill-amber-400 text-amber-400" : ""}`} />
+            <Pin className={`w-3.5 h-3.5 ${message.isPinned ? "fill-[#9102E0] text-[#9102E0] dark:fill-[#BC25FA] dark:text-[#BC25FA]" : ""}`} />
           </button>
 
           {/* Star */}
           <button
             onClick={() => onStar(message.id)}
-            className="p-1 hover:bg-black/[0.06] dark:hover:bg-white/[0.08] text-slate-600 dark:text-slate-300 hover:text-amber-500 dark:hover:text-amber-400 rounded-full transition cursor-pointer"
+            className="p-1 hover:bg-black/[0.06] dark:hover:bg-white/[0.08] text-slate-600 dark:text-slate-300 hover:text-[#9102E0] dark:hover:text-[#BC25FA] rounded-full transition cursor-pointer"
             title="Star message"
           >
-            <Star className={`w-3.5 h-3.5 ${message.isStarred ? "fill-amber-400 text-amber-400" : ""}`} />
+            <Star className={`w-3.5 h-3.5 ${message.isStarred ? "fill-[#9102E0] text-[#9102E0] dark:fill-[#BC25FA] dark:text-[#BC25FA]" : ""}`} />
           </button>
 
           {/* Morphing LiquidGlass Message Menu */}
@@ -349,13 +349,13 @@ export const MessageBubble = React.memo(function MessageBubble({
             <AdaptiveGlassMenuContent align={isMine ? "end" : "start"} sideOffset={6}>
               {isMine && !isDeleted && (
                 <AdaptiveGlassMenuItem onSelect={() => onEdit(message)}>
-                  <Edit2 className="text-[#0a6cff] dark:text-[#5aa9ff]" aria-hidden="true" />
+                  <Edit2 className="text-[#9102E0] dark:text-[#BC25FA]" aria-hidden="true" />
                   <span>Edit</span>
                 </AdaptiveGlassMenuItem>
               )}
               {message.type !== "CALL" && onForward && (
                 <AdaptiveGlassMenuItem onSelect={() => onForward(message)}>
-                  <Forward className="text-[#25D366]" aria-hidden="true" />
+                  <Forward className="text-[#7C02C0] dark:text-[#BC25FA]" aria-hidden="true" />
                   <span>Forward</span>
                 </AdaptiveGlassMenuItem>
               )}
@@ -402,8 +402,8 @@ export const MessageBubble = React.memo(function MessageBubble({
             }}
             className={`absolute -left-9 top-1/2 z-10 w-7 h-7 rounded-full flex items-center justify-center pointer-events-none transition-colors ${
               dragX >= 36
-                ? "bg-[#0a6cff] text-white shadow-md shadow-[#0a6cff]/40"
-                : "bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-200"
+                ? "bg-[#9102E0] text-[#FAFAFB] shadow-md shadow-[#9102E0]/40"
+                : "bg-[#EFF0F4] dark:bg-[#1E1530] text-slate-600 dark:text-[#C0C2D0]"
             }`}
           >
             <Reply className={`w-3.5 h-3.5 transition-transform duration-150 ${dragX >= 36 ? "scale-110 -rotate-12" : ""}`} />
@@ -419,8 +419,8 @@ export const MessageBubble = React.memo(function MessageBubble({
             }}
             className={`absolute -right-9 top-1/2 z-10 w-7 h-7 rounded-full flex items-center justify-center pointer-events-none transition-colors ${
               Math.abs(dragX) >= 36
-                ? "bg-[#0a6cff] text-white shadow-md shadow-[#0a6cff]/40"
-                : "bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-200"
+                ? "bg-[#9102E0] text-[#FAFAFB] shadow-md shadow-[#9102E0]/40"
+                : "bg-[#EFF0F4] dark:bg-[#1E1530] text-slate-600 dark:text-[#C0C2D0]"
             }`}
           >
             <Reply className={`w-3.5 h-3.5 transition-transform duration-150 ${Math.abs(dragX) >= 36 ? "scale-110 rotate-12" : ""}`} />
@@ -442,7 +442,7 @@ export const MessageBubble = React.memo(function MessageBubble({
         >
           {/* Sender Name in Group (for non-me) */}
           {!isMine && isGroup && (
-            <span className="text-[11px] font-semibold text-[#0a6cff] dark:text-[#5aa9ff] mb-0.5 px-1">
+            <span className="text-[11px] font-semibold text-[#9102E0] dark:text-[#BC25FA] mb-0.5 px-1">
               {message.sender?.name || message.sender?.username}
             </span>
           )}
@@ -451,10 +451,10 @@ export const MessageBubble = React.memo(function MessageBubble({
           <div
             className={`relative max-w-full min-w-0 rounded-2xl px-2.5 py-1 sm:px-3 sm:py-1.5 text-sm shadow-xs transition-colors ${
               isDeleted
-                ? "bg-slate-100 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700/50 text-slate-500 dark:text-slate-400 italic"
+                ? "bg-[#EFF0F4] dark:bg-[#171024]/60 border border-[#D0D2DC] dark:border-[#C0C2D0]/15 text-slate-500 dark:text-[#C0C2D0]/70 italic"
                 : isMine
-                ? `bg-[#D9FDD3] text-[#111b21] dark:bg-[#005c4b] dark:text-[#e9edef] shadow-xs ${!isSameSenderAsPrev ? "rounded-tr-sm" : ""}`
-                : `bg-white dark:bg-[#202c33] text-slate-900 dark:text-[#e9edef] border border-slate-200/80 dark:border-transparent shadow-xs ${!isSameSenderAsPrev ? "rounded-tl-sm" : ""}`
+                ? `bg-[#F3E6FE] text-[#240251] border border-[#BC25FA]/20 dark:bg-[#430281] dark:text-[#FAFAFB] dark:border-[#9102E0]/40 shadow-xs ${!isSameSenderAsPrev ? "rounded-tr-sm" : ""}`
+                : `bg-[#FAFAFB] dark:bg-[#171024] text-[#1A1625] dark:text-[#EFF0F4] border border-[#D0D2DC] dark:border-[#C0C2D0]/15 shadow-xs ${!isSameSenderAsPrev ? "rounded-tl-sm" : ""}`
             }`}
           >
           {message.isForwarded && !isDeleted && message.type !== "CALL" && (
@@ -468,13 +468,13 @@ export const MessageBubble = React.memo(function MessageBubble({
             <div
               className={`mb-1 p-1.5 rounded-lg text-xs border-l-3 ${
                 isMine
-                  ? "bg-black/5 dark:bg-black/25 border-[#1DAB61] dark:border-[#00a884] text-slate-800 dark:text-slate-200"
-                  : "bg-slate-100 dark:bg-black/25 border-[#00a884] text-slate-800 dark:text-slate-200"
+                  ? "bg-black/5 dark:bg-black/30 border-[#9102E0] dark:border-[#BC25FA] text-[#240251] dark:text-[#EFF0F4]"
+                  : "bg-[#EFF0F4] dark:bg-black/30 border-[#9102E0] dark:border-[#BC25FA] text-[#1A1625] dark:text-[#EFF0F4]"
               }`}
             >
               <span
                 className={`font-semibold block text-[11.5px] truncate ${
-                  isMine ? "text-[#0B5D2E] dark:text-[#53bdeb]" : "text-[#15803d] dark:text-[#53bdeb]"
+                  isMine ? "text-[#6002A1] dark:text-[#BC25FA]" : "text-[#7C02C0] dark:text-[#BC25FA]"
                 }`}
               >
                 {message.replyTo.sender?.name || message.replyTo.sender?.username || "You"}
@@ -564,7 +564,7 @@ export const MessageBubble = React.memo(function MessageBubble({
                     type="button"
                     onClick={toggleAudio}
                     disabled={!message.mediaUrl}
-                    className="w-8 h-8 rounded-full bg-[#1DAB61] text-white dark:bg-white dark:text-[#005c4b] flex items-center justify-center shadow-xs transition active:scale-95 shrink-0 disabled:opacity-50 cursor-pointer"
+                    className="w-8 h-8 rounded-full bg-[#9102E0] text-[#FAFAFB] dark:bg-[#FAFAFB] dark:text-[#430281] flex items-center justify-center shadow-xs transition active:scale-95 shrink-0 disabled:opacity-50 cursor-pointer"
                     title={isPlayingAudio ? "Pause voice note" : "Play voice note"}
                   >
                     {isPlayingAudio ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5 ml-0.5" />}
@@ -597,11 +597,11 @@ export const MessageBubble = React.memo(function MessageBubble({
                           className={`flex-1 rounded-full transition-colors ${
                             isPlayed
                               ? isMine
-                                ? "bg-[#008069] dark:bg-[#25D366]"
-                                : "bg-[#25D366]"
+                                ? "bg-[#7C02C0] dark:bg-[#BC25FA]"
+                                : "bg-[#9102E0] dark:bg-[#BC25FA]"
                               : isMine
-                              ? "bg-slate-400/50 dark:bg-white/30"
-                              : "bg-slate-400/50 dark:bg-slate-500/60"
+                              ? "bg-[#430281]/25 dark:bg-white/30"
+                              : "bg-[#B1B2C2]/60 dark:bg-[#C0C2D0]/30"
                           }`}
                           style={{ height: `${Math.max(20, height * 10)}%` }}
                         />
@@ -647,7 +647,7 @@ export const MessageBubble = React.memo(function MessageBubble({
                       className={`size-9 rounded-full flex items-center justify-center shrink-0 ${
                         isMissed
                           ? "bg-rose-500/15 text-rose-500"
-                          : "bg-[#25D366]/15 text-[#15803d] dark:text-[#25D366]"
+                          : "bg-[#9102E0]/15 text-[#9102E0] dark:text-[#BC25FA]"
                       }`}
                     >
                       {isMissed ? (
@@ -674,23 +674,23 @@ export const MessageBubble = React.memo(function MessageBubble({
                   </span>
                   <span
                     className={`inline-flex items-center gap-0.5 text-[10px] leading-none select-none shrink-0 whitespace-nowrap self-end pb-[0.5px] ml-auto tabular-nums ${
-                      isMine ? "text-slate-600 dark:text-[#8696a0]" : "text-slate-500 dark:text-[#8696a0]"
+                      isMine ? "text-[#6002A1]/75 dark:text-[#C0C2D0]" : "text-slate-500 dark:text-[#C0C2D0]"
                     }`}
                   >
                     {message.editedAt && <span className="text-[8.5px] opacity-80">(edited)</span>}
-                    {message.isStarred && <Star className="w-2 h-2 fill-amber-400 text-amber-400" />}
-                    {message.isPinned && <Pin className="w-2 h-2 fill-amber-400 text-amber-400" />}
+                    {message.isStarred && <Star className="w-2 h-2 fill-[#9102E0] text-[#9102E0] dark:fill-[#BC25FA] dark:text-[#BC25FA]" />}
+                    {message.isPinned && <Pin className="w-2 h-2 fill-[#9102E0] text-[#9102E0] dark:fill-[#BC25FA] dark:text-[#BC25FA]" />}
                     <span>{formatTime(message.createdAt)}</span>
                     {isMine && (
                       <span className="ml-0.5">
                         {message.isOptimistic ? (
-                          <Clock className="w-2.5 h-2.5 text-slate-500 dark:text-emerald-200 animate-spin" />
+                          <Clock className="w-2.5 h-2.5 text-[#7C02C0] dark:text-[#C0C2D0] animate-spin" />
                         ) : message.status === "SEEN" ? (
-                          <CheckCheck className="w-3.5 h-3.5 text-[#0284c7] dark:text-[#53bdeb]" />
+                          <CheckCheck className="w-3.5 h-3.5 text-[#9102E0] dark:text-[#BC25FA]" />
                         ) : message.status === "DELIVERED" ? (
-                          <CheckCheck className="w-3.5 h-3.5 text-slate-500 dark:text-[#8696a0]" />
+                          <CheckCheck className="w-3.5 h-3.5 text-[#6002A1]/70 dark:text-[#C0C2D0]" />
                         ) : (
-                          <Check className="w-3.5 h-3.5 text-slate-500 dark:text-[#8696a0]" />
+                          <Check className="w-3.5 h-3.5 text-[#6002A1]/70 dark:text-[#C0C2D0]" />
                         )}
                       </span>
                     )}
@@ -727,12 +727,12 @@ export const MessageBubble = React.memo(function MessageBubble({
           {(!(!message.type || message.type === "TEXT") || isDeleted) && (
             <div
               className={`flex items-center gap-1.5 mt-1 text-[10px] select-none tabular-nums ${
-                isMine ? "text-slate-600 dark:text-[#8696a0] justify-end" : "text-slate-500 dark:text-[#8696a0] justify-start"
+                isMine ? "text-[#6002A1]/75 dark:text-[#C0C2D0] justify-end" : "text-slate-500 dark:text-[#C0C2D0] justify-start"
               }`}
             >
               {message.editedAt && <span>(edited)</span>}
-              {message.isStarred && <Star className="w-2.5 h-2.5 fill-amber-400 text-amber-400" />}
-              {message.isPinned && <Pin className="w-2.5 h-2.5 fill-amber-400 text-amber-400" />}
+              {message.isStarred && <Star className="w-2.5 h-2.5 fill-[#9102E0] text-[#9102E0] dark:fill-[#BC25FA] dark:text-[#BC25FA]" />}
+              {message.isPinned && <Pin className="w-2.5 h-2.5 fill-[#9102E0] text-[#9102E0] dark:fill-[#BC25FA] dark:text-[#BC25FA]" />}
 
               <span>{formatTime(message.createdAt)}</span>
 
@@ -740,13 +740,13 @@ export const MessageBubble = React.memo(function MessageBubble({
               {isMine && (
                 <span className="ml-0.5">
                   {message.isOptimistic ? (
-                    <Clock className="w-3 h-3 text-slate-500 dark:text-emerald-200 animate-spin" />
+                    <Clock className="w-3 h-3 text-[#7C02C0] dark:text-[#C0C2D0] animate-spin" />
                   ) : message.status === "SEEN" ? (
-                    <CheckCheck className="w-3.5 h-3.5 text-[#0284c7] dark:text-[#53bdeb]" />
+                    <CheckCheck className="w-3.5 h-3.5 text-[#9102E0] dark:text-[#BC25FA]" />
                   ) : message.status === "DELIVERED" ? (
-                    <CheckCheck className="w-3.5 h-3.5 text-slate-500 dark:text-[#8696a0]" />
+                    <CheckCheck className="w-3.5 h-3.5 text-[#6002A1]/70 dark:text-[#C0C2D0]" />
                   ) : (
-                    <Check className="w-3.5 h-3.5 text-slate-500 dark:text-[#8696a0]" />
+                    <Check className="w-3.5 h-3.5 text-[#6002A1]/70 dark:text-[#C0C2D0]" />
                   )}
                 </span>
               )}
@@ -763,8 +763,8 @@ export const MessageBubble = React.memo(function MessageBubble({
                 onClick={() => onReact(message.id, emoji)}
                 className={`px-2 py-0.5 rounded-full text-xs flex items-center gap-1 border transition-colors ${
                   data.hasReacted
-                    ? "bg-[#0a6cff]/12 dark:bg-[#3291FF]/25 border-[#0a6cff]/50 dark:border-[#3291FF] text-[#0b3fb8] dark:text-[#d6e9ff]"
-                    : "bg-white dark:bg-slate-800/80 border-slate-200 dark:border-slate-700/60 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700/80"
+                    ? "bg-[#9102E0]/12 dark:bg-[#9102E0]/30 border-[#9102E0]/45 dark:border-[#BC25FA] text-[#430281] dark:text-[#FAFAFB]"
+                    : "bg-[#FAFAFB] dark:bg-[#171024] border-[#D0D2DC] dark:border-[#C0C2D0]/20 text-slate-700 dark:text-[#C0C2D0] hover:bg-[#EFF0F4] dark:hover:bg-[#1E1530]"
                 }`}
                 title={data.names.join(", ")}
               >

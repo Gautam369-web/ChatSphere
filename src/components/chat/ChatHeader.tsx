@@ -199,7 +199,7 @@ export function ChatHeader({
     if (isRecordingAudio) {
       const names = Array.from(recorders).join(", ");
       return (
-        <span className="text-[#15803d] dark:text-[#25D366] font-medium flex items-center gap-1 animate-pulse">
+        <span className="text-[#9102E0] dark:text-[#BC25FA] font-medium flex items-center gap-1 animate-pulse">
           <Mic className="w-3 h-3 shrink-0" aria-hidden="true" />
           <span className="truncate">
             {conversation.isGroup ? `${names} recording audio...` : "recording audio..."}
@@ -210,7 +210,7 @@ export function ChatHeader({
     if (isTyping) {
       const names = Array.from(typers).join(", ");
       return (
-        <span className="text-[#0a6cff] dark:text-[#5aa9ff] font-medium italic animate-pulse">
+        <span className="text-[#7C02C0] dark:text-[#BC25FA] font-medium italic animate-pulse">
           {names} typing...
         </span>
       );
@@ -219,7 +219,7 @@ export function ChatHeader({
       return <span>{conversation.members.length} members</span>;
     }
     if (isOnline) {
-      return <span className="text-[#15803d] dark:text-[#25D366] font-medium">online</span>;
+      return <span className="text-[#9102E0] dark:text-[#BC25FA] font-medium">online</span>;
     }
     if (lastSeenValue) {
       return <span>last seen {formatLastSeen(lastSeenValue)}</span>;
@@ -231,7 +231,7 @@ export function ChatHeader({
 
   return (
     <>
-    <header className="@container h-16 px-2.5 sm:px-4 border-b border-black/[0.06] dark:border-white/[0.08] bg-white/65 dark:bg-[#0d0e10]/65 backdrop-blur-md rounded-none flex items-center justify-between gap-1.5 z-30 shrink-0 sticky top-0 w-full transition-colors duration-200">
+    <header className="@container h-16 px-2.5 sm:px-4 border-b border-black/[0.06] dark:border-white/[0.08] bg-white/65 dark:bg-[#0E0916]/65 backdrop-blur-md rounded-none flex items-center justify-between gap-1.5 z-30 shrink-0 sticky top-0 w-full transition-colors duration-200">
       <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 flex-1 mr-1">
         {/* Mobile Back Button */}
         {onBackMobile && (
@@ -265,8 +265,8 @@ export function ChatHeader({
             </div>
             {!conversation.isGroup && (
               <span
-                className={`absolute bottom-0 right-0 w-3 h-3 rounded-full ring-2 ring-white dark:ring-slate-950 ${
-                  isOnline ? "bg-emerald-500" : "bg-slate-400 dark:bg-slate-600"
+                className={`absolute bottom-0 right-0 w-3 h-3 rounded-full ring-2 ring-white dark:ring-[#0E0916] ${
+                  isOnline ? "bg-[#9102E0] dark:bg-[#BC25FA]" : "bg-[#C0C2D0] dark:bg-[#430281]/50"
                 }`}
               />
             )}
@@ -276,7 +276,7 @@ export function ChatHeader({
             <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5 truncate">
               <span className="truncate">{title}</span>
               {conversation.isGroup && conversation.isPublic && (
-                <span className="text-[10px] uppercase font-semibold px-1.5 py-0.2 rounded-full bg-[#0a6cff]/12 text-[#0a6cff] dark:text-[#5aa9ff] shrink-0">
+                <span className="text-[10px] uppercase font-semibold px-1.5 py-0.2 rounded-full bg-[#9102E0]/12 text-[#7C02C0] dark:text-[#BC25FA] shrink-0">
                   Public
                 </span>
               )}
@@ -284,8 +284,8 @@ export function ChatHeader({
             <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2 truncate">
               <span className="truncate">{getSubtitle()}</span>
               {pinnedCount > 0 && (
-                <span className="flex items-center gap-1 text-[11px] text-amber-500 dark:text-amber-400 shrink-0 tabular-nums">
-                  <Pin className="w-3 h-3 fill-amber-500 dark:fill-amber-400" />
+                <span className="flex items-center gap-1 text-[11px] text-[#9102E0] dark:text-[#BC25FA] shrink-0 tabular-nums">
+                  <Pin className="w-3 h-3 fill-[#9102E0] dark:fill-[#BC25FA]" />
                   <span>{pinnedCount}</span>
                   <span className="hidden sm:inline">pinned</span>
                 </span>
@@ -329,7 +329,7 @@ export function ChatHeader({
             title="Refresh Messages & Status"
           >
             <RotateCw
-              className={`w-4 h-4 ${isRefreshing ? "animate-spin text-[#0a6cff] dark:text-[#5aa9ff]" : ""}`}
+              className={`w-4 h-4 ${isRefreshing ? "animate-spin text-[#9102E0] dark:text-[#BC25FA]" : ""}`}
               aria-hidden="true"
             />
           </AdaptiveGlassButtonGroupItem>
@@ -378,7 +378,7 @@ export function ChatHeader({
             <AdaptiveGlassMenuSeparator />
 
             <AdaptiveGlassMenuItem onSelect={() => setShowClearModal(true)}>
-              <Eraser className="text-amber-500" aria-hidden="true" />
+              <Eraser className="text-[#9102E0] dark:text-[#BC25FA]" aria-hidden="true" />
               <span>Clear chat for everyone</span>
             </AdaptiveGlassMenuItem>
 
@@ -399,7 +399,7 @@ export function ChatHeader({
         }}
       >
         <AdaptiveGlassDialogContent>
-          <AdaptiveGlassDialogIcon className="bg-amber-500/12 text-amber-500">
+          <AdaptiveGlassDialogIcon className="bg-[#9102E0]/12 text-[#9102E0] dark:text-[#BC25FA]">
             <Eraser className="w-5 h-5" />
           </AdaptiveGlassDialogIcon>
           <AdaptiveGlassDialogTitle>Clear chat for everyone?</AdaptiveGlassDialogTitle>

@@ -218,8 +218,8 @@ export default function LoginPage() {
           )}
 
           {successMessage && (
-            <div className="mb-4 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-xs flex items-center gap-2">
-              <CheckCircle className="w-4 h-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+            <div className="mb-4 p-3 rounded-xl bg-[#F3E6FE] dark:bg-[#2E0260]/45 border border-[#9102E0]/25 dark:border-[#BC25FA]/35 text-[#430281] dark:text-[#FAFAFB] text-xs flex items-center gap-2">
+              <CheckCircle className="w-4 h-4 shrink-0 text-[#9102E0] dark:text-[#BC25FA]" />
               <span>{successMessage}</span>
             </div>
           )}
@@ -260,7 +260,7 @@ export default function LoginPage() {
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="name@example.com"
                       required
-                      className="w-full min-h-[44px] bg-white/75 dark:bg-white/[0.06] border border-black/[0.09] dark:border-white/[0.12] rounded-2xl py-2.5 pl-10 pr-4 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#3291FF]/60 focus:border-[#3291FF] transition-colors"
+                      className="w-full min-h-[44px] bg-white/75 dark:bg-white/[0.06] border border-black/[0.09] dark:border-white/[0.12] rounded-2xl py-2.5 pl-10 pr-4 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#9102E0]/60 focus:border-[#9102E0] transition-colors"
                     />
                   </div>
                 </div>
@@ -273,7 +273,7 @@ export default function LoginPage() {
                     <Link
                       href="/forgot-password"
                       prefetch={false}
-                      className="text-xs font-medium text-[#0a6cff] dark:text-[#5aa9ff] hover:underline transition-colors"
+                      className="text-xs font-medium text-[#7C02C0] dark:text-[#BC25FA] hover:underline transition-colors"
                     >
                       Forgot?
                     </Link>
@@ -286,7 +286,7 @@ export default function LoginPage() {
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="••••••••"
                       required
-                      className="w-full min-h-[44px] bg-white/75 dark:bg-white/[0.06] border border-black/[0.09] dark:border-white/[0.12] rounded-2xl py-2.5 pl-10 pr-4 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#3291FF]/60 focus:border-[#3291FF] transition-colors"
+                      className="w-full min-h-[44px] bg-white/75 dark:bg-white/[0.06] border border-black/[0.09] dark:border-white/[0.12] rounded-2xl py-2.5 pl-10 pr-4 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#9102E0]/60 focus:border-[#9102E0] transition-colors"
                     />
                   </div>
                 </div>
@@ -304,7 +304,7 @@ export default function LoginPage() {
                   size="lg"
                   material="tinted"
                   disabled={isLoading}
-                  className="w-full mt-1 bg-[#0a6cff] hover:bg-[#005ae0] text-white"
+                  className="w-full mt-1 bg-[#9102E0] hover:bg-[#7C02C0] text-[#FAFAFB]"
                 >
                   {isLoading ? (
                     <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -325,7 +325,7 @@ export default function LoginPage() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -10 }}
               >
-                <div className="p-3 rounded-2xl bg-[#0a6cff]/10 border border-[#0a6cff]/20 text-xs text-[#0a6cff] dark:text-[#5aa9ff]">
+                <div className="p-3 rounded-2xl bg-[#9102E0]/10 border border-[#9102E0]/25 text-xs text-[#430281] dark:text-[#BC25FA]">
                   A 6-digit verification code was sent to <strong>{email}</strong>. Enter it below to unlock your account.
                 </div>
 
@@ -343,7 +343,7 @@ export default function LoginPage() {
                       placeholder="123456"
                       autoFocus
                       required
-                      className="w-full bg-white/75 dark:bg-white/[0.06] border border-[#3291FF]/45 rounded-2xl py-2.5 pl-10 pr-4 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-600 text-center tracking-[0.5em] text-lg font-mono focus:outline-none focus:ring-2 focus:ring-[#3291FF]/60 transition-all"
+                      className="w-full bg-white/75 dark:bg-white/[0.06] border border-[#9102E0]/45 rounded-2xl py-2.5 pl-10 pr-4 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-600 text-center tracking-[0.5em] text-lg font-mono focus:outline-none focus:ring-2 focus:ring-[#9102E0]/60 transition-all"
                     />
                   </div>
                 </div>
@@ -353,7 +353,7 @@ export default function LoginPage() {
                   size="lg"
                   material="tinted"
                   disabled={isVerifyingOtp || otp.length !== 6}
-                  className="w-full bg-[#0a6cff] hover:bg-[#005ae0] text-white"
+                  className="w-full bg-[#9102E0] hover:bg-[#7C02C0] text-[#FAFAFB]"
                 >
                   {isVerifyingOtp ? (
                     <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -378,7 +378,7 @@ export default function LoginPage() {
                     type="button"
                     onClick={handleResendOtp}
                     disabled={resendCooldown > 0}
-                    className="text-xs text-[#0a6cff] dark:text-[#5aa9ff] hover:underline transition flex items-center gap-1 disabled:opacity-50 cursor-pointer"
+                    className="text-xs text-[#7C02C0] dark:text-[#BC25FA] hover:underline transition flex items-center gap-1 disabled:opacity-50 cursor-pointer"
                   >
                     <RotateCcw className="w-3 h-3" />
                     <span>{resendCooldown > 0 ? `Resend in ${resendCooldown}s` : "Resend code"}</span>
@@ -392,7 +392,7 @@ export default function LoginPage() {
           <div className="mt-5 p-4 rounded-2xl bg-black/[0.03] dark:bg-white/[0.04] border border-black/[0.08] dark:border-white/[0.09] space-y-2.5">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-[#0a6cff] dark:text-[#5aa9ff]" />
+                <Sparkles className="w-3.5 h-3.5 text-[#9102E0] dark:text-[#BC25FA]" />
                 <span>Instant Chat (No Login Needed)</span>
               </span>
             </div>
@@ -425,7 +425,7 @@ export default function LoginPage() {
             <Link
               href="/register"
               prefetch={false}
-              className="text-[#0a6cff] dark:text-[#5aa9ff] font-semibold hover:underline transition-colors"
+              className="text-[#7C02C0] dark:text-[#BC25FA] font-semibold hover:underline transition-colors"
             >
               Sign Up with OTP
             </Link>

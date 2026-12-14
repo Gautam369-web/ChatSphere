@@ -60,8 +60,8 @@ export function SidebarNav({
   const navTabTextClass = (active: boolean) =>
     `transition-colors duration-200 [[data-glass-moving]_&]:transition-none select-none cursor-pointer ${
       active
-        ? "text-[#0B5D2E] dark:text-[#25D366] [[data-glass-traveling]_&]:text-slate-600 dark:[[data-glass-traveling]_&]:text-slate-300"
-        : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+        ? "text-[#430281] dark:text-[#BC25FA] [[data-glass-traveling]_&]:text-slate-600 dark:[[data-glass-traveling]_&]:text-[#C0C2D0]"
+        : "text-slate-600 dark:text-[#C0C2D0] hover:text-[#1A1625] dark:hover:text-[#FAFAFB]"
     }`;
 
   const desktopBtnClass = (active: boolean) =>
@@ -86,9 +86,9 @@ export function SidebarNav({
             onClick={() => onTabChange("settings")}
             aria-label="Open profile and settings"
             title="Profile & Settings"
-            className="relative group cursor-pointer rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#25D366]"
+            className="relative group cursor-pointer rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#9102E0]"
           >
-            <div className="size-10 rounded-full overflow-hidden ring-2 ring-white/70 dark:ring-white/15 bg-white dark:bg-slate-800 shadow-xs group-hover:ring-[#25D366] transition-colors">
+            <div className="size-10 rounded-full overflow-hidden ring-2 ring-white/70 dark:ring-white/15 bg-white dark:bg-[#171024] shadow-xs group-hover:ring-[#9102E0] transition-colors">
               <AvatarImage
                 src={user?.image}
                 alt={user?.name || "User"}
@@ -96,7 +96,7 @@ export function SidebarNav({
                 className="w-full h-full object-cover rounded-full"
               />
             </div>
-            <span className="absolute bottom-0 right-0 size-3 rounded-full bg-[#25D366] ring-2 ring-white dark:ring-[#0b141a]" />
+            <span className="absolute bottom-0 right-0 size-3 rounded-full bg-[#9102E0] dark:bg-[#BC25FA] ring-2 ring-white dark:ring-[#0E0916]" />
           </button>
 
           {/* Navigation Tabs with vertical WebGL Liquid Glass Lens */}
@@ -138,14 +138,14 @@ export function SidebarNav({
                     <span
                       aria-hidden="true"
                       data-glass-highlight=""
-                      className="absolute inset-0 rounded-2xl bg-[#D9FDD3] dark:bg-[#103629] shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] border border-emerald-500/20 dark:border-emerald-400/25 [[data-glass-moving]_&]:opacity-0"
+                      className="absolute inset-0 rounded-2xl bg-[#F1DFFD] dark:bg-[#430281]/75 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:shadow-[inset_0_1px_0_rgba(192,194,208,0.18)] border border-[#9102E0]/20 dark:border-[#BC25FA]/30 [[data-glass-moving]_&]:opacity-0"
                     />
                   )}
                   <Icon className="relative z-20 w-5 h-5" aria-hidden="true" />
                   {id === "chats" && unreadTotal > 0 && (
                     <span
                       data-glass-skip=""
-                      className="z-30 absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 bg-[#25D366] text-[#042f1a] text-[10px] font-bold rounded-full flex items-center justify-center ring-2 ring-white dark:ring-[#0b141a] tabular-nums"
+                      className="z-30 absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 bg-[#9102E0] text-[#FAFAFB] text-[10px] font-bold rounded-full flex items-center justify-center ring-2 ring-white dark:ring-[#0E0916] tabular-nums"
                     >
                       <AdaptiveGlassCounter value={Math.min(unreadTotal, 99)} follow />
                       {unreadTotal > 99 ? "+" : ""}
@@ -168,7 +168,7 @@ export function SidebarNav({
             title={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
             className="size-10 !px-0 text-slate-700 hover:text-slate-950 dark:text-slate-200 dark:hover:text-white"
           >
-            {isDark ? <Sun className="w-4 h-4 text-amber-400" aria-hidden="true" /> : <Moon className="w-4 h-4 text-slate-700" aria-hidden="true" />}
+            {isDark ? <Sun className="w-4 h-4 text-[#BC25FA]" aria-hidden="true" /> : <Moon className="w-4 h-4 text-[#9102E0]" aria-hidden="true" />}
           </AdaptiveGlassButton>
         </div>
       </aside>
@@ -215,7 +215,7 @@ export function SidebarNav({
                     <span
                       aria-hidden="true"
                       data-glass-highlight=""
-                      className="absolute inset-0 rounded-full bg-[#D9FDD3] dark:bg-[#103629] shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] border border-emerald-500/20 dark:border-emerald-400/25 [[data-glass-moving]_&]:opacity-0"
+                      className="absolute inset-0 rounded-full bg-[#F1DFFD] dark:bg-[#430281]/75 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:shadow-[inset_0_1px_0_rgba(192,194,208,0.18)] border border-[#9102E0]/20 dark:border-[#BC25FA]/30 [[data-glass-moving]_&]:opacity-0"
                     />
                   )}
                   <Icon className="relative z-20 w-4 h-4" aria-hidden="true" />
@@ -225,7 +225,7 @@ export function SidebarNav({
                   {id === "chats" && unreadTotal > 0 && (
                     <span
                       data-glass-skip=""
-                      className="z-30 absolute top-1 right-2 min-w-[16px] h-[16px] px-1 bg-[#25D366] text-[#042f1a] text-[9px] font-bold rounded-full flex items-center justify-center ring-2 ring-white dark:ring-[#1c1c1e] tabular-nums"
+                      className="z-30 absolute top-1 right-2 min-w-[16px] h-[16px] px-1 bg-[#9102E0] text-[#FAFAFB] text-[9px] font-bold rounded-full flex items-center justify-center ring-2 ring-white dark:ring-[#171024] tabular-nums"
                     >
                       <AdaptiveGlassCounter value={Math.min(unreadTotal, 99)} follow />
                       {unreadTotal > 99 ? "+" : ""}
@@ -245,9 +245,9 @@ export function SidebarNav({
             className="!h-[46px] !px-3 bg-white/80 dark:bg-white/10 text-slate-700 dark:text-slate-200 flex-col !gap-0.5 shrink-0"
           >
             {isDark ? (
-              <Sun className="w-4 h-4 text-amber-400" aria-hidden="true" />
+              <Sun className="w-4 h-4 text-[#BC25FA]" aria-hidden="true" />
             ) : (
-              <Moon className="w-4 h-4 text-slate-700" aria-hidden="true" />
+              <Moon className="w-4 h-4 text-[#9102E0]" aria-hidden="true" />
             )}
             <span className="text-[10px] font-semibold leading-none">{isDark ? "Light" : "Dark"}</span>
           </AdaptiveGlassButton>

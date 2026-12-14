@@ -144,7 +144,7 @@ export function ContactsView({ onStartChat }: ContactsViewProps) {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2.5">
-            <UserCheck className="w-6 h-6 text-[#0a6cff] dark:text-[#5aa9ff]" />
+            <UserCheck className="w-6 h-6 text-[#9102E0] dark:text-[#BC25FA]" />
             <span>Contacts & Connections</span>
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Manage friends, requests, and direct connections</p>
@@ -154,7 +154,7 @@ export function ContactsView({ onStartChat }: ContactsViewProps) {
           size="md"
           material="tinted"
           onClick={() => setShowAddModal(true)}
-          className="bg-[#0a6cff] hover:bg-[#0058d6] text-white self-start"
+          className="bg-[#9102E0] hover:bg-[#7C02C0] text-[#FAFAFB] self-start"
         >
           <UserPlus className="w-4 h-4" />
           <span>Add Contact</span>
@@ -188,7 +188,7 @@ export function ContactsView({ onStartChat }: ContactsViewProps) {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Filter contacts..."
-              className="w-full bg-white/75 dark:bg-white/[0.07] border border-black/[0.08] dark:border-white/[0.12] backdrop-blur-md rounded-full py-2.5 pl-10 pr-4 text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-[#3291FF]/60"
+              className="w-full bg-white/75 dark:bg-white/[0.07] border border-black/[0.08] dark:border-white/[0.12] backdrop-blur-md rounded-full py-2.5 pl-10 pr-4 text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-[#9102E0]/60"
             />
           </div>
 
@@ -218,8 +218,8 @@ export function ContactsView({ onStartChat }: ContactsViewProps) {
                           className="w-full h-full object-cover"
                         />
                         <span
-                          className={`absolute bottom-0 right-0 w-3 h-3 rounded-full ring-2 ring-white dark:ring-slate-900 ${
-                            isOnline ? "bg-emerald-500" : "bg-slate-400 dark:bg-slate-600"
+                          className={`absolute bottom-0 right-0 w-3 h-3 rounded-full ring-2 ring-white dark:ring-[#0E0916] ${
+                            isOnline ? "bg-[#9102E0] dark:bg-[#BC25FA]" : "bg-slate-400 dark:bg-slate-600"
                           }`}
                         />
                       </div>
@@ -241,7 +241,7 @@ export function ContactsView({ onStartChat }: ContactsViewProps) {
                         aria-label="Open Chat"
                         title="Open Chat"
                       >
-                        <MessageSquare className="w-4 h-4 text-[#0a6cff]" aria-hidden="true" />
+                        <MessageSquare className="w-4 h-4 text-[#9102E0] dark:text-[#BC25FA]" aria-hidden="true" />
                       </AdaptiveGlassButtonGroupItem>
                       <AdaptiveGlassButtonGroupItem
                         reveal="Remove"
@@ -294,7 +294,7 @@ export function ContactsView({ onStartChat }: ContactsViewProps) {
                     size="sm"
                     material="tinted"
                     onClick={() => handleRequestAction(req.id, "ACCEPT")}
-                    className="bg-emerald-600 hover:bg-emerald-500 text-white"
+                    className="bg-[#9102E0] hover:bg-[#7C02C0] text-[#FAFAFB]"
                   >
                     <Check className="w-3.5 h-3.5" />
                     <span>Accept</span>
@@ -371,7 +371,7 @@ export function ContactsView({ onStartChat }: ContactsViewProps) {
           </div>
 
           {addStatus && (
-            <p className="text-xs text-[#0b3fb8] dark:text-[#5aa9ff] bg-[#0a6cff]/10 p-2.5 rounded-2xl border border-[#0a6cff]/20">
+            <p className="text-xs text-[#430281] dark:text-[#BC25FA] bg-[#9102E0]/10 p-2.5 rounded-2xl border border-[#9102E0]/25">
               {addStatus}
             </p>
           )}
@@ -388,7 +388,7 @@ export function ContactsView({ onStartChat }: ContactsViewProps) {
                 placeholder="e.g. bob, charlie"
                 required
                 autoFocus
-                className="w-full bg-white/75 dark:bg-white/[0.06] border border-black/[0.09] dark:border-white/[0.12] rounded-2xl py-2.5 px-3.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#3291FF]"
+                className="w-full bg-white/75 dark:bg-white/[0.06] border border-black/[0.09] dark:border-white/[0.12] rounded-2xl py-2.5 px-3.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#9102E0]"
               />
             </div>
 
@@ -396,7 +396,7 @@ export function ContactsView({ onStartChat }: ContactsViewProps) {
               type="submit"
               size="lg"
               material="tinted"
-              className="w-full bg-[#0a6cff] hover:bg-[#0058d6] text-white"
+              className="w-full bg-[#9102E0] hover:bg-[#7C02C0] text-[#FAFAFB]"
             >
               Send Request
             </AdaptiveGlassButton>

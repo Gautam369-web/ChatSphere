@@ -252,23 +252,23 @@ export default function RegisterPage() {
           )}
 
           {successMessage && (
-            <div className="mb-4 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-xs flex items-center gap-2">
-              <CheckCircle className="w-4 h-4 shrink-0 text-emerald-400" />
+            <div className="mb-4 p-3 rounded-xl bg-[#F3E6FE] dark:bg-[#2E0260]/45 border border-[#9102E0]/25 dark:border-[#BC25FA]/35 text-[#430281] dark:text-[#FAFAFB] text-xs flex items-center gap-2">
+              <CheckCircle className="w-4 h-4 shrink-0 text-[#9102E0] dark:text-[#BC25FA]" />
               <span>{successMessage}</span>
             </div>
           )}
 
           {/* Helper banner if running in simulated mode */}
           {step === 2 && simulatedOtp && (
-            <div className="mb-4 p-3 rounded-xl bg-[#0a6cff]/8 dark:bg-[#3291FF]/12 border border-[#0a6cff]/25 dark:border-[#3291FF]/30 text-[#0b3fb8] dark:text-[#5aa9ff] text-xs flex items-center justify-between">
+            <div className="mb-4 p-3 rounded-xl bg-[#9102E0]/10 dark:bg-[#430281]/45 border border-[#9102E0]/25 dark:border-[#BC25FA]/35 text-[#430281] dark:text-[#FAFAFB] text-xs flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-amber-500 dark:text-amber-400 shrink-0" aria-hidden="true" />
+                <Sparkles className="w-4 h-4 text-[#9102E0] dark:text-[#BC25FA] shrink-0" aria-hidden="true" />
                 <span>Verification Code: <strong className="text-slate-900 dark:text-white tracking-widest text-sm tabular-nums">{simulatedOtp}</strong></span>
               </div>
               <button
                 type="button"
                 onClick={() => setOtp(simulatedOtp)}
-                className="text-[11px] underline text-[#0a6cff] dark:text-[#5aa9ff] hover:opacity-80 cursor-pointer"
+                className="text-[11px] underline text-[#7C02C0] dark:text-[#BC25FA] hover:opacity-80 cursor-pointer"
               >
                 Auto-fill
               </button>
@@ -313,7 +313,7 @@ export default function RegisterPage() {
                         onChange={handleChange}
                         placeholder="John Doe"
                         required
-                        className="w-full min-h-[44px] bg-black/[0.03] dark:bg-white/[0.04] border border-black/[0.12] dark:border-white/[0.14] rounded-xl py-2 pl-10 pr-4 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#3291FF]/50 focus:border-[#0a6cff] transition-colors"
+                        className="w-full min-h-[44px] bg-black/[0.03] dark:bg-white/[0.04] border border-black/[0.12] dark:border-white/[0.14] rounded-xl py-2 pl-10 pr-4 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#9102E0]/50 focus:border-[#9102E0] transition-colors"
                       />
                     </div>
                   </div>
@@ -331,7 +331,7 @@ export default function RegisterPage() {
                         onChange={handleChange}
                         placeholder="johndoe"
                         required
-                        className="w-full min-h-[44px] bg-black/[0.03] dark:bg-white/[0.04] border border-black/[0.12] dark:border-white/[0.14] rounded-xl py-2 pl-10 pr-4 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#3291FF]/50 focus:border-[#0a6cff] transition-colors"
+                        className="w-full min-h-[44px] bg-black/[0.03] dark:bg-white/[0.04] border border-black/[0.12] dark:border-white/[0.14] rounded-xl py-2 pl-10 pr-4 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#9102E0]/50 focus:border-[#9102E0] transition-colors"
                       />
                     </div>
                   </div>
@@ -349,7 +349,7 @@ export default function RegisterPage() {
                         onChange={handleChange}
                         placeholder="john@example.com"
                         required
-                        className="w-full min-h-[44px] bg-black/[0.03] dark:bg-white/[0.04] border border-black/[0.12] dark:border-white/[0.14] rounded-xl py-2 pl-10 pr-4 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#3291FF]/50 focus:border-[#0a6cff] transition-colors"
+                        className="w-full min-h-[44px] bg-black/[0.03] dark:bg-white/[0.04] border border-black/[0.12] dark:border-white/[0.14] rounded-xl py-2 pl-10 pr-4 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#9102E0]/50 focus:border-[#9102E0] transition-colors"
                       />
                     </div>
                   </div>
@@ -367,7 +367,7 @@ export default function RegisterPage() {
                         onChange={handleChange}
                         placeholder="••••••••"
                         required
-                        className="w-full min-h-[44px] bg-black/[0.03] dark:bg-white/[0.04] border border-black/[0.12] dark:border-white/[0.14] rounded-xl py-2 pl-10 pr-4 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#3291FF]/50 focus:border-[#0a6cff] transition-colors"
+                        className="w-full min-h-[44px] bg-black/[0.03] dark:bg-white/[0.04] border border-black/[0.12] dark:border-white/[0.14] rounded-xl py-2 pl-10 pr-4 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#9102E0]/50 focus:border-[#9102E0] transition-colors"
                       />
                     </div>
                   </div>
@@ -392,7 +392,7 @@ export default function RegisterPage() {
                         }
                         placeholder="•••• (4 digits)"
                         required
-                        className="w-full min-h-[44px] bg-black/[0.03] dark:bg-white/[0.04] border border-black/[0.12] dark:border-white/[0.14] rounded-xl py-2 pl-10 pr-4 font-mono tracking-[0.35em] text-slate-900 dark:text-white placeholder-slate-400 placeholder:font-sans placeholder:tracking-normal dark:placeholder-slate-500 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#3291FF]/50 focus:border-[#0a6cff] transition-colors"
+                        className="w-full min-h-[44px] bg-black/[0.03] dark:bg-white/[0.04] border border-black/[0.12] dark:border-white/[0.14] rounded-xl py-2 pl-10 pr-4 font-mono tracking-[0.35em] text-slate-900 dark:text-white placeholder-slate-400 placeholder:font-sans placeholder:tracking-normal dark:placeholder-slate-500 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#9102E0]/50 focus:border-[#9102E0] transition-colors"
                       />
                     </div>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
@@ -405,7 +405,7 @@ export default function RegisterPage() {
                     size="lg"
                     material="tinted"
                     disabled={isLoading}
-                    className="w-full mt-2 bg-[#0a6cff] hover:bg-[#0058d6] text-white"
+                    className="w-full mt-2 bg-[#9102E0] hover:bg-[#7C02C0] text-[#FAFAFB]"
                   >
                     {isLoading ? (
                       <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -441,7 +441,7 @@ export default function RegisterPage() {
                         placeholder="123456"
                         autoFocus
                         required
-                        className="w-full min-h-[44px] bg-black/[0.03] dark:bg-white/[0.04] border border-[#0a6cff]/60 dark:border-[#3291FF]/50 rounded-xl py-3 pl-10 pr-4 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-600 text-center tracking-[0.5em] text-xl font-mono focus:outline-none focus:ring-2 focus:ring-[#3291FF]/50 transition-colors"
+                        className="w-full min-h-[44px] bg-black/[0.03] dark:bg-white/[0.04] border border-[#9102E0]/60 dark:border-[#BC25FA]/50 rounded-xl py-3 pl-10 pr-4 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-600 text-center tracking-[0.5em] text-xl font-mono focus:outline-none focus:ring-2 focus:ring-[#9102E0]/50 transition-colors"
                       />
                     </div>
                   </div>
@@ -451,7 +451,7 @@ export default function RegisterPage() {
                     size="lg"
                     material="tinted"
                     disabled={isVerifying || otp.length !== 6}
-                    className="w-full bg-[#0a6cff] hover:bg-[#0058d6] text-white"
+                    className="w-full bg-[#9102E0] hover:bg-[#7C02C0] text-[#FAFAFB]"
                   >
                     {isVerifying ? (
                       <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -476,7 +476,7 @@ export default function RegisterPage() {
                       type="button"
                       onClick={handleResendOtp}
                       disabled={resendCooldown > 0 || isResending}
-                      className="text-xs text-[#0a6cff] dark:text-[#5aa9ff] hover:opacity-80 transition-colors flex items-center gap-1 disabled:opacity-50 cursor-pointer"
+                      className="text-xs text-[#7C02C0] dark:text-[#BC25FA] hover:opacity-80 transition-colors flex items-center gap-1 disabled:opacity-50 cursor-pointer"
                     >
                       <RotateCcw className="w-3 h-3" aria-hidden="true" />
                       <span>{resendCooldown > 0 ? `Resend in ${resendCooldown}s` : "Resend code"}</span>
@@ -493,7 +493,7 @@ export default function RegisterPage() {
             <Link
               href="/login"
               prefetch={false}
-              className="text-[#0a6cff] dark:text-[#5aa9ff] font-semibold hover:opacity-80 transition-colors"
+              className="text-[#7C02C0] dark:text-[#BC25FA] font-semibold hover:opacity-80 transition-colors"
             >
               Sign In
             </Link>

@@ -289,7 +289,7 @@ export function PasscodeGate({ initialUser, hasPasscode }: PasscodeGateProps) {
 
   if (status === "checking") {
     return (
-      <div className="min-h-dvh w-full flex items-center justify-center bg-slate-50 dark:bg-[#0b141a]">
+      <div className="min-h-dvh w-full flex items-center justify-center bg-[#F5F6F9] dark:bg-[#0E0916]">
         <img
           src="/icons/logo.png"
           alt="ChatSphere"
@@ -312,9 +312,9 @@ export function PasscodeGate({ initialUser, hasPasscode }: PasscodeGateProps) {
               src={initialUser.image}
               alt={initialUser.name || initialUser.username}
               fallbackName={initialUser.name || initialUser.username}
-              className="w-16 h-16 rounded-full object-cover border-2 border-[#25D366]/60 shadow-md"
+              className="w-16 h-16 rounded-full object-cover border-2 border-[#9102E0]/60 shadow-md"
             />
-            <span className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-[#25D366] text-slate-950 flex items-center justify-center shadow-sm">
+            <span className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-[#9102E0] text-[#FAFAFB] flex items-center justify-center shadow-sm">
               <Lock className="w-3.5 h-3.5" />
             </span>
           </div>
@@ -326,7 +326,7 @@ export function PasscodeGate({ initialUser, hasPasscode }: PasscodeGateProps) {
               {initialUser.name || initialUser.username} ({initialUser.email})
             </p>
             {isOffline && (
-              <span className="inline-flex items-center gap-1 mt-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300">
+              <span className="inline-flex items-center gap-1 mt-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#E3E5EB] dark:bg-[#2E0260]/60 text-[#240251] dark:text-[#D0D2DC]">
                 Offline mode
               </span>
             )}
@@ -334,9 +334,9 @@ export function PasscodeGate({ initialUser, hasPasscode }: PasscodeGateProps) {
         </div>
 
         {status === "setup" && (
-          <div className="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60 flex items-start gap-2.5 text-left">
-            <ShieldAlert className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-            <p className="text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
+          <div className="p-3 rounded-2xl bg-[#F3E6FE] dark:bg-[#2E0260]/45 border border-[#9102E0]/25 dark:border-[#BC25FA]/35 flex items-start gap-2.5 text-left">
+            <ShieldAlert className="w-4 h-4 text-[#9102E0] dark:text-[#BC25FA] shrink-0 mt-0.5" />
+            <p className="text-xs text-[#240251] dark:text-[#FAFAFB] leading-relaxed">
               <strong>Security notice:</strong> Your account does not have a 4-digit passcode yet. Create one now to unlock and protect your chats.
             </p>
           </div>
@@ -363,7 +363,7 @@ export function PasscodeGate({ initialUser, hasPasscode }: PasscodeGateProps) {
                     key={idx}
                     className={`w-12 h-14 rounded-2xl border-2 flex items-center justify-center text-lg font-bold transition-all ${
                       filled
-                        ? "border-[#25D366] bg-[#25D366]/10 text-slate-900 dark:text-white scale-105"
+                        ? "border-[#9102E0] bg-[#9102E0]/12 dark:border-[#BC25FA] dark:bg-[#9102E0]/20 text-slate-900 dark:text-white scale-105"
                         : "border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/70 text-slate-400"
                     }`}
                   >
@@ -382,7 +382,7 @@ export function PasscodeGate({ initialUser, hasPasscode }: PasscodeGateProps) {
             </div>
 
             {isSubmitting && (
-              <p className="text-center text-xs text-emerald-600 dark:text-emerald-400 font-medium animate-pulse">
+              <p className="text-center text-xs text-[#7C02C0] dark:text-[#BC25FA] font-medium animate-pulse">
                 Verifying passcode...
               </p>
             )}
@@ -423,7 +423,7 @@ export function PasscodeGate({ initialUser, hasPasscode }: PasscodeGateProps) {
                   placeholder="••••"
                   required
                   autoFocus
-                  className="w-full min-h-[46px] bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-4 pr-10 text-center tracking-[0.55em] font-mono text-lg text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#25D366]/60 focus:border-[#25D366]"
+                  className="w-full min-h-[46px] bg-[#F5F6F9] dark:bg-[#171024] border border-[#D0D2DC] dark:border-white/[0.14] rounded-xl px-4 pr-10 text-center tracking-[0.55em] font-mono text-lg text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#9102E0]/60 focus:border-[#9102E0]"
                 />
                 <button
                   type="button"
@@ -449,7 +449,7 @@ export function PasscodeGate({ initialUser, hasPasscode }: PasscodeGateProps) {
                 onChange={(e) => setConfirmPin(e.target.value.replace(/\D/g, "").slice(0, 4))}
                 placeholder="••••"
                 required
-                className="w-full min-h-[46px] bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-4 text-center tracking-[0.55em] font-mono text-lg text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#25D366]/60 focus:border-[#25D366]"
+                className="w-full min-h-[46px] bg-[#F5F6F9] dark:bg-[#171024] border border-[#D0D2DC] dark:border-white/[0.14] rounded-xl px-4 text-center tracking-[0.55em] font-mono text-lg text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#9102E0]/60 focus:border-[#9102E0]"
               />
             </div>
 
@@ -458,7 +458,7 @@ export function PasscodeGate({ initialUser, hasPasscode }: PasscodeGateProps) {
               size="lg"
               material="tinted"
               disabled={isSubmitting}
-              className="w-full bg-[#25D366] hover:bg-[#1ebe5d] text-slate-950 font-bold"
+              className="w-full bg-[#9102E0] hover:bg-[#7C02C0] text-[#FAFAFB] font-bold"
             >
               <span>{isSubmitting ? "Saving Passcode..." : "Save & Open Chats"}</span>
               {!isSubmitting && <ArrowRight className="w-4 h-4" />}

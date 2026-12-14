@@ -41,7 +41,7 @@ export function UploadProgressBar({
       </div>
       <div className="h-1.5 w-full rounded-full bg-black/10 dark:bg-white/15 overflow-hidden">
         <div
-          className="h-full rounded-full bg-[#1DAB61] dark:bg-[#25D366] transition-[width] duration-150 ease-out"
+          className="h-full rounded-full bg-[#9102E0] dark:bg-[#BC25FA] transition-[width] duration-150 ease-out"
           style={{ width: `${clamped}%` }}
         />
       </div>

@@ -14,7 +14,7 @@ export default function ChatError({
   }, []);
 
   return (
-    <div className="min-h-dvh w-full flex items-center justify-center p-6 bg-[#0b141a] text-slate-100">
+    <div className="min-h-dvh w-full flex items-center justify-center p-6 bg-[#0E0916] text-[#FAFAFB]">
       <div className="w-full max-w-sm rounded-3xl p-6 bg-white/5 border border-white/15 backdrop-blur-md text-center space-y-4">
         <img
           src="/icons/logo.png"
@@ -34,7 +34,7 @@ export default function ChatError({
               reset();
               window.location.replace("/chat");
             }}
-            className="w-full py-2.5 rounded-full bg-[#25D366] hover:bg-[#1fb858] text-slate-950 font-semibold text-sm transition-colors cursor-pointer"
+            className="w-full py-2.5 rounded-full bg-[#9102E0] hover:bg-[#7C02C0] text-[#FAFAFB] font-semibold text-sm transition-colors cursor-pointer"
           >
             Reload ChatSphere
           </button>

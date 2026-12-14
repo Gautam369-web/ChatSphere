@@ -99,16 +99,16 @@ const DialogCtx = createContext<{ webgl: boolean; alert: boolean; modal: boolean
 const PILL_SURFACE =
   "macos-glass-pill text-slate-800 dark:text-slate-100 hover:brightness-[1.03] glass-spring-press";
 const TINTED_NEUTRAL_BG =
-  "bg-white/90 text-neutral-900 border border-black/10 dark:bg-[#1c1f24]/92 dark:text-white dark:border-white/15";
+  "bg-[#FAFAFB]/90 text-[#1A1625] border border-[#D0D2DC] dark:bg-[#171024]/92 dark:text-[#FAFAFB] dark:border-[#C0C2D0]/15";
 const TINTED_CLEAR_MOBILE_BG =
-  "bg-white/85 text-neutral-900 border border-black/10 dark:bg-[#1a1d22]/90 dark:text-white dark:border-white/15";
+  "bg-[#EFF0F4]/88 text-[#1A1625] border border-[#D0D2DC] dark:bg-[#140D20]/90 dark:text-[#FAFAFB] dark:border-[#C0C2D0]/15";
 const APPLE_DIALOG_MOTION =
   "[transition:opacity_.2s_ease-out,scale_.5s_linear(0,0.094,0.303,0.54,0.752,0.914,1.02,1.076,1.094,1.089,1.07,1.048,1.027,1.011,1,0.993,0.991,0.991,0.993,0.995,1)] data-[starting-style]:scale-[0.92] data-[starting-style]:opacity-0 data-[ending-style]:scale-[0.97] data-[ending-style]:opacity-0 data-[ending-style]:[transition:opacity_.15s_cubic-bezier(0.23,1,0.32,1),scale_.15s_cubic-bezier(0.23,1,0.32,1)] motion-reduce:scale-100!";
 const APPLE_ACTION_BTN =
-  "inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-full px-5 text-[15px] font-semibold whitespace-nowrap outline-none transition-[background-color,scale,filter] duration-150 select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3291FF] active:scale-[0.97] motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-40 data-[pending]:opacity-60 [&_svg]:size-4 [&_svg]:shrink-0";
+  "inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-full px-5 text-[15px] font-semibold whitespace-nowrap outline-none transition-[background-color,scale,filter] duration-150 select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#BC25FA] active:scale-[0.97] motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-40 data-[pending]:opacity-60 [&_svg]:size-4 [&_svg]:shrink-0";
 const APPLE_ACTION_LOOK = {
-  quiet: "bg-black/8 text-neutral-900 hover:bg-black/12 dark:bg-white/10 dark:text-white dark:hover:bg-white/15",
-  solid: "bg-[#0a6cff] text-white hover:brightness-95",
+  quiet: "bg-black/8 text-[#1A1625] hover:bg-black/12 dark:bg-white/10 dark:text-[#FAFAFB] dark:hover:bg-white/15",
+  solid: "bg-[#9102E0] text-[#FAFAFB] hover:bg-[#7C02C0]",
   destructive: "bg-black/8 text-[#ff383c] hover:bg-black/12 dark:bg-white/10 dark:text-[#ff4245] dark:hover:bg-white/15",
 } as const;
 
@@ -141,10 +141,10 @@ export const MACOS_CLEAR_OPTICS: GlassOptics = {
   outlineAlpha: 0.08,
   outlineWidth: 0.5,
   dark: {
-    tintColor: "#111a24",
+    tintColor: "#140d21",
     tint: 0.28,
-    borderColor: "#ffffff",
-    borderAlpha: 0.34,
+    borderColor: "#C0C2D0",
+    borderAlpha: 0.3,
     outlineColor: "#000000",
     outlineAlpha: 0.22,
   },
@@ -162,14 +162,14 @@ export const MACOS_CONTROL_OPTICS: GlassOptics = {
   inner: 0.9,
   reflection: 1.1,
   caustic: 1.15,
-  borderColor: "#ffffff",
+  borderColor: "#FAFAFB",
   borderAlpha: 0.55,
   borderWidth: 0.9,
   dark: {
-    tintColor: "#17222d",
+    tintColor: "#1b122b",
     tint: 0.22,
-    borderColor: "#ffffff",
-    borderAlpha: 0.3,
+    borderColor: "#C0C2D0",
+    borderAlpha: 0.28,
   },
 };
 
@@ -637,7 +637,7 @@ export function AdaptiveGlassCheckbox({
   onChange,
   label,
   description,
-  color = "#0a6cff",
+  color = "#9102E0",
   shape = "rounded",
   size = "md",
   disabled = false,
@@ -671,7 +671,7 @@ export function AdaptiveGlassCheckbox({
         onClick={() => onChange?.(!checked)}
         className={`${boxPx} ${radius} shrink-0 flex items-center justify-center border glass-spring-press cursor-pointer disabled:opacity-40 ${
           checked
-            ? "bg-[#0a6cff] border-[#0a6cff] text-white shadow-xs"
+            ? "bg-[#9102E0] border-[#9102E0] text-[#FAFAFB] shadow-xs"
             : "macos-glass-pill border-black/15 dark:border-white/20 text-transparent"
         }`}
       >
@@ -696,7 +696,7 @@ export function AdaptiveGlassSwitch({
   onChange,
   label = "",
   description,
-  color = "#25D366",
+  color = "#9102E0",
   size = "md",
   labelSide = "right",
   disabled = false,
@@ -1136,11 +1136,11 @@ export function AdaptiveGlassSearch({
             key={layer.value}
             type="button"
             onClick={() => setFallbackLayer((prev) => (prev === layer.value ? null : layer.value))}
-            className={`inline-flex items-center gap-1.5 h-7 px-3 rounded-full text-xs font-medium cursor-pointer transition ${
-              fallbackLayer === layer.value
-                ? "bg-[#0a6cff] text-white"
-                : "bg-black/[0.06] dark:bg-white/[0.08] text-neutral-700 dark:text-neutral-200"
-            }`}
+              className={`inline-flex items-center gap-1.5 h-7 px-3 rounded-full text-xs font-medium cursor-pointer transition ${
+                fallbackLayer === layer.value
+                  ? "bg-[#9102E0] text-[#FAFAFB]"
+                  : "bg-black/[0.06] dark:bg-white/[0.08] text-neutral-700 dark:text-neutral-200"
+              }`}
           >
             {layer.icon}
             <span>{layer.label}</span>
@@ -1222,7 +1222,7 @@ export function AdaptiveGlassMenuTrigger({
   }
   return (
     <MenuTrigger
-      className={`macos-glass-pill glass-spring-press inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-slate-700 dark:text-slate-200 outline-none focus-visible:ring-2 focus-visible:ring-[#3291FF] disabled:opacity-40 [&_svg]:size-4 [&_svg]:shrink-0 ${className}`}
+      className={`macos-glass-pill glass-spring-press inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-slate-700 dark:text-slate-200 outline-none focus-visible:ring-2 focus-visible:ring-[#BC25FA] disabled:opacity-40 [&_svg]:size-4 [&_svg]:shrink-0 ${className}`}
       {...props}
     >
       {children}
@@ -1450,9 +1450,9 @@ export function AdaptiveGlassThemeButton({
       className={`${showLabel ? "px-3" : "!w-9 !px-0"} ${className}`}
     >
       {isDark ? (
-        <Sun className="w-4 h-4 text-amber-400 shrink-0" aria-hidden="true" />
+        <Sun className="w-4 h-4 text-[#BC25FA] shrink-0" aria-hidden="true" />
       ) : (
-        <Moon className="w-4 h-4 text-[#0a6cff] shrink-0" aria-hidden="true" />
+        <Moon className="w-4 h-4 text-[#9102E0] shrink-0" aria-hidden="true" />
       )}
       {showLabel && <span className="text-xs font-semibold">{label}</span>}
     </AdaptiveGlassButton>
@@ -1475,9 +1475,9 @@ export function AdaptiveGlassThemeMenuItem() {
       }}
     >
       {isDark ? (
-        <Sun className="text-amber-400" aria-hidden="true" />
+        <Sun className="text-[#BC25FA]" aria-hidden="true" />
       ) : (
-        <Moon className="text-[#0a6cff]" aria-hidden="true" />
+        <Moon className="text-[#9102E0]" aria-hidden="true" />
       )}
       <span>{isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}</span>
     </AdaptiveGlassMenuItem>
