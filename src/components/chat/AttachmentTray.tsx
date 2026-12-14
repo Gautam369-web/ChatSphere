@@ -3,6 +3,7 @@
 import React from "react";
 import { Film, FolderArchive, FileText, Music, X } from "lucide-react";
 import { formatFileSize, getFileBadgeInfo, PreparedAttachment } from "@/lib/fileSharing";
+import { SurfaceCard } from "@/components/ui/SurfaceCard";
 
 interface AttachmentTrayProps {
   attachments: PreparedAttachment[];
@@ -21,7 +22,7 @@ export function AttachmentTray({
   if (attachments.length === 0 && !isProcessing) return null;
 
   return (
-    <div className="w-full min-w-0 overflow-hidden mb-2.5 p-2 sm:p-2.5 rounded-2xl bg-slate-100/90 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 space-y-2">
+    <SurfaceCard className="w-full min-w-0 overflow-hidden mb-2.5 p-2 sm:p-2.5 !rounded-2xl space-y-2">
       <div className="flex items-center justify-between gap-2 px-1">
         <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 tabular-nums">
           {isProcessing
@@ -48,7 +49,7 @@ export function AttachmentTray({
           return (
             <div
               key={att.id}
-              className="relative group shrink-0 flex items-center gap-2 p-1.5 pr-7 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700/80 max-w-[200px] sm:max-w-[240px] shadow-sm"
+              className="relative group shrink-0 flex items-center gap-2 p-1.5 pr-7 rounded-xl bg-white/75 dark:bg-white/[0.06] border border-black/[0.07] dark:border-white/[0.1] max-w-[200px] sm:max-w-[240px] shadow-xs"
             >
               {att.type === "IMAGE" ? (
                 <img
@@ -84,7 +85,7 @@ export function AttachmentTray({
               <button
                 type="button"
                 onClick={() => onRemove(att.id)}
-                className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-slate-200 dark:bg-slate-700 hover:bg-rose-500 hover:text-white text-slate-600 dark:text-slate-200 flex items-center justify-center transition-colors cursor-pointer"
+                className="macos-glass-pill absolute top-1.5 right-1.5 w-5 h-5 rounded-full hover:bg-rose-500 hover:text-white text-slate-600 dark:text-slate-200 flex items-center justify-center transition-colors cursor-pointer"
                 title="Remove attachment"
               >
                 <X className="w-3 h-3" />
@@ -93,6 +94,6 @@ export function AttachmentTray({
           );
         })}
       </div>
-    </div>
+    </SurfaceCard>
   );
 }

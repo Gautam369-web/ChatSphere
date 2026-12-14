@@ -1317,16 +1317,16 @@ export function CallModal({
           isFullscreen
             ? "h-full rounded-none"
             : showVideoLayout
-            ? "max-w-4xl h-[92dvh] sm:h-[88dvh] max-h-[760px] rounded-3xl"
-            : "max-w-sm rounded-3xl"
-        } bg-[#111b21] dark:bg-[#0b141a] border border-slate-800 shadow-2xl flex flex-col items-center justify-between overflow-hidden animate-in zoom-in-95`}
+            ? "max-w-4xl h-[92dvh] sm:h-[88dvh] max-h-[760px] rounded-[30px]"
+            : "max-w-sm rounded-[30px]"
+        } bg-[#10181f]/82 backdrop-blur-2xl border border-white/[0.14] shadow-[0_32px_90px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.16)] flex flex-col items-center justify-between overflow-hidden animate-in zoom-in-95`}
       >
         {/* Subtle Ambient Glow */}
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-72 h-72 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-72 h-72 bg-emerald-500/12 rounded-full blur-3xl pointer-events-none" />
 
         {/* Top Header Bar */}
-        <div className="w-full px-4 sm:px-5 py-3.5 sm:py-4 flex items-center justify-between z-20 bg-gradient-to-b from-black/60 to-transparent">
-          <div className="flex items-center gap-2 min-w-0">
+        <div className="w-full px-4 sm:px-5 py-3.5 sm:py-4 flex items-center justify-between z-20 bg-gradient-to-b from-black/55 to-transparent">
+          <div className="flex items-center gap-2 min-w-0 px-3 py-1.5 rounded-full bg-white/[0.08] border border-white/[0.14] backdrop-blur-md">
             <span
               className={`w-2.5 h-2.5 rounded-full shrink-0 ${
                 isMediaConnected
@@ -1336,7 +1336,7 @@ export function CallModal({
                   : "bg-amber-400 animate-ping"
               }`}
             />
-            <span className="text-xs font-semibold text-white/90 uppercase tracking-wider truncate tabular-nums">
+            <span className="text-xs font-semibold text-white/95 uppercase tracking-wider truncate tabular-nums">
               {isMediaConnected
                 ? `${showVideoLayout ? "Video" : "Voice"} • ${formatDuration(callDuration)}${
                     isRelayFallback && !isP2PConnected ? " (Relay)" : ""
@@ -1352,7 +1352,7 @@ export function CallModal({
               <button
                 type="button"
                 onClick={handleUnlockAudio}
-                className="px-2.5 py-1.5 rounded-full bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                className="px-2.5 py-1.5 rounded-full bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-bold flex items-center gap-1 cursor-pointer shadow-lg"
               >
                 <Volume2 className="w-3.5 h-3.5" />
                 <span>Tap for Audio</span>
@@ -1362,7 +1362,7 @@ export function CallModal({
               <button
                 type="button"
                 onClick={() => setIsFullscreen(!isFullscreen)}
-                className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
+                className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-full bg-white/[0.12] hover:bg-white/[0.22] border border-white/[0.18] backdrop-blur-md text-white transition-colors cursor-pointer"
                 title={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
               >
                 {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
@@ -1530,15 +1530,15 @@ export function CallModal({
               </button>
             </div>
           ) : (
-            <div className="flex items-center gap-2 sm:gap-4 flex-wrap justify-center">
+            <div className="px-2.5 py-2 rounded-full bg-white/[0.1] border border-white/[0.18] backdrop-blur-xl shadow-[0_14px_38px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.22)] flex items-center gap-2 sm:gap-3 flex-wrap justify-center">
               {/* Mute Mic */}
               <button
                 type="button"
                 onClick={toggleMicrophone}
-                className={`p-3 sm:p-4 rounded-full transition-colors cursor-pointer ${
+                className={`p-3 sm:p-3.5 rounded-full border transition-colors cursor-pointer ${
                   isMuted
-                    ? "bg-rose-600 text-white shadow-lg shadow-rose-600/30"
-                    : "bg-white/10 hover:bg-white/20 text-white"
+                    ? "bg-rose-600 border-rose-400/50 text-white shadow-lg shadow-rose-600/30"
+                    : "bg-white/[0.12] hover:bg-white/[0.22] border-white/[0.14] text-white"
                 }`}
                 title={isMuted ? "Unmute Microphone" : "Mute Microphone"}
               >
@@ -1549,10 +1549,10 @@ export function CallModal({
               <button
                 type="button"
                 onClick={toggleCamera}
-                className={`p-3 sm:p-4 rounded-full transition-colors cursor-pointer ${
+                className={`p-3 sm:p-3.5 rounded-full border transition-colors cursor-pointer ${
                   isVideoOff
-                    ? "bg-rose-600 text-white shadow-lg shadow-rose-600/30"
-                    : "bg-white/10 hover:bg-white/20 text-white"
+                    ? "bg-rose-600 border-rose-400/50 text-white shadow-lg shadow-rose-600/30"
+                    : "bg-white/[0.12] hover:bg-white/[0.22] border-white/[0.14] text-white"
                 }`}
                 title={isVideoOff ? "Turn Camera On" : "Turn Camera Off"}
               >
@@ -1564,7 +1564,7 @@ export function CallModal({
                 <button
                   type="button"
                   onClick={flipCamera}
-                  className="p-3 sm:p-4 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
+                  className="p-3 sm:p-3.5 rounded-full bg-white/[0.12] hover:bg-white/[0.22] border border-white/[0.14] text-white transition-colors cursor-pointer"
                   title="Flip Camera"
                 >
                   <RefreshCw className="w-5 h-5" />
@@ -1579,10 +1579,10 @@ export function CallModal({
                   <button
                     type="button"
                     onClick={toggleScreenShare}
-                    className={`hidden sm:flex p-3.5 sm:p-4 rounded-full transition-colors cursor-pointer ${
+                    className={`hidden sm:flex p-3.5 rounded-full border transition-colors cursor-pointer ${
                       isScreenSharing
-                        ? "bg-indigo-600 text-white shadow-lg shadow-indigo-600/30"
-                        : "bg-white/10 hover:bg-white/20 text-white"
+                        ? "bg-indigo-600 border-indigo-400/50 text-white shadow-lg shadow-indigo-600/30"
+                        : "bg-white/[0.12] hover:bg-white/[0.22] border-white/[0.14] text-white"
                     }`}
                     title={isScreenSharing ? "Stop Sharing" : "Share Screen"}
                   >
@@ -1594,10 +1594,10 @@ export function CallModal({
               <button
                 type="button"
                 onClick={toggleSpeaker}
-                className={`p-3 sm:p-4 rounded-full transition-colors cursor-pointer ${
+                className={`p-3 sm:p-3.5 rounded-full border transition-colors cursor-pointer ${
                   isSpeakerMuted
-                    ? "bg-rose-600 text-white"
-                    : "bg-white/10 hover:bg-white/20 text-white"
+                    ? "bg-rose-600 border-rose-400/50 text-white"
+                    : "bg-white/[0.12] hover:bg-white/[0.22] border-white/[0.14] text-white"
                 }`}
                 title={isSpeakerMuted ? "Unmute Speaker" : "Mute Speaker"}
               >
@@ -1608,7 +1608,7 @@ export function CallModal({
               <button
                 type="button"
                 onClick={handleEndCall}
-                className="p-3 sm:p-4 rounded-full bg-rose-600 hover:bg-rose-500 text-white shadow-xl shadow-rose-600/40 active:scale-95 transition-transform cursor-pointer ml-1"
+                className="p-3 sm:p-3.5 rounded-full bg-rose-600 hover:bg-rose-500 border border-rose-400/50 text-white shadow-xl shadow-rose-600/40 active:scale-95 transition-transform cursor-pointer ml-1"
                 title="End Call"
               >
                 <PhoneOff className="w-6 h-6" />

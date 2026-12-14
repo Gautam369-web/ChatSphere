@@ -159,7 +159,7 @@ export function MessageList({
               type="button"
               onClick={handleTriggerLoadMore}
               disabled={isLoadingMore}
-              className="px-3.5 py-1.5 rounded-full bg-white/90 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 shadow-sm hover:bg-white dark:hover:bg-slate-800 transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+              className="macos-glass-pill px-3.5 py-1.5 rounded-full text-xs font-medium text-slate-700 dark:text-slate-200 transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
             >
               {isLoadingMore ? (
                 <>
@@ -207,7 +207,7 @@ export function MessageList({
               <React.Fragment key={message.id || index}>
                 {showDateDivider && (
                   <div className="flex items-center justify-center my-3">
-                    <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300 bg-white/90 dark:bg-slate-800/90 backdrop-blur-sm border border-slate-200/80 dark:border-slate-700/60 px-3 py-0.5 rounded-lg shadow-xs uppercase tracking-wide">
+                    <span className="macos-glass-pill text-[11px] font-medium text-slate-600 dark:text-slate-300 px-3 py-1 rounded-full uppercase tracking-wide">
                       {formatDateDivider(message.createdAt)}
                     </span>
                   </div>
@@ -246,12 +246,12 @@ export function MessageList({
         <button
           type="button"
           onClick={() => scrollToBottom("smooth")}
-          className="absolute bottom-4 right-4 sm:right-6 p-2.5 rounded-full bg-indigo-600 hover:bg-indigo-500 text-white shadow-xl shadow-indigo-600/40 border border-indigo-400/30 transition-transform hover:scale-105 active:scale-95 z-20 flex items-center gap-1 cursor-pointer"
+          className="macos-glass-pill absolute bottom-4 right-4 sm:right-6 p-2.5 rounded-full text-slate-800 dark:text-white transition-transform hover:scale-105 active:scale-95 z-20 flex items-center gap-1.5 cursor-pointer"
           title="Jump to latest message"
         >
           <ArrowDown className="w-4 h-4" />
           {unseenCount > 0 && (
-            <span className="text-[11px] font-bold px-1.5 py-0.5 rounded-full bg-white text-indigo-700 leading-none tabular-nums">
+            <span className="text-[11px] font-bold px-1.5 py-0.5 rounded-full bg-[#25D366] text-[#042f1a] leading-none tabular-nums">
               {unseenCount}
             </span>
           )}

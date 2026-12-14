@@ -14,6 +14,7 @@ import { useChatStore } from "@/store/useChatStore";
 import { ConversationItem } from "@/types";
 import { InstallAppPrompt } from "@/components/ui/InstallAppPrompt";
 import { AdaptiveGlassTabs } from "@/components/ui/AdaptiveGlass";
+import { SurfaceCard } from "@/components/ui/SurfaceCard";
 import {
   Search,
   Plus,
@@ -849,18 +850,18 @@ export function ConversationList({
       {/* WhatsApp-Style Long-Press Bottom Sheet / Context Menu */}
       {selectedConvForMenu && (
         <div
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex flex-col justify-end sm:justify-center sm:items-center p-0 sm:p-4 animate-in fade-in duration-200"
+          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex flex-col justify-end sm:justify-center sm:items-center p-0 sm:p-4 animate-in fade-in duration-200"
           onClick={() => {
             setSelectedConvForMenu(null);
             setShowMuteChoices(false);
           }}
         >
-          <div
-            className="w-full sm:max-w-sm bg-white dark:bg-[#1f2c34] rounded-t-3xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden animate-in slide-in-from-bottom duration-200"
+          <SurfaceCard
+            className="w-full sm:max-w-sm rounded-t-3xl rounded-b-none sm:rounded-[28px] overflow-hidden animate-in slide-in-from-bottom duration-200"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header info */}
-            <div className="p-4 border-b border-slate-100 dark:border-slate-800/80 flex items-center justify-between">
+            <div className="p-4 border-b border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between">
               <div className="flex items-center gap-3 min-w-0">
                 <div className="w-10 h-10 rounded-full overflow-hidden bg-slate-200 dark:bg-slate-700 shrink-0">
                   <img
@@ -889,7 +890,7 @@ export function ConversationList({
                   setSelectedConvForMenu(null);
                   setShowMuteChoices(false);
                 }}
-                className="size-9 flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                className="macos-glass-pill size-9 flex items-center justify-center text-slate-500 hover:text-slate-800 dark:text-slate-300 dark:hover:text-white rounded-full transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
@@ -1007,7 +1008,7 @@ export function ConversationList({
                                     mutedUntil: new Date(Date.now() + opt.ms).toISOString(),
                                   })
                                 }
-                                className="flex-1 py-1.5 px-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-[#25D366]/15 hover:text-[#15803d] dark:hover:text-[#25D366] text-xs font-semibold transition cursor-pointer"
+                                className="macos-glass-pill flex-1 py-1.5 px-2 rounded-full hover:text-[#15803d] dark:hover:text-[#25D366] text-xs font-semibold transition cursor-pointer"
                               >
                                 {opt.label}
                               </button>
@@ -1044,7 +1045,7 @@ export function ConversationList({
                 );
               })()}
             </div>
-          </div>
+          </SurfaceCard>
         </div>
       )}
 
@@ -1054,13 +1055,13 @@ export function ConversationList({
           role="dialog"
           aria-modal="true"
           aria-labelledby="delete-conv-title"
-          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
           onClick={() => {
             if (!isDeleting) setConvToDelete(null);
           }}
         >
-          <div
-            className="w-full max-w-sm bg-white dark:bg-[#233138] rounded-2xl p-5 shadow-2xl border border-slate-200 dark:border-slate-700/80 space-y-4 animate-in zoom-in-95 duration-150"
+          <SurfaceCard
+            className="w-full max-w-sm p-5 space-y-4 animate-in zoom-in-95 duration-150"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start gap-3.5">
@@ -1081,12 +1082,12 @@ export function ConversationList({
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-3 pt-2">
+            <div className="flex items-center justify-end gap-2.5 pt-2">
               <button
                 type="button"
                 onClick={() => setConvToDelete(null)}
                 disabled={isDeleting}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                className="macos-glass-pill px-4 py-2 rounded-full text-xs font-semibold text-slate-700 dark:text-slate-200 transition cursor-pointer"
               >
                 Cancel
               </button>
@@ -1094,13 +1095,13 @@ export function ConversationList({
                 type="button"
                 onClick={handleConfirmDelete}
                 disabled={isDeleting}
-                className="px-4 py-2 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-500 active:scale-95 text-white shadow-md shadow-rose-600/30 transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                className="px-4 py-2 rounded-full text-xs font-semibold bg-rose-600 hover:bg-rose-500 active:scale-95 text-white shadow-md shadow-rose-600/30 transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>{isDeleting ? "Deleting..." : "Delete Chat"}</span>
               </button>
             </div>
-          </div>
+          </SurfaceCard>
         </div>
       )}
     </div>

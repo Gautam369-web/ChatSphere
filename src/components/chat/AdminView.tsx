@@ -12,6 +12,8 @@ import {
   Clock,
 } from "lucide-react";
 import { AdminSkeleton } from "@/components/ui/Skeleton";
+import { SurfaceCard } from "@/components/ui/SurfaceCard";
+import { AdaptiveGlassTabs } from "@/components/ui/AdaptiveGlass";
 
 export function AdminView() {
   const [stats, setStats] = useState<any>(null);
@@ -82,97 +84,88 @@ export function AdminView() {
   };
 
   return (
-    <div className="flex-1 h-full overflow-y-auto bg-slate-950/60 p-4 md:p-10 max-w-5xl mx-auto pb-24 md:pb-10">
+    <div className="flex-1 h-full overflow-y-auto bg-transparent p-4 md:p-10 max-w-5xl mx-auto pb-24 md:pb-10">
       {/* Header */}
       <div className="mb-6">
-        <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2.5">
-          <Shield className="w-6 h-6 text-amber-400" />
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2.5">
+          <Shield className="w-6 h-6 text-amber-500 dark:text-amber-400" />
           <span>Platform Administration & Safety</span>
         </h1>
-        <p className="text-sm text-slate-400 mt-1">
+        <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
           Monitor user growth, manage permissions, and review reported content
         </p>
       </div>
 
       {/* Tabs */}
-      <div className="flex border-b border-slate-800 mb-6 overflow-x-auto no-scrollbar">
-        <button
-          onClick={() => setActiveTab("overview")}
-          className={`pb-3 px-4 text-xs font-semibold border-b-2 transition shrink-0 whitespace-nowrap ${
-            activeTab === "overview"
-              ? "border-amber-500 text-amber-400"
-              : "border-transparent text-slate-400 hover:text-white"
-          }`}
-        >
-          Overview & Metrics
-        </button>
-        <button
-          onClick={() => setActiveTab("users")}
-          className={`pb-3 px-4 text-xs font-semibold border-b-2 transition shrink-0 whitespace-nowrap ${
-            activeTab === "users"
-              ? "border-amber-500 text-amber-400"
-              : "border-transparent text-slate-400 hover:text-white"
-          }`}
-        >
-          User Management ({users.length})
-        </button>
-        <button
-          onClick={() => setActiveTab("reports")}
-          className={`pb-3 px-4 text-xs font-semibold border-b-2 transition shrink-0 whitespace-nowrap ${
-            activeTab === "reports"
-              ? "border-amber-500 text-amber-400"
-              : "border-transparent text-slate-400 hover:text-white"
-          }`}
-        >
-          Moderation Queue ({reports.filter((r) => r.status === "PENDING").length})
-        </button>
-      </div>
+      <AdaptiveGlassTabs
+        size="sm"
+        aria-label="Administration sections"
+        value={activeTab}
+        onValueChange={(value) => setActiveTab(value as "overview" | "users" | "reports")}
+        className="mb-6 max-w-full overflow-x-auto no-scrollbar"
+        options={[
+          { value: "overview", label: "Overview & Metrics" },
+          { value: "users", label: `Users (${users.length})` },
+          {
+            value: "reports",
+            label: `Moderation (${reports.filter((r) => r.status === "PENDING").length})`,
+          },
+        ]}
+      />
 
       {/* Overview Tab */}
       {isLoadingData && activeTab === "overview" && <AdminSkeleton />}
       {!isLoadingData && activeTab === "overview" && stats && (
         <div className="space-y-6">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="p-5 rounded-3xl bg-slate-900/80 border border-slate-800 flex flex-col justify-between">
-              <div className="flex items-center justify-between text-slate-400 text-xs">
+            <SurfaceCard className="p-5 flex flex-col justify-between">
+              <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-medium">
                 <span>Total Users</span>
-                <Users className="w-4 h-4 text-indigo-400" />
+                <Users className="w-4 h-4 text-indigo-500 dark:text-indigo-400" />
               </div>
-              <p className="text-3xl font-extrabold text-white mt-3">{stats.totalUsers}</p>
-            </div>
+              <p className="text-3xl font-extrabold text-slate-900 dark:text-white mt-3 tabular-nums">
+                {stats.totalUsers}
+              </p>
+            </SurfaceCard>
 
-            <div className="p-5 rounded-3xl bg-slate-900/80 border border-slate-800 flex flex-col justify-between">
-              <div className="flex items-center justify-between text-slate-400 text-xs">
+            <SurfaceCard className="p-5 flex flex-col justify-between">
+              <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-medium">
                 <span>Total Messages</span>
-                <MessageSquare className="w-4 h-4 text-emerald-400" />
+                <MessageSquare className="w-4 h-4 text-emerald-500 dark:text-emerald-400" />
               </div>
-              <p className="text-3xl font-extrabold text-white mt-3">{stats.totalMessages}</p>
-            </div>
+              <p className="text-3xl font-extrabold text-slate-900 dark:text-white mt-3 tabular-nums">
+                {stats.totalMessages}
+              </p>
+            </SurfaceCard>
 
-            <div className="p-5 rounded-3xl bg-slate-900/80 border border-slate-800 flex flex-col justify-between">
-              <div className="flex items-center justify-between text-slate-400 text-xs">
+            <SurfaceCard className="p-5 flex flex-col justify-between">
+              <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-medium">
                 <span>Active Chats</span>
-                <TrendingUp className="w-4 h-4 text-amber-400" />
+                <TrendingUp className="w-4 h-4 text-amber-500 dark:text-amber-400" />
               </div>
-              <p className="text-3xl font-extrabold text-white mt-3">{stats.totalConversations}</p>
-            </div>
+              <p className="text-3xl font-extrabold text-slate-900 dark:text-white mt-3 tabular-nums">
+                {stats.totalConversations}
+              </p>
+            </SurfaceCard>
 
-            <div className="p-5 rounded-3xl bg-slate-900/80 border border-slate-800 flex flex-col justify-between">
-              <div className="flex items-center justify-between text-slate-400 text-xs">
+            <SurfaceCard className="p-5 flex flex-col justify-between">
+              <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-medium">
                 <span>Pending Reports</span>
-                <AlertTriangle className="w-4 h-4 text-rose-400" />
+                <AlertTriangle className="w-4 h-4 text-rose-500 dark:text-rose-400" />
               </div>
-              <p className="text-3xl font-extrabold text-white mt-3">{stats.pendingReports}</p>
-            </div>
+              <p className="text-3xl font-extrabold text-slate-900 dark:text-white mt-3 tabular-nums">
+                {stats.pendingReports}
+              </p>
+            </SurfaceCard>
           </div>
         </div>
       )}
 
       {/* Users Tab */}
       {activeTab === "users" && (
-        <div className="rounded-3xl bg-slate-900/80 border border-slate-800 overflow-hidden">
+        <SurfaceCard className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-950/60 text-slate-400 font-semibold border-b border-slate-800">
+            <thead className="bg-black/[0.03] dark:bg-white/[0.04] text-slate-500 dark:text-slate-400 font-semibold border-b border-black/[0.06] dark:border-white/[0.07]">
               <tr>
                 <th className="p-3.5">User</th>
                 <th className="p-3.5">Email</th>
@@ -181,11 +174,11 @@ export function AdminView() {
                 <th className="p-3.5 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/60">
+            <tbody className="divide-y divide-black/[0.06] dark:divide-white/[0.07]">
               {users.map((u) => (
-                <tr key={u.id} className="hover:bg-slate-800/30">
+                <tr key={u.id} className="hover:bg-black/[0.025] dark:hover:bg-white/[0.03] transition-colors">
                   <td className="p-3.5 flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-xl overflow-hidden bg-slate-800 shrink-0">
+                    <div className="w-8 h-8 rounded-xl overflow-hidden bg-slate-200 dark:bg-slate-800 shrink-0">
                       <img
                         src={u.image || `https://api.dicebear.com/7.x/initials/svg?seed=${u.name || "U"}`}
                         alt={u.name || "User"}
@@ -193,74 +186,77 @@ export function AdminView() {
                       />
                     </div>
                     <div>
-                      <p className="font-semibold text-white">{u.name || u.username}</p>
-                      <p className="text-slate-400 text-[10px]">@{u.username}</p>
+                      <p className="font-semibold text-slate-900 dark:text-white">{u.name || u.username}</p>
+                      <p className="text-slate-500 dark:text-slate-400 text-[10px]">@{u.username}</p>
                     </div>
                   </td>
-                  <td className="p-3.5 text-slate-300">{u.email}</td>
+                  <td className="p-3.5 text-slate-600 dark:text-slate-300">{u.email}</td>
                   <td className="p-3.5">
                     <span
                       className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                         u.role === "ADMIN"
-                          ? "bg-amber-500/20 text-amber-300"
+                          ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
                           : u.role === "MODERATOR"
-                          ? "bg-indigo-500/20 text-indigo-300"
-                          : "bg-slate-800 text-slate-400"
+                          ? "bg-indigo-500/15 text-indigo-700 dark:text-indigo-300"
+                          : "bg-black/[0.05] dark:bg-white/[0.08] text-slate-600 dark:text-slate-300"
                       }`}
                     >
                       {u.role}
                     </span>
                   </td>
-                  <td className="p-3.5 text-slate-400">
+                  <td className="p-3.5 text-slate-500 dark:text-slate-400 tabular-nums">
                     {new Date(u.createdAt).toLocaleDateString()}
                   </td>
                   <td className="p-3.5 text-right">
                     <select
                       value={u.role}
                       onChange={(e) => handleRoleChange(u.id, e.target.value)}
-                      className="bg-slate-950 border border-slate-800 rounded-lg text-[11px] text-white px-2 py-1 focus:outline-none"
+                      aria-label={`Change role for ${u.name || u.username}`}
+                      className="macos-glass-pill rounded-xl text-[11px] text-slate-800 dark:text-white px-2.5 py-1 focus:outline-none cursor-pointer"
                     >
-                      <option value="USER">User</option>
-                      <option value="MODERATOR">Moderator</option>
-                      <option value="ADMIN">Admin</option>
+                      <option value="USER" className="bg-white dark:bg-slate-900">User</option>
+                      <option value="MODERATOR" className="bg-white dark:bg-slate-900">Moderator</option>
+                      <option value="ADMIN" className="bg-white dark:bg-slate-900">Admin</option>
                     </select>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
-        </div>
+        </SurfaceCard>
       )}
 
       {/* Reports Tab */}
       {activeTab === "reports" && (
         <div className="space-y-3">
           {reports.length === 0 ? (
-            <p className="text-xs text-slate-500 py-8 text-center">No reports filed</p>
+            <SurfaceCard className="p-8 text-center">
+              <p className="text-xs text-slate-500 dark:text-slate-400">No reports filed</p>
+            </SurfaceCard>
           ) : (
             reports.map((rep) => (
-              <div
+              <SurfaceCard
                 key={rep.id}
-                className="p-4 rounded-2xl bg-slate-900 border border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs"
+                className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs"
               >
                 <div>
                   <div className="flex items-center gap-2 mb-1">
-                    <span className="font-semibold text-white">
+                    <span className="font-semibold text-slate-900 dark:text-white">
                       Report by @{rep.reporter?.username}
                     </span>
                     <span
-                      className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                         rep.status === "PENDING"
-                          ? "bg-amber-500/20 text-amber-300"
-                          : "bg-emerald-500/20 text-emerald-300"
+                          ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                          : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
                       }`}
                     >
                       {rep.status}
                     </span>
                   </div>
-                  <p className="text-slate-300">Reason: {rep.reason}</p>
+                  <p className="text-slate-700 dark:text-slate-300">Reason: {rep.reason}</p>
                   {rep.message && (
-                    <p className="text-slate-400 text-[11px] mt-1 bg-slate-950 p-2 rounded-lg border border-slate-800">
+                    <p className="text-slate-600 dark:text-slate-400 text-[11px] mt-1.5 bg-black/[0.04] dark:bg-white/[0.05] p-2 rounded-xl border border-black/[0.05] dark:border-white/[0.07]">
                       &quot;{rep.message.content}&quot;
                     </p>
                   )}
@@ -269,20 +265,22 @@ export function AdminView() {
                 {rep.status === "PENDING" && (
                   <div className="flex items-center gap-2 shrink-0">
                     <button
+                      type="button"
                       onClick={() => handleReportAction(rep.id, "RESOLVED")}
-                      className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold transition"
+                      className="px-3.5 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white font-semibold transition cursor-pointer"
                     >
                       Resolve
                     </button>
                     <button
+                      type="button"
                       onClick={() => handleReportAction(rep.id, "DISMISSED")}
-                      className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition"
+                      className="macos-glass-pill px-3.5 py-1.5 rounded-full text-slate-700 dark:text-slate-200 transition cursor-pointer"
                     >
                       Dismiss
                     </button>
                   </div>
                 )}
-              </div>
+              </SurfaceCard>
             ))
           )}
         </div>

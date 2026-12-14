@@ -106,20 +106,17 @@ export function AttachmentMenu({
         type="button"
         onClick={() => setOpen((v) => !v)}
         title="Attach pictures, documents, files, or folders"
-        className={`min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl transition-colors cursor-pointer ${
-          buttonClassName ||
-          "text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/80"
-        }`}
+        className={`macos-glass-pill min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full text-slate-600 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white transition-colors cursor-pointer ${buttonClassName}`}
       >
         <Paperclip className="w-5 h-5" />
       </button>
 
       {open && (
-        <div className="absolute bottom-full left-0 mb-2 w-[min(15.5rem,calc(100vw-2rem))] bg-white dark:bg-[#1f2c34] rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700/80 p-1.5 z-50 animate-in fade-in zoom-in-95 duration-150">
+        <div className="glass-dropdown absolute bottom-full left-0 mb-2 w-[min(15.5rem,calc(100vw-2rem))] rounded-2xl p-1.5 z-50 animate-in fade-in zoom-in-95 duration-150">
           <button
             type="button"
             onClick={() => mediaInputRef.current?.click()}
-            className="w-full min-h-[42px] px-3 py-2 rounded-xl text-left text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-3 transition-colors cursor-pointer"
+            className="w-full min-h-[42px] px-3 py-2 rounded-xl text-left text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] flex items-center gap-3 transition-colors cursor-pointer"
           >
             <span className="w-8 h-8 rounded-lg bg-pink-500/15 text-pink-600 dark:text-pink-400 flex items-center justify-center shrink-0">
               <ImageIcon className="w-4 h-4" />
@@ -135,7 +132,7 @@ export function AttachmentMenu({
           <button
             type="button"
             onClick={() => anyFileInputRef.current?.click()}
-            className="w-full min-h-[42px] px-3 py-2 rounded-xl text-left text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-3 transition-colors cursor-pointer"
+            className="w-full min-h-[42px] px-3 py-2 rounded-xl text-left text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] flex items-center gap-3 transition-colors cursor-pointer"
           >
             <span className="w-8 h-8 rounded-lg bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
               <FileText className="w-4 h-4" />
@@ -151,7 +148,7 @@ export function AttachmentMenu({
           <button
             type="button"
             onClick={() => folderInputRef.current?.click()}
-            className="w-full min-h-[42px] px-3 py-2 rounded-xl text-left text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-3 transition-colors cursor-pointer"
+            className="w-full min-h-[42px] px-3 py-2 rounded-xl text-left text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] flex items-center gap-3 transition-colors cursor-pointer"
           >
             <span className="w-8 h-8 rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
               <FolderArchive className="w-4 h-4" />

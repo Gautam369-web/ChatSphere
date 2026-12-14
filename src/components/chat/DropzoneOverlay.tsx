@@ -2,6 +2,7 @@
 
 import React from "react";
 import { FolderArchive, FileText, Image as ImageIcon, UploadCloud } from "lucide-react";
+import { SurfaceCard } from "@/components/ui/SurfaceCard";
 
 interface DropzoneOverlayProps {
   visible: boolean;
@@ -14,16 +15,16 @@ export function DropzoneOverlay({ visible, accent = "indigo" }: DropzoneOverlayP
 
   const borderClass =
     accent === "emerald"
-      ? "border-emerald-500 bg-emerald-500/10"
-      : "border-indigo-500 bg-indigo-500/10";
+      ? "border-emerald-500/80"
+      : "border-indigo-500/80";
   const iconBgClass =
     accent === "emerald"
       ? "bg-emerald-600 shadow-emerald-600/30"
       : "bg-indigo-600 shadow-indigo-600/30";
 
   return (
-    <div
-      className={`pointer-events-none absolute inset-3 z-50 rounded-3xl border-2 border-dashed ${borderClass} backdrop-blur-md bg-white/85 dark:bg-slate-950/85 flex flex-col items-center justify-center p-6 text-center shadow-2xl animate-in fade-in duration-150`}
+    <SurfaceCard
+      className={`pointer-events-none absolute inset-3 z-50 border-2 border-dashed ${borderClass} flex flex-col items-center justify-center p-6 text-center animate-in fade-in duration-150`}
     >
       <div
         className={`w-16 h-16 rounded-2xl ${iconBgClass} text-white flex items-center justify-center shadow-xl mb-4`}
@@ -38,19 +39,19 @@ export function DropzoneOverlay({ visible, accent = "indigo" }: DropzoneOverlayP
       </p>
 
       <div className="flex flex-wrap items-center justify-center gap-2 mt-4">
-        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-200/80 dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200">
+        <span className="macos-glass-pill inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-slate-700 dark:text-slate-200">
           <ImageIcon className="w-3.5 h-3.5" />
           Pictures & Videos
         </span>
-        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-200/80 dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200">
+        <span className="macos-glass-pill inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-slate-700 dark:text-slate-200">
           <FileText className="w-3.5 h-3.5" />
           PDF / Docs / All Files
         </span>
-        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-200/80 dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200">
+        <span className="macos-glass-pill inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-slate-700 dark:text-slate-200">
           <FolderArchive className="w-3.5 h-3.5" />
           Folders
         </span>
       </div>
-    </div>
+    </SurfaceCard>
   );
 }

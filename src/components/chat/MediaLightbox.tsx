@@ -38,7 +38,7 @@ export function MediaLightbox({ src, fileName, fileSize, onClose }: MediaLightbo
     >
       {/* Top Bar */}
       <div
-        className="flex items-center justify-between gap-3 px-4 py-3 border-b border-white/10 bg-slate-950/60 shrink-0"
+        className="flex items-center justify-between gap-3 px-4 py-3 border-b border-white/[0.12] bg-slate-950/60 backdrop-blur-xl shadow-[inset_0_-1px_0_rgba(255,255,255,0.06)] shrink-0"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="min-w-0 flex-1">
@@ -46,7 +46,7 @@ export function MediaLightbox({ src, fileName, fileSize, onClose }: MediaLightbo
             {fileName || "Shared Picture"}
           </p>
           {fileSize ? (
-            <p className="text-xs text-slate-400 tabular-nums">{formatFileSize(fileSize)}</p>
+            <p className="text-xs text-slate-300 tabular-nums">{formatFileSize(fileSize)}</p>
           ) : null}
         </div>
 
@@ -54,7 +54,7 @@ export function MediaLightbox({ src, fileName, fileSize, onClose }: MediaLightbo
           <button
             type="button"
             onClick={() => setZoomed((z) => !z)}
-            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
+            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full bg-white/[0.12] hover:bg-white/[0.22] border border-white/[0.18] backdrop-blur-md text-white shadow-sm transition-colors cursor-pointer"
             title={zoomed ? "Zoom out" : "Zoom in"}
           >
             {zoomed ? <ZoomOut className="w-4 h-4" /> : <ZoomIn className="w-4 h-4" />}
@@ -63,7 +63,7 @@ export function MediaLightbox({ src, fileName, fileSize, onClose }: MediaLightbo
           <a
             href={src}
             download={fileName || "picture.png"}
-            className="min-h-[40px] px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors"
+            className="min-h-[40px] px-4 rounded-full bg-emerald-600/90 hover:bg-emerald-500 border border-white/20 text-white text-xs font-semibold flex items-center gap-1.5 shadow-lg transition-colors"
             title="Download Picture"
           >
             <Download className="w-4 h-4 shrink-0" />
@@ -73,7 +73,7 @@ export function MediaLightbox({ src, fileName, fileSize, onClose }: MediaLightbo
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl bg-white/10 hover:bg-rose-500/80 text-white transition-colors cursor-pointer"
+            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full bg-white/[0.12] hover:bg-rose-500/85 border border-white/[0.18] backdrop-blur-md text-white shadow-sm transition-colors cursor-pointer"
             title="Close preview"
           >
             <X className="w-4 h-4" />

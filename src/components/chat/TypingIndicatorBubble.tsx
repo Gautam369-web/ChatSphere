@@ -36,7 +36,7 @@ export function TypingIndicatorBubble({
             {activeNames.join(", ")}
           </span>
         )}
-        <div className="bg-white dark:bg-[#202c33] border border-slate-200/75 dark:border-white/[0.06] rounded-[12px] rounded-tl-none px-3.5 py-2.5 shadow-xs flex items-center gap-1.5">
+        <div className="glass-panel rounded-[14px] rounded-tl-none px-3.5 py-2.5 flex items-center gap-1.5">
           {isRecording ? (
             <>
               <Mic className="w-4 h-4 text-[#15803d] dark:text-[#25D366] animate-pulse shrink-0" aria-hidden="true" />

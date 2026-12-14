@@ -69,8 +69,10 @@ export function AttachmentBadgeCard({
 
   return (
     <div
-      className={`w-full min-w-0 max-w-full overflow-hidden flex items-center gap-2.5 sm:gap-3 p-2 sm:p-2.5 rounded-xl my-1 ${
-        isMine ? "bg-black/[0.06] dark:bg-black/25" : "bg-slate-200/70 dark:bg-black/25"
+      className={`w-full min-w-0 max-w-full overflow-hidden flex items-center gap-2.5 sm:gap-3 p-2 sm:p-2.5 rounded-xl my-1 border ${
+        isMine
+          ? "bg-black/[0.05] dark:bg-black/25 border-black/[0.06] dark:border-white/[0.08]"
+          : "bg-slate-200/60 dark:bg-black/25 border-black/[0.06] dark:border-white/[0.08]"
       }`}
     >
       <div
@@ -90,7 +92,7 @@ export function AttachmentBadgeCard({
         <a
           href={mediaUrl}
           download={resolvedName}
-          className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-xl hover:bg-black/15 dark:hover:bg-white/10 transition-colors shrink-0"
+          className="macos-glass-pill min-h-[36px] min-w-[36px] flex items-center justify-center rounded-full transition-colors shrink-0"
           title={`Download ${resolvedName}`}
         >
           <Download className="w-4 h-4" />

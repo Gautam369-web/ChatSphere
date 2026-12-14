@@ -1065,7 +1065,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
     >
       {/* 1-Tap Device Notification Prompt (when inside a chat on mobile or desktop) */}
       {showNotifPrompt && !liveNotification && activeConversationId && (
-        <div className="fixed bottom-16 md:bottom-5 right-4 z-50 max-w-xs bg-white/95 dark:bg-[#1c1c1e]/95 backdrop-blur-xl border border-slate-200 dark:border-white/15 rounded-2xl shadow-xl p-3 flex items-center gap-2.5">
+        <SurfaceCard className="fixed bottom-16 md:bottom-5 right-4 z-50 max-w-xs !rounded-2xl p-3 flex items-center gap-2.5">
           <div className="size-9 rounded-full bg-[#D9FDD3] dark:bg-[#103629] text-[#0B5D2E] dark:text-[#25D366] flex items-center justify-center shrink-0">
             <Bell className="w-4 h-4" aria-hidden="true" />
           </div>
@@ -1094,18 +1094,18 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
               localStorage.setItem("chatsphere_notif_prompt_dismissed", "1");
               setShowNotifPrompt(false);
             }}
-            className="size-7 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer shrink-0"
+            className="macos-glass-pill size-7 flex items-center justify-center rounded-full text-slate-500 hover:text-slate-800 dark:text-slate-300 dark:hover:text-white cursor-pointer shrink-0"
           >
             <X className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
-        </div>
+        </SurfaceCard>
       )}
 
       {/* WhatsApp-Style Crisp Live In-App Banner (z-50 above headers, zero behind-header blur) */}
       {liveNotification && (
-        <div
+        <SurfaceCard
           role="status"
-          className="fixed top-[max(0.75rem,env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-50 w-[94%] sm:w-[420px] max-w-md bg-white dark:bg-[#1c1c1e] border border-slate-200 dark:border-white/15 rounded-2xl shadow-2xl p-3 flex items-center justify-between gap-3 cursor-pointer animate-in slide-in-from-top-4 duration-200"
+          className="fixed top-[max(0.75rem,env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-50 w-[94%] sm:w-[420px] max-w-md !rounded-2xl p-3 flex items-center justify-between gap-3 cursor-pointer animate-in slide-in-from-top-4 duration-200"
           onClick={() => {
             setActiveConversationId(liveNotification.conversationId);
             setCurrentTab("chats");
@@ -1149,11 +1149,11 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
               e.stopPropagation();
               setLiveNotification(null);
             }}
-            className="size-8 flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-full hover:bg-slate-100 dark:hover:bg-white/10 transition-colors shrink-0 cursor-pointer"
+            className="macos-glass-pill size-8 flex items-center justify-center text-slate-500 hover:text-slate-800 dark:text-slate-300 dark:hover:text-white rounded-full transition-colors shrink-0 cursor-pointer"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
-        </div>
+        </SurfaceCard>
       )}
 
       {/* 1. Primary Left Navigation Bar */}
@@ -1277,13 +1277,13 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
                 />
 
                 {selectedMessageIds.size > 0 ? (
-                  <div className="px-3 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] border-t border-slate-200/80 dark:border-white/10 bg-white/95 dark:bg-[#111b21]/95 backdrop-blur-xl flex items-center justify-between gap-2 shrink-0 z-20">
+                  <div className="glass-panel px-3 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] border-t border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-2 shrink-0 z-20">
                     <div className="flex items-center gap-2.5">
                       <button
                         type="button"
                         aria-label="Clear selected messages"
                         onClick={() => setSelectedMessageIds(new Set())}
-                        className="size-8 rounded-full flex items-center justify-center hover:bg-slate-200/70 dark:hover:bg-white/10 text-slate-600 dark:text-slate-300 cursor-pointer"
+                        className="macos-glass-pill size-8 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-200 cursor-pointer"
                       >
                         <X className="w-4 h-4" />
                       </button>
@@ -1306,7 +1306,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
                           }
                           setSelectedMessageIds(new Set());
                         }}
-                        className="px-3 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/15 text-slate-800 dark:text-slate-200 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                        className="macos-glass-pill px-3 py-1.5 rounded-full text-slate-800 dark:text-slate-200 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
                       >
                         <Copy className="w-3.5 h-3.5" />
                         <span>Copy</span>
@@ -1436,14 +1436,14 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
           role="dialog"
           aria-modal="true"
           aria-label="Forward messages"
-          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-150"
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-150"
           onClick={() => setForwardModalMessages(null)}
         >
-          <div
-            className="w-full sm:max-w-md bg-white dark:bg-[#1f2c34] rounded-t-3xl sm:rounded-2xl border border-slate-200 dark:border-slate-700/80 shadow-2xl overflow-hidden flex flex-col max-h-[82dvh]"
+          <SurfaceCard
+            className="w-full sm:max-w-md rounded-t-3xl rounded-b-none sm:rounded-[28px] overflow-hidden flex flex-col max-h-[82dvh]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-4 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+            <div className="px-4 py-3.5 border-b border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between">
               <div>
                 <h3 className="text-base font-bold text-slate-900 dark:text-white">
                   Forward {forwardModalMessages.length > 1 ? `${forwardModalMessages.length} messages` : "message"}
@@ -1456,14 +1456,14 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
                 type="button"
                 aria-label="Close forward modal"
                 onClick={() => setForwardModalMessages(null)}
-                className="size-8 rounded-full flex items-center justify-center text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                className="macos-glass-pill size-8 rounded-full flex items-center justify-center text-slate-500 hover:text-slate-800 dark:text-slate-300 dark:hover:text-white cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="p-3 border-b border-slate-100 dark:border-slate-800">
-              <div className="flex items-center gap-2 rounded-full bg-slate-100 dark:bg-black/30 px-3 py-1.5">
+            <div className="p-3 border-b border-black/[0.06] dark:border-white/[0.08]">
+              <div className="flex items-center gap-2 rounded-full bg-white/75 dark:bg-white/[0.07] border border-black/[0.08] dark:border-white/[0.12] px-3 py-1.5">
                 <Search className="w-4 h-4 text-slate-400 shrink-0" />
                 <input
                   type="text"
@@ -1536,11 +1536,11 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
                 })}
             </div>
 
-            <div className="p-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2">
+            <div className="p-3 border-t border-black/[0.06] dark:border-white/[0.08] flex items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setForwardModalMessages(null)}
-                className="px-4 py-2 rounded-full text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                className="macos-glass-pill px-4 py-2 rounded-full text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
               >
                 Cancel
               </button>
@@ -1573,7 +1573,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
                 <span>Forward ({forwardTargetIds.size})</span>
               </button>
             </div>
-          </div>
+          </SurfaceCard>
         </div>
       )}
 

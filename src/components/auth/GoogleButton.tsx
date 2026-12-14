@@ -26,10 +26,10 @@ export function GoogleButton({ text = "Continue with Google", callbackUrl = "/ch
       type="button"
       onClick={handleGoogleSignIn}
       disabled={isLoading}
-      className="w-full py-2.5 px-4 rounded-xl font-medium text-sm text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800/80 hover:bg-slate-50 dark:hover:bg-slate-700/80 border border-slate-300 dark:border-slate-700/70 shadow-sm active:scale-[0.99] transition-all flex items-center justify-center gap-3 disabled:opacity-50 group cursor-pointer"
+      className="w-full min-h-[44px] py-2.5 px-4 rounded-full font-semibold text-sm text-slate-800 dark:text-slate-100 macos-glass-pill active:scale-[0.98] transition-all flex items-center justify-center gap-3 disabled:opacity-50 cursor-pointer"
     >
       {isLoading ? (
-        <div className="w-5 h-5 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin" />
+        <div className="w-5 h-5 border-2 border-[#25D366] border-t-transparent rounded-full animate-spin" />
       ) : (
         <>
           {/* Official Google G SVG */}
@@ -51,7 +51,7 @@ export function GoogleButton({ text = "Continue with Google", callbackUrl = "/ch
               d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
             />
           </svg>
-          <span className="group-hover:text-white transition-colors">{text}</span>
+          <span>{text}</span>
         </>
       )}
     </button>

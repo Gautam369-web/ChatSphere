@@ -249,7 +249,7 @@ export function MessageBubble({
       {/* Floating Action Toolbar on Hover */}
       {showActions && !isDeleted && !selectionMode && (
         <div
-          className={`absolute -top-3.5 z-20 flex items-center bg-slate-900 border border-slate-700/80 rounded-xl px-1.5 py-0.5 shadow-xl shadow-black/40 gap-0.5 ${
+          className={`glass-dropdown absolute -top-3.5 z-20 flex items-center rounded-full px-1.5 py-0.5 gap-0.5 ${
             isMine ? "right-2 sm:right-6" : "left-2 sm:left-12"
           }`}
         >
@@ -257,14 +257,14 @@ export function MessageBubble({
           <div className="relative">
             <button
               onClick={() => setShowQuickReactions(!showQuickReactions)}
-              className="p-1 hover:bg-slate-800 text-slate-400 hover:text-amber-400 rounded-lg transition"
+              className="p-1 hover:bg-black/[0.06] dark:hover:bg-white/[0.08] text-slate-600 dark:text-slate-300 hover:text-amber-500 dark:hover:text-amber-400 rounded-full transition cursor-pointer"
               title="React"
             >
               <Smile className="w-3.5 h-3.5" />
             </button>
             {showQuickReactions && (
               <div
-                className={`absolute bottom-full mb-1 flex items-center gap-1 p-1 bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl z-30 ${
+                className={`glass-dropdown absolute bottom-full mb-1 flex items-center gap-1 p-1 rounded-full z-30 ${
                   isMine ? "right-0" : "left-0"
                 }`}
               >
@@ -275,7 +275,7 @@ export function MessageBubble({
                       onReact(message.id, emoji);
                       setShowQuickReactions(false);
                     }}
-                    className="hover:scale-125 transition-transform p-1 text-sm"
+                    className="hover:scale-125 transition-transform p-1 text-sm cursor-pointer"
                   >
                     {emoji}
                   </button>
@@ -287,7 +287,7 @@ export function MessageBubble({
           {/* Reply */}
           <button
             onClick={() => onReply(message)}
-            className="p-1 hover:bg-slate-800 text-slate-400 hover:text-white rounded-lg transition"
+            className="p-1 hover:bg-black/[0.06] dark:hover:bg-white/[0.08] text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white rounded-full transition cursor-pointer"
             title="Reply"
           >
             <Reply className="w-3.5 h-3.5" />
@@ -297,7 +297,7 @@ export function MessageBubble({
           {message.type !== "CALL" && onForward && (
             <button
               onClick={() => onForward(message)}
-              className="p-1 hover:bg-slate-800 text-slate-400 hover:text-white rounded-lg transition"
+              className="p-1 hover:bg-black/[0.06] dark:hover:bg-white/[0.08] text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white rounded-full transition cursor-pointer"
               title="Forward"
             >
               <Forward className="w-3.5 h-3.5" />
@@ -307,7 +307,7 @@ export function MessageBubble({
           {/* Pin */}
           <button
             onClick={() => onPin(message.id)}
-            className="p-1 hover:bg-slate-800 text-slate-400 hover:text-amber-400 rounded-lg transition"
+            className="p-1 hover:bg-black/[0.06] dark:hover:bg-white/[0.08] text-slate-600 dark:text-slate-300 hover:text-amber-500 dark:hover:text-amber-400 rounded-full transition cursor-pointer"
             title="Pin message"
           >
             <Pin className={`w-3.5 h-3.5 ${message.isPinned ? "fill-amber-400 text-amber-400" : ""}`} />
@@ -316,7 +316,7 @@ export function MessageBubble({
           {/* Star */}
           <button
             onClick={() => onStar(message.id)}
-            className="p-1 hover:bg-slate-800 text-slate-400 hover:text-amber-400 rounded-lg transition"
+            className="p-1 hover:bg-black/[0.06] dark:hover:bg-white/[0.08] text-slate-600 dark:text-slate-300 hover:text-amber-500 dark:hover:text-amber-400 rounded-full transition cursor-pointer"
             title="Star message"
           >
             <Star className={`w-3.5 h-3.5 ${message.isStarred ? "fill-amber-400 text-amber-400" : ""}`} />
@@ -326,14 +326,14 @@ export function MessageBubble({
           <div className="relative">
             <button
               onClick={() => setShowMoreMenu(!showMoreMenu)}
-              className="p-1 hover:bg-slate-800 text-slate-400 hover:text-white rounded-lg transition"
+              className="p-1 hover:bg-black/[0.06] dark:hover:bg-white/[0.08] text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white rounded-full transition cursor-pointer"
             >
               <MoreHorizontal className="w-3.5 h-3.5" />
             </button>
 
             {showMoreMenu && (
               <div
-                className={`absolute top-full mt-1 w-36 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl py-1 text-xs z-30 ${
+                className={`glass-dropdown absolute top-full mt-1 w-36 rounded-2xl py-1 text-xs z-30 ${
                   isMine ? "right-0" : "left-0 sm:right-0 sm:left-auto"
                 }`}
               >
@@ -343,9 +343,9 @@ export function MessageBubble({
                       onEdit(message);
                       setShowMoreMenu(false);
                     }}
-                    className="w-full px-3 py-1.5 flex items-center gap-2 hover:bg-slate-800 text-slate-300"
+                    className="w-full px-3 py-1.5 flex items-center gap-2 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] text-slate-700 dark:text-slate-200 cursor-pointer"
                   >
-                    <Edit2 className="w-3 h-3 text-indigo-400" />
+                    <Edit2 className="w-3 h-3 text-indigo-500 dark:text-indigo-400" />
                     <span>Edit</span>
                   </button>
                 )}
@@ -355,7 +355,7 @@ export function MessageBubble({
                       onForward(message);
                       setShowMoreMenu(false);
                     }}
-                    className="w-full px-3 py-1.5 flex items-center gap-2 hover:bg-slate-800 text-slate-300"
+                    className="w-full px-3 py-1.5 flex items-center gap-2 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] text-slate-700 dark:text-slate-200 cursor-pointer"
                   >
                     <Forward className="w-3 h-3 text-[#25D366]" />
                     <span>Forward</span>
@@ -367,7 +367,7 @@ export function MessageBubble({
                       onToggleSelect(message.id);
                       setShowMoreMenu(false);
                     }}
-                    className="w-full px-3 py-1.5 flex items-center gap-2 hover:bg-slate-800 text-slate-300"
+                    className="w-full px-3 py-1.5 flex items-center gap-2 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] text-slate-700 dark:text-slate-200 cursor-pointer"
                   >
                     <CheckSquare className="w-3 h-3 text-slate-400" />
                     <span>Select</span>
@@ -378,7 +378,7 @@ export function MessageBubble({
                     navigator.clipboard.writeText(message.content || "");
                     setShowMoreMenu(false);
                   }}
-                  className="w-full px-3 py-1.5 flex items-center gap-2 hover:bg-slate-800 text-slate-300"
+                  className="w-full px-3 py-1.5 flex items-center gap-2 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] text-slate-700 dark:text-slate-200 cursor-pointer"
                 >
                   <FileText className="w-3 h-3 text-slate-400" />
                   <span>Copy text</span>
@@ -388,9 +388,9 @@ export function MessageBubble({
                     onDelete(message.id, false);
                     setShowMoreMenu(false);
                   }}
-                  className="w-full px-3 py-1.5 flex items-center gap-2 hover:bg-slate-800 text-rose-300"
+                  className="w-full px-3 py-1.5 flex items-center gap-2 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] text-rose-600 dark:text-rose-300 cursor-pointer"
                 >
-                  <Trash2 className="w-3 h-3 text-rose-400" />
+                  <Trash2 className="w-3 h-3 text-rose-500 dark:text-rose-400" />
                   <span>Delete for me</span>
                 </button>
                 {isMine && (
@@ -399,7 +399,7 @@ export function MessageBubble({
                       onDelete(message.id, true);
                       setShowMoreMenu(false);
                     }}
-                    className="w-full px-3 py-1.5 flex items-center gap-2 hover:bg-slate-800 text-rose-400 font-semibold"
+                    className="w-full px-3 py-1.5 flex items-center gap-2 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] text-rose-600 dark:text-rose-400 font-semibold cursor-pointer"
                   >
                     <Trash2 className="w-3 h-3 text-rose-500" />
                     <span>Delete for all</span>

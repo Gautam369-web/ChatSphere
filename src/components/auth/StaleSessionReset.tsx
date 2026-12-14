@@ -9,8 +9,8 @@ export function StaleSessionReset({ userId }: { userId?: string }) {
   }, [userId]);
 
   return (
-    <div className="min-h-dvh flex items-center justify-center bg-white dark:bg-[#0b141a] text-sm text-slate-500">
-      Resetting session...
+    <div className="min-h-dvh flex items-center justify-center liquid-backdrop text-sm text-slate-600 dark:text-slate-300">
+      <div className="macos-glass-pill px-4 py-2 rounded-full">Resetting session...</div>
     </div>
   );
 }
