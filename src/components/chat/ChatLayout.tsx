@@ -12,7 +12,12 @@ import { ChatHeader } from "./ChatHeader";
 import { MessageList } from "./MessageList";
 import { ChatInput } from "./ChatInput";
 import { MessageItem, UserSummary } from "@/types";
-import { MessageSquare, Sparkles, X, Bell } from "lucide-react";
+import { MessageSquare, Sparkles, X, Bell, Forward, Copy, Trash2, Check, Search, Send, Users, WifiOff, RefreshCw } from "lucide-react";
+import {
+  enqueueOutboxEntry,
+  removeOutboxEntry,
+  OfflineOutboxEntry,
+} from "@/lib/utils";
 import { sounds } from "@/lib/sound";
 import { fastLogout } from "@/lib/logout";
 import {
@@ -85,6 +90,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
     markConversationAsRead,
     onlineUsers,
     typingUsers,
+    recordingUsers,
     liveNotification,
     setLiveNotification,
   } = useChatStore();
@@ -116,12 +122,20 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
   const [isDroppingFiles, setIsDroppingFiles] = useState(false);
   const [droppedBatch, setDroppedBatch] = useState<{ id: number; result: ExtractResult } | null>(null);
   const [showNotifPrompt, setShowNotifPrompt] = useState(false);
+  const [selectedMessageIds, setSelectedMessageIds] = useState<Set<string>>(() => new Set());
+  const [forwardModalMessages, setForwardModalMessages] = useState<MessageItem[] | null>(null);
+  const [forwardTargetIds, setForwardTargetIds] = useState<Set<string>>(() => new Set());
+  const [forwardSearch, setForwardSearch] = useState("");
+  const [isBrowserOnline, setIsBrowserOnline] = useState(true);
+  const [outboxCount, setOutboxCount] = useState(0);
+  const outboxFlushInFlightRef = React.useRef(false);
   const dragDepthRef = React.useRef(0);
   const lastMessageFetchRef = React.useRef<Record<string, number>>({});
 
   // Open deep-linked conversation (?c=...) when launched from an OS tray notification
   useEffect(() => {
     if (typeof window === "undefined") return;
+    setSelectedMessageIds(new Set());
     const params = new URLSearchParams(window.location.search);
     const convParam = params.get("c");
     if (convParam) {
@@ -504,7 +518,281 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
     };
   }, [activeConversationId]);
 
-  // 3. Handle Send Message (Instant WhatsApp-style delivery)
+  // Offline message outbox storage helpers & automatic retry flush
+  const outboxStorageKey = currentUser?.id ? `chatsphere_outbox_${currentUser.id}` : null;
+
+  const readOutbox = useCallback((): OfflineOutboxEntry[] => {
+    if (typeof window === "undefined" || !outboxStorageKey) return [];
+    try {
+      const raw = localStorage.getItem(outboxStorageKey);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }, [outboxStorageKey]);
+
+  const writeOutbox = useCallback(
+    (entries: OfflineOutboxEntry[]) => {
+      if (typeof window === "undefined" || !outboxStorageKey) return;
+      try {
+        if (entries.length === 0) {
+          localStorage.removeItem(outboxStorageKey);
+        } else {
+          localStorage.setItem(outboxStorageKey, JSON.stringify(entries));
+        }
+        setOutboxCount(entries.length);
+      } catch {
+        setOutboxCount(entries.length);
+      }
+    },
+    [outboxStorageKey]
+  );
+
+  const postMessagePayload = useCallback(
+    async (
+      targetConvId: string,
+      clientId: string,
+      payload: OfflineOutboxEntry["payload"],
+      replyTo?: MessageItem | null,
+      emitOnSuccess = false
+    ): Promise<"ok" | "retryable" | "fatal"> => {
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        return "retryable";
+      }
+      try {
+        const res = await fetch(`/api/conversations/${targetConvId}/messages`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          writeOutbox(removeOutboxEntry(readOutbox(), clientId));
+          updateMessage(targetConvId, clientId, {
+            id: data.message.id,
+            isOptimistic: false,
+            replyTo: data.message.replyTo || replyTo || undefined,
+          });
+          if (emitOnSuccess && data.message) {
+            const conv = useChatStore
+              .getState()
+              .conversations.find((c) => c.id === targetConvId);
+            const memberIds = conv?.members.map((m) => m.userId) || [];
+            emitSendMessage(data.message, memberIds);
+          }
+          return "ok";
+        }
+        if (res.status >= 500 || res.status === 429) {
+          return "retryable";
+        }
+        writeOutbox(removeOutboxEntry(readOutbox(), clientId));
+        updateMessage(targetConvId, clientId, { isOptimistic: false });
+        return "fatal";
+      } catch {
+        return "retryable";
+      }
+    },
+    [emitSendMessage, readOutbox, updateMessage, writeOutbox]
+  );
+
+  const flushOutbox = useCallback(async () => {
+    if (outboxFlushInFlightRef.current) return;
+    if (typeof navigator !== "undefined" && !navigator.onLine) return;
+    const queue = readOutbox();
+    setOutboxCount(queue.length);
+    if (queue.length === 0) return;
+
+    outboxFlushInFlightRef.current = true;
+    try {
+      for (const entry of queue) {
+        const outcome = await postMessagePayload(
+          entry.conversationId,
+          entry.clientId,
+          entry.payload,
+          undefined,
+          true
+        );
+        if (outcome === "retryable") {
+          break;
+        }
+      }
+    } finally {
+      outboxFlushInFlightRef.current = false;
+    }
+  }, [postMessagePayload, readOutbox]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    setIsBrowserOnline(navigator.onLine);
+
+    if (currentUser?.id) {
+      const pending = readOutbox();
+      setOutboxCount(pending.length);
+      if (pending.length > 0) {
+        const currentMessagesMap = useChatStore.getState().messages;
+        for (const entry of pending) {
+          const convMsgs = currentMessagesMap[entry.conversationId] || [];
+          if (!convMsgs.some((m) => m.id === entry.clientId)) {
+            addMessage(entry.conversationId, {
+              id: entry.clientId,
+              conversationId: entry.conversationId,
+              senderId: currentUser.id,
+              content: entry.payload.content || null,
+              type: (entry.payload.type as any) || "TEXT",
+              replyToId: entry.payload.replyToId || null,
+              mediaUrl: entry.payload.mediaUrl || null,
+              fileName: entry.payload.fileName || null,
+              fileSize: entry.payload.fileSize || null,
+              voiceDuration: entry.payload.voiceDuration || null,
+              voiceWaveform: entry.payload.voiceWaveform || null,
+              isPinned: false,
+              isStarred: false,
+              isForwarded: Boolean(entry.payload.isForwarded),
+              isOptimistic: true,
+              createdAt: entry.createdAt,
+              updatedAt: entry.createdAt,
+              sender: currentUser,
+              reactions: [],
+              status: "SENT" as any,
+            });
+          }
+        }
+        if (navigator.onLine) {
+          void flushOutbox();
+        }
+      }
+    }
+
+    const handleOnline = () => {
+      setIsBrowserOnline(true);
+      void flushOutbox();
+    };
+    const handleOffline = () => {
+      setIsBrowserOnline(false);
+    };
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+    socket?.on("connect", handleOnline);
+
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+      socket?.off("connect", handleOnline);
+    };
+  }, [addMessage, currentUser, flushOutbox, readOutbox, socket]);
+
+  // 3. Shared message sender (used by ChatInput, CallModal call logs, Forward, and Outbox retry)
+  const sendMessageToConversation = useCallback(
+    (
+      targetConvId: string,
+      payload: {
+        content?: string;
+        type?: any;
+        replyToId?: string | null;
+        replyTo?: MessageItem | null;
+        mediaUrl?: string | null;
+        fileName?: string | null;
+        fileSize?: number | null;
+        voiceDuration?: number | null;
+        voiceWaveform?: string | null;
+        isForwarded?: boolean;
+      }
+    ) => {
+      if (!targetConvId || !currentUser) return;
+
+      const latestState = useChatStore.getState();
+      const targetConv = latestState.conversations.find((c) => c.id === targetConvId);
+      const memberIds = targetConv?.members.map((m) => m.userId) || [];
+      const otherMembers = memberIds.filter((id) => id !== currentUser.id);
+      const isRecipientOnline = otherMembers.some((id) => latestState.onlineUsers.has(id));
+
+      const nowIso = new Date().toISOString();
+      const instantId = `msg_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+      const instantMessage: MessageItem = {
+        id: instantId,
+        conversationId: targetConvId,
+        senderId: currentUser.id,
+        content: payload.content || null,
+        type: payload.type || "TEXT",
+        replyToId: payload.replyToId || null,
+        replyTo: payload.replyTo || undefined,
+        mediaUrl: payload.mediaUrl || null,
+        fileName: payload.fileName || null,
+        fileSize: payload.fileSize || null,
+        voiceDuration: payload.voiceDuration || null,
+        voiceWaveform: payload.voiceWaveform || null,
+        isPinned: false,
+        isStarred: false,
+        isForwarded: Boolean(payload.isForwarded),
+        isOptimistic: true,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+        sender: currentUser,
+        reactions: [],
+        status: (isRecipientOnline ? "DELIVERED" : "SENT") as any,
+      };
+
+      // 1. Instantly render on screen & play sent chime (0ms latency!)
+      addMessage(targetConvId, instantMessage);
+      if (payload.type !== "CALL") {
+        sounds.playSent();
+      }
+
+      // 2. Push to WebSocket room when online (<15ms!)
+      if (typeof navigator === "undefined" || navigator.onLine) {
+        emitSendMessage(instantMessage, memberIds);
+      }
+
+      // 3. Persist to DB cleanly, queuing in offline outbox on network failure for auto-retry
+      const bodyPayload: OfflineOutboxEntry["payload"] = {
+        content: payload.content,
+        type: payload.type,
+        replyToId: payload.replyToId,
+        mediaUrl: payload.mediaUrl,
+        fileName: payload.fileName,
+        fileSize: payload.fileSize,
+        voiceDuration: payload.voiceDuration,
+        voiceWaveform: payload.voiceWaveform,
+        isForwarded: Boolean(payload.isForwarded),
+      };
+
+      const enqueueForRetry = () => {
+        writeOutbox(
+          enqueueOutboxEntry(readOutbox(), {
+            clientId: instantId,
+            conversationId: targetConvId,
+            payload: bodyPayload,
+            createdAt: nowIso,
+          })
+        );
+      };
+
+      const runPersist = async (attempt = 0) => {
+        if (typeof navigator !== "undefined" && !navigator.onLine) {
+          enqueueForRetry();
+          return;
+        }
+        const outcome = await postMessagePayload(
+          targetConvId,
+          instantId,
+          bodyPayload,
+          payload.replyTo,
+          false
+        );
+        if (outcome === "retryable") {
+          if (attempt === 0) {
+            setTimeout(() => void runPersist(1), 800);
+          } else {
+            enqueueForRetry();
+          }
+        }
+      };
+      void runPersist(0);
+    },
+    [currentUser, addMessage, emitSendMessage, postMessagePayload, readOutbox, writeOutbox]
+  );
+
   const handleSendMessage = (payload: {
     content?: string;
     type?: any;
@@ -514,87 +802,11 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
     fileName?: string | null;
     fileSize?: number | null;
     voiceDuration?: number | null;
+    voiceWaveform?: string | null;
+    isForwarded?: boolean;
   }) => {
-    if (!activeConversationId || !currentUser) return;
-
-    const activeConv = conversations.find((c) => c.id === activeConversationId);
-    const memberIds = activeConv?.members.map((m) => m.userId) || [];
-    const otherMembers = memberIds.filter((id) => id !== currentUser.id);
-    const isRecipientOnline = otherMembers.some((id) => onlineUsers.has(id));
-
-    const instantId = `msg_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-    const instantMessage: MessageItem = {
-      id: instantId,
-      conversationId: activeConversationId,
-      senderId: currentUser.id,
-      content: payload.content || null,
-      type: payload.type || "TEXT",
-      replyToId: payload.replyToId || null,
-      replyTo: payload.replyTo || undefined,
-      mediaUrl: payload.mediaUrl || null,
-      fileName: payload.fileName || null,
-      fileSize: payload.fileSize || null,
-      voiceDuration: payload.voiceDuration || null,
-      isPinned: false,
-      isStarred: false,
-      isOptimistic: true,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      sender: currentUser,
-      reactions: [],
-      status: (isRecipientOnline ? "DELIVERED" : "SENT") as any,
-    };
-
-    // 1. Instantly render on screen & play sent chime (0ms latency!)
-    addMessage(activeConversationId, instantMessage);
-    sounds.playSent();
-
-    // 2. Instantly push to WebSocket room without waiting for DB roundtrip (<15ms!)
-    emitSendMessage(instantMessage, memberIds);
-
-    // 3. Reliable database persistence with 1 automatic retry so messages never disappear on reload
-    const targetConvId = activeConversationId;
-    const persistPayload = JSON.stringify({
-      content: payload.content,
-      type: payload.type,
-      replyToId: payload.replyToId,
-      mediaUrl: payload.mediaUrl,
-      fileName: payload.fileName,
-      fileSize: payload.fileSize,
-      voiceDuration: payload.voiceDuration,
-    });
-
-    const persistWithRetry = async (attempt = 0) => {
-      try {
-        const res = await fetch(`/api/conversations/${targetConvId}/messages`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: persistPayload,
-        });
-        if (res.ok) {
-          const data = await res.json();
-          updateMessage(targetConvId, instantId, {
-            id: data.message.id,
-            isOptimistic: false,
-            replyTo: data.message.replyTo || payload.replyTo || undefined,
-          });
-          return;
-        }
-        if (res.status >= 500 && attempt === 0) {
-          setTimeout(() => persistWithRetry(1), 800);
-          return;
-        }
-        updateMessage(targetConvId, instantId, { isOptimistic: false });
-      } catch (err) {
-        if (attempt === 0) {
-          setTimeout(() => persistWithRetry(1), 800);
-        } else {
-          console.error("Background message persist error:", err);
-          updateMessage(targetConvId, instantId, { isOptimistic: false });
-        }
-      }
-    };
-    persistWithRetry(0);
+    if (!activeConversationId) return;
+    sendMessageToConversation(activeConversationId, payload);
   };
 
   // Load older message history cleanly via cursor pagination
@@ -742,6 +954,10 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
       console.error("Edit error:", err);
     }
   };
+
+  useEffect(() => {
+    setSelectedMessageIds(new Set());
+  }, [activeConversationId]);
 
   // 8. Delete message
   const handleDelete = async (messageId: string, everyone: boolean) => {
@@ -995,6 +1211,36 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
                   onSearchQueryChange={setChatSearchQuery}
                 />
 
+                {(!isBrowserOnline || outboxCount > 0) && (
+                  <div
+                    role="status"
+                    className={`px-3 py-1.5 text-xs font-medium flex items-center justify-between gap-2 border-b shrink-0 ${
+                      !isBrowserOnline
+                        ? "bg-amber-50 dark:bg-amber-950/40 border-amber-200/80 dark:border-amber-800/50 text-amber-800 dark:text-amber-200"
+                        : "bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200/80 dark:border-emerald-800/40 text-emerald-800 dark:text-emerald-200"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2 truncate">
+                      <WifiOff className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">
+                        {!isBrowserOnline
+                          ? `Offline — ${outboxCount > 0 ? `${outboxCount} message${outboxCount > 1 ? "s" : ""} queued to send automatically` : "messages will queue until back online"}`
+                          : `Sending ${outboxCount} queued message${outboxCount > 1 ? "s" : ""}...`}
+                      </span>
+                    </span>
+                    {isBrowserOnline && outboxCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => void flushOutbox()}
+                        className="px-2.5 py-0.5 rounded-full bg-emerald-600/15 hover:bg-emerald-600/25 text-emerald-700 dark:text-emerald-300 font-semibold flex items-center gap-1 shrink-0 cursor-pointer"
+                      >
+                        <RefreshCw className="w-3 h-3" />
+                        <span>Retry now</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+
                 <MessageList
                   conversationId={activeConversation.id}
                   messages={searchResults !== null ? searchResults : activeMessages}
@@ -1005,14 +1251,103 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
                   currentUser={currentUser}
                   isGroup={activeConversation.isGroup}
                   typingNames={Array.from(typingUsers[activeConversation.id] || [])}
+                  recordingNames={Array.from(recordingUsers[activeConversation.id] || [])}
                   onReply={(msg) => setReplyingTo(msg)}
                   onReact={handleReact}
                   onPin={handlePin}
                   onStar={handleStar}
                   onEdit={handleEdit}
                   onDelete={handleDelete}
+                  selectedMessageIds={selectedMessageIds}
+                  onToggleSelect={(msgId) => {
+                    setSelectedMessageIds((prev) => {
+                      const next = new Set(prev);
+                      if (next.has(msgId)) next.delete(msgId);
+                      else next.add(msgId);
+                      return next;
+                    });
+                  }}
+                  onForward={(msg) => {
+                    setForwardModalMessages([msg]);
+                    setForwardTargetIds(new Set());
+                    setForwardSearch("");
+                  }}
                 />
 
+                {selectedMessageIds.size > 0 ? (
+                  <div className="px-3 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] border-t border-slate-200/80 dark:border-white/10 bg-white/95 dark:bg-[#111b21]/95 backdrop-blur-xl flex items-center justify-between gap-2 shrink-0 z-20">
+                    <div className="flex items-center gap-2.5">
+                      <button
+                        type="button"
+                        aria-label="Clear selected messages"
+                        onClick={() => setSelectedMessageIds(new Set())}
+                        className="size-8 rounded-full flex items-center justify-center hover:bg-slate-200/70 dark:hover:bg-white/10 text-slate-600 dark:text-slate-300 cursor-pointer"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                      <span className="text-sm font-semibold text-slate-900 dark:text-white tabular-nums">
+                        {selectedMessageIds.size} selected
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const selected = activeMessages.filter((m) => selectedMessageIds.has(m.id));
+                          const text = selected
+                            .map((m) => m.content || "")
+                            .filter(Boolean)
+                            .join("\n");
+                          if (text) {
+                            navigator.clipboard?.writeText(text).catch(() => {});
+                          }
+                          setSelectedMessageIds(new Set());
+                        }}
+                        className="px-3 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/15 text-slate-800 dark:text-slate-200 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Copy className="w-3.5 h-3.5" />
+                        <span>Copy</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const ids = Array.from(selectedMessageIds);
+                          setSelectedMessageIds(new Set());
+                          for (const id of ids) {
+                            void handleDelete(id, false);
+                          }
+                        }}
+                        className="px-3 py-1.5 rounded-full bg-rose-50 hover:bg-rose-100 dark:bg-rose-500/15 dark:hover:bg-rose-500/25 text-rose-600 dark:text-rose-400 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Delete</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const selected = activeMessages.filter(
+                            (m) =>
+                              selectedMessageIds.has(m.id) &&
+                              !m.deletedAt &&
+                              m.type !== "CALL" &&
+                              m.type !== "SYSTEM"
+                          );
+                          if (selected.length === 0) return;
+                          setForwardModalMessages(selected);
+                          setForwardTargetIds(new Set());
+                          setForwardSearch("");
+                        }}
+                        className="px-3.5 py-1.5 rounded-full bg-[#25D366] hover:bg-[#1DAB61] text-[#042f1a] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Forward className="w-3.5 h-3.5" />
+                        <span>Forward</span>
+                      </button>
+                    </div>
+                  </div>
+                ) : (
                 <ChatInput
                   conversationId={activeConversation.id}
                   onSendMessage={handleSendMessage}
@@ -1028,9 +1363,18 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
                       activeConversation.members.map((m) => m.userId)
                     )
                   }
+                  onRecordingChange={(recording) => {
+                    const memberIds = activeConversation.members.map((m) => m.userId);
+                    if (recording) {
+                      startTyping(activeConversation.id, memberIds, "recording");
+                    } else {
+                      stopTyping(activeConversation.id, memberIds, "recording");
+                    }
+                  }}
                   droppedBatch={droppedBatch}
                   isDroppingFiles={isDroppingFiles}
                 />
+                )}
               </>
             ) : (
               <div className="flex-1 flex flex-col items-center justify-center text-center p-6 bg-slate-50 dark:bg-slate-950/70">
@@ -1074,8 +1418,159 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
         </>
       )}
 
+      {/* Forward Messages Modal */}
+      {forwardModalMessages && forwardModalMessages.length > 0 && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Forward messages"
+          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-150"
+          onClick={() => setForwardModalMessages(null)}
+        >
+          <div
+            className="w-full sm:max-w-md bg-white dark:bg-[#1f2c34] rounded-t-3xl sm:rounded-2xl border border-slate-200 dark:border-slate-700/80 shadow-2xl overflow-hidden flex flex-col max-h-[82dvh]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-4 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                  Forward {forwardModalMessages.length > 1 ? `${forwardModalMessages.length} messages` : "message"}
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Choose chats to forward to
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close forward modal"
+                onClick={() => setForwardModalMessages(null)}
+                className="size-8 rounded-full flex items-center justify-center text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-3 border-b border-slate-100 dark:border-slate-800">
+              <div className="flex items-center gap-2 rounded-full bg-slate-100 dark:bg-black/30 px-3 py-1.5">
+                <Search className="w-4 h-4 text-slate-400 shrink-0" />
+                <input
+                  type="text"
+                  value={forwardSearch}
+                  onChange={(e) => setForwardSearch(e.target.value)}
+                  placeholder="Search chats..."
+                  className="flex-1 bg-transparent text-sm text-slate-900 dark:text-white focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-2 space-y-1">
+              {conversations
+                .filter((c) => {
+                  const q = forwardSearch.trim().toLowerCase();
+                  if (!q) return true;
+                  if (c.isGroup) return (c.name || "").toLowerCase().includes(q);
+                  const other = c.members.find((m) => m.userId !== currentUser?.id)?.user;
+                  return (
+                    (other?.name || "").toLowerCase().includes(q) ||
+                    (other?.username || "").toLowerCase().includes(q)
+                  );
+                })
+                .map((c) => {
+                  const other = c.members.find((m) => m.userId !== currentUser?.id)?.user;
+                  const label = c.isGroup ? c.name || "Group Chat" : other?.name || other?.username || "Direct Chat";
+                  const avatar = c.isGroup
+                    ? c.avatar || `https://api.dicebear.com/7.x/identicon/svg?seed=${c.id}`
+                    : other?.image || `https://api.dicebear.com/7.x/initials/svg?seed=${other?.name || "U"}`;
+                  const checked = forwardTargetIds.has(c.id);
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => {
+                        setForwardTargetIds((prev) => {
+                          const next = new Set(prev);
+                          if (next.has(c.id)) next.delete(c.id);
+                          else next.add(c.id);
+                          return next;
+                        });
+                      }}
+                      className={`w-full px-3 py-2.5 rounded-xl flex items-center justify-between gap-3 transition-colors cursor-pointer ${
+                        checked ? "bg-[#25D366]/10" : "hover:bg-slate-100 dark:hover:bg-white/5"
+                      }`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="size-10 rounded-full overflow-hidden bg-slate-200 dark:bg-slate-700 shrink-0 flex items-center justify-center">
+                          {c.isGroup && !c.avatar ? (
+                            <Users className="w-4 h-4 text-[#25D366]" />
+                          ) : (
+                            <img src={avatar} alt={label} className="w-full h-full object-cover" />
+                          )}
+                        </div>
+                        <span className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                          {label}
+                        </span>
+                      </div>
+                      <span
+                        className={`size-5 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                          checked
+                            ? "bg-[#25D366] border-[#25D366] text-[#042f1a]"
+                            : "border-slate-300 dark:border-slate-600"
+                        }`}
+                      >
+                        {checked && <Check className="w-3 h-3 stroke-[3]" />}
+                      </span>
+                    </button>
+                  );
+                })}
+            </div>
+
+            <div className="p-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setForwardModalMessages(null)}
+                className="px-4 py-2 rounded-full text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={forwardTargetIds.size === 0}
+                onClick={() => {
+                  const targets = Array.from(forwardTargetIds);
+                  const msgs = forwardModalMessages;
+                  setForwardModalMessages(null);
+                  setSelectedMessageIds(new Set());
+                  for (const convId of targets) {
+                    for (const msg of msgs) {
+                      sendMessageToConversation(convId, {
+                        type: msg.type,
+                        content: msg.content || undefined,
+                        mediaUrl: msg.mediaUrl,
+                        fileName: msg.fileName,
+                        fileSize: msg.fileSize,
+                        voiceDuration: msg.voiceDuration,
+                        voiceWaveform: msg.voiceWaveform,
+                        isForwarded: true,
+                      });
+                    }
+                  }
+                }}
+                className="px-4 py-2 rounded-full bg-[#25D366] hover:bg-[#1DAB61] disabled:opacity-40 text-[#042f1a] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span>Forward ({forwardTargetIds.size})</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Modals & Dialogs */}
-      <CallModal />
+      <CallModal
+        onCallLog={(convId, payload) => {
+          sendMessageToConversation(convId, payload);
+        }}
+      />
       <NewChatModal
         isOpen={isNewChatModalOpen}
         onClose={handleCloseNewChatModal}

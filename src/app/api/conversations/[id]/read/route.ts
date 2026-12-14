@@ -23,7 +23,7 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
             userId,
           },
         },
-        data: { lastReadAt: now },
+        data: { lastReadAt: now, unreadMarked: false },
       }),
       prisma.message.findMany({
         where: {

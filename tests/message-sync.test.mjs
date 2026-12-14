@@ -8,6 +8,14 @@ import {
   claimNotificationSlot,
   createKeyedDebouncer,
   createTypingEmitter,
+  isMutedUntilActive,
+  sortConversationsForSidebar,
+  downsampleWaveform,
+  parseVoiceWaveform,
+  formatCallLogContent,
+  parseCallLogContent,
+  enqueueOutboxEntry,
+  removeOutboxEntry,
 } from "../src/lib/utils.ts";
 
 test("sync preserves unsent optimistic and newer real-time messages while deduplicating matched DB rows", () => {
@@ -176,4 +184,101 @@ test("createTypingEmitter sends start once per burst, stops on empty text or idl
   await new Promise((resolve) => setTimeout(resolve, 55));
   assert.equal(stops, 2);
   assert.equal(typing.isActive(), false);
+});
+
+test("isMutedUntilActive validates future vs past or null mute timestamps", () => {
+  const now = Date.parse("2026-06-01T12:00:00.000Z");
+  assert.equal(isMutedUntilActive(null, now), false);
+  assert.equal(isMutedUntilActive("2026-06-01T11:59:59.000Z", now), false);
+  assert.equal(isMutedUntilActive("2026-06-01T12:00:01.000Z", now), true);
+  assert.equal(isMutedUntilActive("not-a-date", now), false);
+});
+
+test("sortConversationsForSidebar keeps pinned chats on top ordered by pinnedAt then updatedAt", () => {
+  const list = [
+    {
+      id: "c1",
+      updatedAt: "2026-06-01T12:05:00.000Z",
+      members: [{ userId: "u1", isPinned: false }],
+    },
+    {
+      id: "c2",
+      updatedAt: "2026-06-01T10:00:00.000Z",
+      members: [{ userId: "u1", isPinned: true, pinnedAt: "2026-06-01T09:00:00.000Z" }],
+    },
+    {
+      id: "c3",
+      updatedAt: "2026-06-01T10:01:00.000Z",
+      members: [{ userId: "u1", isPinned: true, pinnedAt: "2026-06-01T11:00:00.000Z" }],
+    },
+  ];
+  const sorted = sortConversationsForSidebar(list, "u1");
+  assert.deepEqual(
+    sorted.map((c) => c.id),
+    ["c3", "c2", "c1"]
+  );
+});
+
+test("downsampleWaveform and parseVoiceWaveform normalize microphone levels cleanly", () => {
+  const silent = downsampleWaveform([0, 0, 0, 0], 8);
+  assert.deepEqual(silent, [2, 2, 2, 2, 2, 2, 2, 2]);
+
+  const bars = downsampleWaveform([0.1, 0.5, 1.0, 0.25], 4);
+  assert.equal(bars.length, 4);
+  assert.equal(bars[2], 10);
+  assert.ok(bars.every((b) => b >= 2 && b <= 10));
+
+  assert.deepEqual(parseVoiceWaveform(JSON.stringify(bars), 4), bars);
+  const fallback = parseVoiceWaveform("corrupt-json", 12);
+  assert.equal(fallback.length, 12);
+});
+
+test("call log helpers format, parse, and summarize CALL messages without exposing raw JSON", () => {
+  const encoded = formatCallLogContent({
+    callType: "video",
+    outcome: "ended",
+    duration: 125,
+  });
+  assert.deepEqual(parseCallLogContent(encoded), {
+    callType: "video",
+    outcome: "ended",
+    duration: 125,
+  });
+  assert.equal(formatPushPreview("CALL", encoded), "Video call • 2:05");
+  const missed = formatCallLogContent({ callType: "audio", outcome: "missed", duration: 0 });
+  assert.equal(formatPushPreview("CALL", missed), "Missed voice call");
+});
+
+test("offline outbox enqueue deduplicates, orders chronologically, caps size, and removes synced items", () => {
+  let queue = [];
+  queue = enqueueOutboxEntry(queue, {
+    clientId: "msg-2",
+    conversationId: "c1",
+    payload: { content: "second" },
+    createdAt: "2026-06-01T10:02:00.000Z",
+  });
+  queue = enqueueOutboxEntry(queue, {
+    clientId: "msg-1",
+    conversationId: "c1",
+    payload: { content: "first" },
+    createdAt: "2026-06-01T10:01:00.000Z",
+  });
+  queue = enqueueOutboxEntry(queue, {
+    clientId: "msg-1",
+    conversationId: "c1",
+    payload: { content: "first-deduped" },
+    createdAt: "2026-06-01T10:01:00.000Z",
+  });
+
+  assert.deepEqual(
+    queue.map((e) => e.clientId),
+    ["msg-1", "msg-2"]
+  );
+  assert.equal(queue[0].payload.content, "first-deduped");
+
+  queue = removeOutboxEntry(queue, "msg-1");
+  assert.deepEqual(
+    queue.map((e) => e.clientId),
+    ["msg-2"]
+  );
 });

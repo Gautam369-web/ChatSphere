@@ -24,6 +24,7 @@ export const sendMessageSchema = z.object({
   fileSize: z.number().int().nonnegative().optional().nullable(),
   voiceDuration: z.number().int().nonnegative().optional().nullable(),
   voiceWaveform: z.string().optional().nullable(),
+  isForwarded: z.boolean().optional().default(false),
 });
 
 export const editMessageSchema = z.object({

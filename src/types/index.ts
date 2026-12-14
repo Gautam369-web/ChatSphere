@@ -46,6 +46,7 @@ export interface MessageItem {
   fileSize?: number | null;
   voiceDuration?: number | null;
   voiceWaveform?: string | null;
+  isForwarded?: boolean;
   isPinned: boolean;
   isStarred?: boolean;
   editedAt?: Date | string | null;
@@ -80,6 +81,10 @@ export interface ConversationMemberItem {
   userId: string;
   role: MemberRole;
   mutedUntil?: Date | string | null;
+  isPinned?: boolean;
+  pinnedAt?: Date | string | null;
+  isArchived?: boolean;
+  unreadMarked?: boolean;
   lastReadAt: Date | string;
   joinedAt: Date | string;
   user: UserSummary;
@@ -110,6 +115,7 @@ export interface TypingIndicatorPayload {
   userId: string;
   username: string;
   isTyping: boolean;
+  mode?: "typing" | "recording";
 }
 
 export interface PresencePayload {

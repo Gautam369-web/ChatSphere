@@ -3,9 +3,10 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { motion } from "framer-motion";
-import { useChatStore } from "@/store/useChatStore";
+import { useChatStore, ActiveCallState } from "@/store/useChatStore";
 import { useSocket } from "@/hooks/useSocket";
 import { callSounds } from "@/lib/callSounds";
+import { formatCallLogContent } from "@/lib/utils";
 import {
   captureVideoFrameJpeg,
   downsampleFloat32ToInt16,
@@ -77,11 +78,20 @@ async function resolveIceConfiguration(): Promise<RTCConfiguration> {
   return getSyncIceConfiguration();
 }
 
-export function CallModal() {
+export function CallModal({
+  onCallLog,
+}: {
+  onCallLog?: (conversationId: string, payload: { type: "CALL"; content: string }) => void;
+}) {
   const { activeCall, setActiveCall } = useChatStore();
   const { acceptCall, rejectCall, endCall, sendCallSignal, requestPendingCallSignals, sendCallMediaRelay } = useSocket();
 
   const [callDuration, setCallDuration] = useState(0);
+  const callDurationRef = useRef(0);
+  callDurationRef.current = callDuration;
+  const hasLoggedCallRef = useRef(false);
+  const onCallLogRef = useRef(onCallLog);
+  onCallLogRef.current = onCallLog;
   const [isMuted, setIsMuted] = useState(false);
   const [isVideoOff, setIsVideoOff] = useState(false);
   const [isSpeakerMuted, setIsSpeakerMuted] = useState(false);
@@ -259,6 +269,24 @@ export function CallModal() {
     }
   }, [isCallActive]);
 
+  const logCallerCallOutcome = useCallback(
+    (outcome: "ended" | "missed" | "declined", snapshotCall?: ActiveCallState | null) => {
+      const call = snapshotCall || activeCallRef.current || useChatStore.getState().activeCall;
+      if (!call?.conversationId || !isCallerRef.current || hasLoggedCallRef.current) return;
+      hasLoggedCallRef.current = true;
+      const secs = outcome === "ended" ? callDurationRef.current : 0;
+      onCallLogRef.current?.(call.conversationId, {
+        type: "CALL",
+        content: formatCallLogContent({
+          callType: call.callType,
+          outcome,
+          duration: secs,
+        }),
+      });
+    },
+    []
+  );
+
   useEffect(() => {
     if (typeof window === "undefined") return;
     const onBackEndCall = () => {
@@ -270,6 +298,10 @@ export function CallModal() {
       if (current.status === "incoming") {
         rejectCall(current.caller.id);
       } else {
+        logCallerCallOutcome(
+          current.status === "connected" || callDurationRef.current > 0 ? "ended" : "missed",
+          current
+        );
         endCall(current.caller.id, current.conversationId);
       }
       cleanupMediaAndPeer();
@@ -277,11 +309,12 @@ export function CallModal() {
     };
     window.addEventListener("chatsphere:end_call_from_back", onBackEndCall);
     return () => window.removeEventListener("chatsphere:end_call_from_back", onBackEndCall);
-  }, [cleanupMediaAndPeer, endCall, rejectCall, setActiveCall]);
+  }, [cleanupMediaAndPeer, endCall, logCallerCallOutcome, rejectCall, setActiveCall]);
 
   // Audio ringtones + Outgoing 45s ring timeout + Incoming request for cached offer/candidates
   useEffect(() => {
     if (!activeCall) {
+      hasLoggedCallRef.current = false;
       cleanupMediaAndPeer();
       return;
     }
@@ -293,6 +326,7 @@ export function CallModal() {
         if (activeCallRef.current?.status === "outgoing") {
           setErrorMessage("No answer");
           callSounds.playEndTone();
+          logCallerCallOutcome("missed", activeCallRef.current);
           endCall(activeCallRef.current.caller.id, activeCallRef.current.conversationId);
           setTimeout(() => {
             cleanupMediaAndPeer();
@@ -988,12 +1022,18 @@ export function CallModal() {
     };
 
     const handleCallEnded = () => {
+      const current = activeCallRef.current || useChatStore.getState().activeCall;
+      logCallerCallOutcome(
+        current?.status === "connected" || callDurationRef.current > 0 ? "ended" : "missed",
+        current
+      );
       callSounds.playEndTone();
       cleanupMediaAndPeer();
       setActiveCall(null);
     };
 
     const handleCallRejected = () => {
+      logCallerCallOutcome("declined", activeCallRef.current);
       callSounds.playEndTone();
       setErrorMessage("Call declined");
       setTimeout(() => {
@@ -1004,6 +1044,7 @@ export function CallModal() {
 
     const handleCallUnavailable = (e: Event) => {
       const detail = (e as CustomEvent).detail || {};
+      logCallerCallOutcome("missed", activeCallRef.current);
       callSounds.playEndTone();
       setErrorMessage(detail.reason || "Recipient is currently offline.");
       setTimeout(() => {
@@ -1219,6 +1260,10 @@ export function CallModal() {
 
   const handleEndCall = () => {
     if (!activeCall) return;
+    logCallerCallOutcome(
+      activeCall.status === "connected" || callDurationRef.current > 0 ? "ended" : "missed",
+      activeCall
+    );
     callSounds.playEndTone();
     endCall(activeCall.caller.id, activeCall.conversationId);
     cleanupMediaAndPeer();

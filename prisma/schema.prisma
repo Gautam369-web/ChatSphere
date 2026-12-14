@@ -208,6 +208,10 @@ model ConversationMember {
   userId         String
   role           MemberRole   @default(MEMBER)
   mutedUntil     DateTime?
+  isPinned       Boolean      @default(false)
+  pinnedAt       DateTime?
+  isArchived     Boolean      @default(false)
+  unreadMarked   Boolean      @default(false)
   lastReadAt     DateTime     @default(now())
   joinedAt       DateTime     @default(now())
 
@@ -234,6 +238,7 @@ model Message {
   voiceWaveform  String?     // json encoded waveform levels
   isPinned       Boolean     @default(false)
   isStarred      Boolean     @default(false)
+  isForwarded    Boolean     @default(false)
   editedAt       DateTime?
   deletedAt      DateTime?   // soft delete for everyone
   deletedFor     String[]    @default([]) // array of userIds who deleted for me

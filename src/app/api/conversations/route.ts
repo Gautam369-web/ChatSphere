@@ -3,7 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { createConversationSchema } from "@/lib/validations/message";
-import { resolveMessageStatus } from "@/lib/utils";
+import { resolveMessageStatus, sortConversationsForSidebar } from "@/lib/utils";
 
 export async function GET() {
   const session = await getServerSession(authOptions);
@@ -121,15 +121,19 @@ export async function GET() {
         ...msg,
         status: resolveMessageStatus(msg, conv.members),
       }));
+      const myMember = conv.members.find((m) => m.userId === session.user.id);
+      const rawUnread = unreadCountsMap.get(conv.id) || 0;
 
       return {
         ...conv,
         messages: formattedMessages,
-        unreadCount: unreadCountsMap.get(conv.id) || 0,
+        unreadCount: Math.max(rawUnread, myMember?.unreadMarked ? 1 : 0),
       };
     });
 
-    return NextResponse.json({ conversations: formatted });
+    const sorted = sortConversationsForSidebar(formatted, session.user.id);
+
+    return NextResponse.json({ conversations: sorted });
   } catch (error: any) {
     console.error("Failed to fetch conversations:", error);
     return NextResponse.json({ error: "Failed to load chats" }, { status: 500 });

@@ -19,6 +19,7 @@ import {
   Eraser,
   Search,
   X,
+  Mic,
 } from "lucide-react";
 
 interface ChatHeaderProps {
@@ -44,6 +45,7 @@ export function ChatHeader({
     userLastSeen,
     presenceSynced,
     typingUsers,
+    recordingUsers,
     toggleInfoPanel,
     setMessages,
     syncMessages,
@@ -190,6 +192,8 @@ export function ChatHeader({
 
   const typers = typingUsers[conversation.id];
   const isTyping = typers && typers.size > 0;
+  const recorders = recordingUsers[conversation.id];
+  const isRecordingAudio = recorders && recorders.size > 0;
 
   const title = conversation.isGroup
     ? conversation.name || "Group Chat"
@@ -200,6 +204,17 @@ export function ChatHeader({
     : otherUser?.image || `https://api.dicebear.com/7.x/initials/svg?seed=${otherUser?.name || "U"}`;
 
   const getSubtitle = () => {
+    if (isRecordingAudio) {
+      const names = Array.from(recorders).join(", ");
+      return (
+        <span className="text-[#15803d] dark:text-[#25D366] font-medium flex items-center gap-1 animate-pulse">
+          <Mic className="w-3 h-3 shrink-0" aria-hidden="true" />
+          <span className="truncate">
+            {conversation.isGroup ? `${names} recording audio...` : "recording audio..."}
+          </span>
+        </span>
+      );
+    }
     if (isTyping) {
       const names = Array.from(typers).join(", ");
       return (

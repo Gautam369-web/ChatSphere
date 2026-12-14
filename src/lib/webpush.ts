@@ -1,6 +1,6 @@
 import { generateVAPIDKeys, sendNotification, setVapidDetails } from "web-push";
 import { prisma } from "@/lib/prisma";
-import { formatPushPreview } from "@/lib/utils";
+import { formatPushPreview, isMutedUntilActive } from "@/lib/utils";
 
 interface VapidConfig {
   publicKey: string;
@@ -124,6 +124,7 @@ export async function sendPushToConversationRecipients(params: {
         userId: { not: params.senderId },
       },
       select: {
+        mutedUntil: true,
         user: {
           select: {
             id: true,
@@ -141,6 +142,7 @@ export async function sendPushToConversationRecipients(params: {
   const uniqueByEndpoint = new Map<string, StoredSubscription>();
   for (const member of members) {
     if (member.user.profile?.notificationsEnabled === false) continue;
+    if (isMutedUntilActive(member.mutedUntil)) continue;
     for (const sub of member.user.pushSubscriptions) {
       uniqueByEndpoint.set(sub.endpoint, sub);
     }

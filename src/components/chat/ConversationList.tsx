@@ -2,7 +2,13 @@
 
 import React, { useState, useMemo, useRef, useEffect } from "react";
 import { useSession, signOut } from "next-auth/react";
-import { formatTime, formatDateDivider } from "@/lib/utils";
+import {
+  formatTime,
+  formatDateDivider,
+  isMutedUntilActive,
+  formatCallSummaryText,
+  parseCallLogContent,
+} from "@/lib/utils";
 import { requestAndEnableDeviceNotifications } from "@/lib/notifications";
 import { useChatStore } from "@/store/useChatStore";
 import { ConversationItem } from "@/types";
@@ -11,6 +17,7 @@ import {
   Search,
   Plus,
   Pin,
+  PinOff,
   CheckCheck,
   Check,
   VolumeX,
@@ -29,6 +36,10 @@ import {
   Mail,
   X,
   AlertTriangle,
+  Archive,
+  ArchiveRestore,
+  ChevronLeft,
+  Phone,
 } from "lucide-react";
 import { ConversationListSkeleton } from "@/components/ui/Skeleton";
 
@@ -53,17 +64,22 @@ export function ConversationList({
     setConversations,
     syncMessages,
     upsertConversation,
+    updateMyMemberPrefs,
+    setCurrentUserId,
     removeConversation,
     setActiveConversationId,
     activeConversationId,
     onlineUsers,
     presenceSynced,
     typingUsers,
+    recordingUsers,
     searchQuery,
     setSearchQuery,
   } = useChatStore();
 
   const [activeFilter, setActiveFilter] = useState<"all" | "direct" | "groups" | "unread">("all");
+  const [showArchived, setShowArchived] = useState(false);
+  const [showMuteChoices, setShowMuteChoices] = useState(false);
   const [connectInput, setConnectInput] = useState("");
   const [isConnecting, setIsConnecting] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -71,6 +87,12 @@ export function ConversationList({
   const [showDirectIdDrawer, setShowDirectIdDrawer] = useState(false);
   const [copied, setCopied] = useState(false);
   const [notifPerm, setNotifPerm] = useState<string>("granted");
+
+  useEffect(() => {
+    if (currentUserId) {
+      setCurrentUserId(currentUserId);
+    }
+  }, [currentUserId, setCurrentUserId]);
 
   useEffect(() => {
     const syncPerm = () => {
@@ -211,9 +233,26 @@ export function ConversationList({
     setTimeout(() => setCopied(false), 2000);
   };
 
+  const getMyMember = (conv: ConversationItem) =>
+    currentUserId ? conv.members.find((m) => m.userId === currentUserId) : undefined;
+
+  const archivedCount = useMemo(
+    () => conversations.filter((c) => Boolean(getMyMember(c)?.isArchived)).length,
+    [conversations, currentUserId]
+  );
+
+  useEffect(() => {
+    if (showArchived && archivedCount === 0) {
+      setShowArchived(false);
+    }
+  }, [showArchived, archivedCount]);
+
   // Filter conversations
   const filteredConversations = useMemo(() => {
     return conversations.filter((c) => {
+      const isArchived = Boolean(getMyMember(c)?.isArchived);
+      if (showArchived ? !isArchived : isArchived) return false;
+
       // Tab filter
       if (activeFilter === "direct" && c.isGroup) return false;
       if (activeFilter === "groups" && !c.isGroup) return false;
@@ -234,7 +273,7 @@ export function ConversationList({
 
       return true;
     });
-  }, [conversations, activeFilter, searchQuery, currentUserId]);
+  }, [conversations, activeFilter, showArchived, searchQuery, currentUserId]);
 
   const getConversationDetails = (conv: ConversationItem) => {
     if (conv.isGroup) {
@@ -263,6 +302,18 @@ export function ConversationList({
   };
 
   const renderLastMessagePreview = (conv: ConversationItem) => {
+    const isRecordingAudio = recordingUsers[conv.id] && recordingUsers[conv.id].size > 0;
+    if (isRecordingAudio) {
+      const recorders = Array.from(recordingUsers[conv.id]).join(", ");
+      return (
+        <span className="text-[#15803d] dark:text-[#25D366] font-medium flex items-center gap-1 animate-pulse">
+          <Mic className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <span className="truncate">
+            {conv.isGroup ? `${recorders} recording audio...` : "recording audio..."}
+          </span>
+        </span>
+      );
+    }
     const isTyping = typingUsers[conv.id] && typingUsers[conv.id].size > 0;
     if (isTyping) {
       const typers = Array.from(typingUsers[conv.id]).join(", ");
@@ -304,6 +355,21 @@ export function ConversationList({
             <Mic className="w-3.5 h-3.5 text-[#15803d] dark:text-[#25D366]" />
             <span>Voice message ({lastMsg.voiceDuration || 0}s)</span>
           </span>
+        ) : lastMsg.type === "CALL" ? (
+          (() => {
+            const callInfo = parseCallLogContent(lastMsg.content);
+            const missedOrDeclined = callInfo.outcome !== "ended";
+            return (
+              <span className="flex items-center gap-1">
+                <Phone
+                  className={`w-3.5 h-3.5 shrink-0 ${
+                    missedOrDeclined ? "text-rose-500" : "text-[#15803d] dark:text-[#25D366]"
+                  }`}
+                />
+                <span className="truncate">{formatCallSummaryText(callInfo)}</span>
+              </span>
+            );
+          })()
         ) : lastMsg.type === "FILE" ? (
           <span className="flex items-center gap-1">
             <FileText className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" />
@@ -317,7 +383,7 @@ export function ConversationList({
   };
 
   const unreadWaiting = conversations
-    .filter((c) => (c.unreadCount || 0) > 0)
+    .filter((c) => !getMyMember(c)?.isArchived && (c.unreadCount || 0) > 0)
     .map((c) => ({ conv: c, ...getConversationDetails(c) }));
 
   const onlineWaiting = conversations
@@ -581,6 +647,37 @@ export function ConversationList({
           </div>
         )}
         <InstallAppPrompt />
+        {showArchived ? (
+          <button
+            type="button"
+            onClick={() => setShowArchived(false)}
+            className="w-full px-3 py-2 rounded-2xl bg-slate-200/70 dark:bg-white/[0.06] flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-white/10 transition-colors cursor-pointer"
+          >
+            <span className="flex items-center gap-2">
+              <ChevronLeft className="w-4 h-4 text-[#15803d] dark:text-[#25D366]" aria-hidden="true" />
+              <span>Archived ({archivedCount})</span>
+            </span>
+            <span className="text-[11px] text-slate-500 dark:text-slate-400">Back to chats</span>
+          </button>
+        ) : (
+          archivedCount > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowArchived(true)}
+              className="w-full px-3 py-2.5 rounded-2xl hover:bg-white/70 dark:hover:bg-white/[0.05] flex items-center justify-between text-sm font-medium text-slate-800 dark:text-slate-200 transition-colors cursor-pointer"
+            >
+              <span className="flex items-center gap-3">
+                <span className="size-8 rounded-full bg-slate-200/80 dark:bg-white/10 flex items-center justify-center text-[#15803d] dark:text-[#25D366]">
+                  <Archive className="w-4 h-4" aria-hidden="true" />
+                </span>
+                <span>Archived</span>
+              </span>
+              <span className="text-xs font-semibold text-[#15803d] dark:text-[#25D366] tabular-nums px-1.5">
+                {archivedCount}
+              </span>
+            </button>
+          )
+        )}
         {isLoading && conversations.length === 0 ? (
           <ConversationListSkeleton count={6} />
         ) : filteredConversations.length === 0 ? (
@@ -617,6 +714,9 @@ export function ConversationList({
         ) : (
           filteredConversations.map((conv) => {
             const details = getConversationDetails(conv);
+            const myMember = getMyMember(conv);
+            const isConvPinned = Boolean(myMember?.isPinned);
+            const isConvMuted = isMutedUntilActive(myMember?.mutedUntil);
             const isSelected = activeConversationId === conv.id;
             const lastMsg = conv.messages[0];
             const unreadCount = conv.unreadCount || 0;
@@ -707,6 +807,18 @@ export function ConversationList({
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0">
+                      {isConvMuted && (
+                        <VolumeX
+                          className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 shrink-0"
+                          aria-label="Muted"
+                        />
+                      )}
+                      {isConvPinned && (
+                        <Pin
+                          className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 rotate-45 shrink-0"
+                          aria-label="Pinned"
+                        />
+                      )}
                       {/* WhatsApp Green Unread Counter Badge */}
                       {isUnread && (
                         <span className="px-2 py-0.5 bg-[#25D366] text-[#042f1a] font-bold rounded-full text-[11px] min-w-[20px] text-center shrink-0 tabular-nums">
@@ -740,7 +852,10 @@ export function ConversationList({
       {selectedConvForMenu && (
         <div
           className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex flex-col justify-end sm:justify-center sm:items-center p-0 sm:p-4 animate-in fade-in duration-200"
-          onClick={() => setSelectedConvForMenu(null)}
+          onClick={() => {
+            setSelectedConvForMenu(null);
+            setShowMuteChoices(false);
+          }}
         >
           <div
             className="w-full sm:max-w-sm bg-white dark:bg-[#1f2c34] rounded-t-3xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden animate-in slide-in-from-bottom duration-200"
@@ -772,7 +887,10 @@ export function ConversationList({
               <button
                 type="button"
                 aria-label="Close chat options"
-                onClick={() => setSelectedConvForMenu(null)}
+                onClick={() => {
+                  setSelectedConvForMenu(null);
+                  setShowMuteChoices(false);
+                }}
                 className="size-9 flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
@@ -795,46 +913,138 @@ export function ConversationList({
               </button>
 
               {/* Pin / Unpin */}
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedConvForMenu(null);
-                }}
-                className="w-full px-5 py-3 flex items-center gap-3.5 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition cursor-pointer"
-              >
-                <Pin className="w-5 h-5 text-slate-400 shrink-0" />
-                <span>Pin chat</span>
-              </button>
+              {(() => {
+                const menuMember = getMyMember(selectedConvForMenu);
+                const isMenuPinned = Boolean(menuMember?.isPinned);
+                const isMenuMuted = isMutedUntilActive(menuMember?.mutedUntil);
+                const isMenuArchived = Boolean(menuMember?.isArchived);
+                const hasUnread = (selectedConvForMenu.unreadCount || 0) > 0;
 
-              {/* Mute */}
-              <button
-                type="button"
-                onClick={() => {
+                const persistPref = async (patch: {
+                  isPinned?: boolean;
+                  isArchived?: boolean;
+                  mutedUntil?: string | null;
+                  unreadMarked?: boolean;
+                }) => {
+                  const targetConv = selectedConvForMenu;
                   setSelectedConvForMenu(null);
-                }}
-                className="w-full px-5 py-3 flex items-center gap-3.5 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition cursor-pointer"
-              >
-                <BellOff className="w-5 h-5 text-slate-400 shrink-0" />
-                <span>Mute notifications</span>
-              </button>
-
-              {/* Mark as unread */}
-              <button
-                type="button"
-                onClick={() => {
-                  if (selectedConvForMenu) {
-                    const hasUnread = (selectedConvForMenu.unreadCount || 0) > 0;
-                    upsertConversation({ ...selectedConvForMenu, unreadCount: hasUnread ? 0 : 1 });
+                  setShowMuteChoices(false);
+                  if (!currentUserId || !targetConv) return;
+                  updateMyMemberPrefs(targetConv.id, currentUserId, {
+                    ...patch,
+                    ...(patch.isPinned !== undefined
+                      ? { pinnedAt: patch.isPinned ? new Date().toISOString() : null }
+                      : {}),
+                  });
+                  try {
+                    const res = await fetch(`/api/conversations/${targetConv.id}`, {
+                      method: "PATCH",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify(patch),
+                    });
+                    if (res.ok) {
+                      const data = await res.json();
+                      if (data.member) {
+                        updateMyMemberPrefs(targetConv.id, currentUserId, {
+                          isPinned: data.member.isPinned,
+                          pinnedAt: data.member.pinnedAt,
+                          isArchived: data.member.isArchived,
+                          mutedUntil: data.member.mutedUntil,
+                          unreadMarked: data.member.unreadMarked,
+                        });
+                      }
+                    }
+                  } catch (err) {
+                    console.error("Failed to update chat preference:", err);
                   }
-                  setSelectedConvForMenu(null);
-                }}
-                className="w-full px-5 py-3 flex items-center gap-3.5 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition cursor-pointer"
-              >
-                <Mail className="w-5 h-5 text-slate-400 shrink-0" />
-                <span>
-                  {(selectedConvForMenu.unreadCount || 0) > 0 ? "Mark as read" : "Mark as unread"}
-                </span>
-              </button>
+                };
+
+                return (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => void persistPref({ isPinned: !isMenuPinned })}
+                      className="w-full px-5 py-3 flex items-center gap-3.5 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition cursor-pointer"
+                    >
+                      {isMenuPinned ? (
+                        <PinOff className="w-5 h-5 text-slate-400 shrink-0" />
+                      ) : (
+                        <Pin className="w-5 h-5 text-slate-400 shrink-0" />
+                      )}
+                      <span>{isMenuPinned ? "Unpin chat" : "Pin chat"}</span>
+                    </button>
+
+                    {/* Mute / Unmute */}
+                    {isMenuMuted ? (
+                      <button
+                        type="button"
+                        onClick={() => void persistPref({ mutedUntil: null })}
+                        className="w-full px-5 py-3 flex items-center gap-3.5 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition cursor-pointer"
+                      >
+                        <Bell className="w-5 h-5 text-[#25D366] shrink-0" />
+                        <span>Unmute notifications</span>
+                      </button>
+                    ) : (
+                      <div>
+                        <button
+                          type="button"
+                          onClick={() => setShowMuteChoices((v) => !v)}
+                          className="w-full px-5 py-3 flex items-center gap-3.5 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition cursor-pointer"
+                        >
+                          <BellOff className="w-5 h-5 text-slate-400 shrink-0" />
+                          <span>Mute notifications</span>
+                        </button>
+                        {showMuteChoices && (
+                          <div className="px-5 pb-2 flex items-center gap-2">
+                            {[
+                              { label: "8 hours", ms: 8 * 60 * 60 * 1000 },
+                              { label: "1 week", ms: 7 * 24 * 60 * 60 * 1000 },
+                              { label: "Always", ms: 10 * 365 * 24 * 60 * 60 * 1000 },
+                            ].map((opt) => (
+                              <button
+                                key={opt.label}
+                                type="button"
+                                onClick={() =>
+                                  void persistPref({
+                                    mutedUntil: new Date(Date.now() + opt.ms).toISOString(),
+                                  })
+                                }
+                                className="flex-1 py-1.5 px-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-[#25D366]/15 hover:text-[#15803d] dark:hover:text-[#25D366] text-xs font-semibold transition cursor-pointer"
+                              >
+                                {opt.label}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Mark as unread / read */}
+                    <button
+                      type="button"
+                      onClick={() => void persistPref({ unreadMarked: !hasUnread })}
+                      className="w-full px-5 py-3 flex items-center gap-3.5 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition cursor-pointer"
+                    >
+                      <Mail className="w-5 h-5 text-slate-400 shrink-0" />
+                      <span>{hasUnread ? "Mark as read" : "Mark as unread"}</span>
+                    </button>
+
+                    {/* Archive / Unarchive */}
+                    <button
+                      type="button"
+                      onClick={() => void persistPref({ isArchived: !isMenuArchived })}
+                      className="w-full px-5 py-3 flex items-center gap-3.5 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition cursor-pointer"
+                    >
+                      {isMenuArchived ? (
+                        <ArchiveRestore className="w-5 h-5 text-slate-400 shrink-0" />
+                      ) : (
+                        <Archive className="w-5 h-5 text-slate-400 shrink-0" />
+                      )}
+                      <span>{isMenuArchived ? "Unarchive chat" : "Archive chat"}</span>
+                    </button>
+                  </>
+                );
+              })()}
             </div>
           </div>
         </div>

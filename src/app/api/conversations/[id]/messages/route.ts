@@ -153,7 +153,8 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
       return NextResponse.json({ error: "Invalid message payload", details: result.error.flatten() }, { status: 400 });
     }
 
-    const { content, type, replyToId, mediaUrl, fileName, fileSize, voiceDuration, voiceWaveform } = result.data;
+    const { content, type, replyToId, mediaUrl, fileName, fileSize, voiceDuration, voiceWaveform, isForwarded } =
+      result.data;
 
     if (!content && !mediaUrl) {
       return NextResponse.json({ error: "Message must contain text or media" }, { status: 400 });
@@ -180,6 +181,7 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
         fileSize: fileSize || null,
         voiceDuration: voiceDuration || null,
         voiceWaveform: voiceWaveform || null,
+        isForwarded: Boolean(isForwarded),
         statuses: {
           create: {
             userId,
@@ -233,7 +235,7 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
             userId,
           },
         },
-        data: { lastReadAt: now },
+        data: { lastReadAt: now, unreadMarked: false },
       }),
     ]);
 
@@ -305,7 +307,7 @@ export async function DELETE(req: Request, context: { params: Promise<{ id: stri
       const deleted = await tx.message.deleteMany({ where: { conversationId } });
       await tx.conversationMember.updateMany({
         where: { conversationId },
-        data: { lastReadAt: new Date() },
+        data: { lastReadAt: new Date(), unreadMarked: false },
       });
       return deleted;
     });

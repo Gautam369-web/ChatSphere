@@ -106,8 +106,8 @@ io.on("connection", (socket) => {
     console.log(`[Socket] ${username} left conversation:${conversationId}`);
   });
 
-  // 3. Typing Indicators (deduplicated across open chat room + recipient personal rooms)
-  const relayTyping = (conversationId, memberIds, isTyping) => {
+  // 3. Typing & Recording Indicators (deduplicated across open chat room + recipient personal rooms)
+  const relayTyping = (conversationId, memberIds, isTyping, mode = "typing") => {
     if (!conversationId) return;
     if (isTyping) {
       socket.data.typingConvs.set(
@@ -130,22 +130,23 @@ io.on("connection", (socket) => {
       userId,
       username,
       isTyping,
+      mode,
     });
   };
 
-  socket.on("typing_start", ({ conversationId, memberIds }) => {
-    relayTyping(conversationId, memberIds, true);
+  socket.on("typing_start", ({ conversationId, memberIds, mode }) => {
+    relayTyping(conversationId, memberIds, true, mode === "recording" ? "recording" : "typing");
   });
 
-  socket.on("typing_stop", ({ conversationId, memberIds }) => {
-    relayTyping(conversationId, memberIds, false);
+  socket.on("typing_stop", ({ conversationId, memberIds, mode }) => {
+    relayTyping(conversationId, memberIds, false, mode === "recording" ? "recording" : "typing");
   });
 
   // 4. Send Message (broadcast to conversation & notify members)
   socket.on("send_message", (message) => {
     if (!message || !message.conversationId) return;
     if (socket.data.typingConvs.has(message.conversationId)) {
-      relayTyping(message.conversationId, message.conversationMembers, false);
+      relayTyping(message.conversationId, message.conversationMembers, false, "all");
     }
 
     // Check if another user is currently in this conversation room
@@ -556,7 +557,7 @@ io.on("connection", (socket) => {
   socket.on("disconnect", () => {
     console.log(`[Socket] User disconnected: ${username} (${userId})`);
     for (const [convId, memberIds] of socket.data.typingConvs.entries()) {
-      relayTyping(convId, memberIds, false);
+      relayTyping(convId, memberIds, false, "all");
     }
     for (const [rId, room] of instantRooms.entries()) {
       if (room.participants.has(socket.id)) {

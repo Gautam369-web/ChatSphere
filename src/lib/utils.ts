@@ -152,6 +152,9 @@ export function formatPushPreview(
   content?: string | null,
   fileName?: string | null
 ): string {
+  if (type === "CALL") {
+    return formatCallSummaryText(parseCallLogContent(content));
+  }
   const trimmed = content?.trim();
   if (trimmed && !trimmed.startsWith("Sent ") && trimmed !== "Voice note") {
     return trimmed.length > 140 ? `${trimmed.slice(0, 137)}...` : trimmed;
@@ -288,4 +291,214 @@ export function createTypingEmitter(
   };
 
   return { pulse, stop, dispose, isActive: () => active };
+}
+
+
+export function isMutedUntilActive(
+  mutedUntil?: Date | string | null,
+  nowMs = Date.now()
+): boolean {
+  if (!mutedUntil) return false;
+  const ts = mutedUntil instanceof Date ? mutedUntil.getTime() : Date.parse(mutedUntil);
+  return Number.isFinite(ts) && ts > nowMs;
+}
+
+export function sortConversationsForSidebar<
+  T extends {
+    updatedAt: Date | string;
+    members?: Array<{
+      userId: string;
+      isPinned?: boolean;
+      pinnedAt?: Date | string | null;
+    }>;
+  }
+>(conversations: T[], currentUserId?: string): T[] {
+  const toMs = (value?: Date | string | null) => {
+    if (!value) return 0;
+    const ms = value instanceof Date ? value.getTime() : Date.parse(value);
+    return Number.isFinite(ms) ? ms : 0;
+  };
+
+  return [...conversations].sort((a, b) => {
+    const aMember = currentUserId
+      ? a.members?.find((m) => m.userId === currentUserId)
+      : undefined;
+    const bMember = currentUserId
+      ? b.members?.find((m) => m.userId === currentUserId)
+      : undefined;
+
+    const aPinned = Boolean(aMember?.isPinned);
+    const bPinned = Boolean(bMember?.isPinned);
+    if (aPinned !== bPinned) return aPinned ? -1 : 1;
+
+    if (aPinned && bPinned) {
+      const diff = toMs(bMember?.pinnedAt) - toMs(aMember?.pinnedAt);
+      if (diff !== 0) return diff;
+    }
+
+    return toMs(b.updatedAt) - toMs(a.updatedAt);
+  });
+}
+
+
+export const DEFAULT_VOICE_WAVEFORM = [
+  3, 6, 4, 8, 5, 7, 4, 9, 6, 3, 7, 5, 8, 4, 6, 3, 5, 8, 4, 6, 5, 7, 4, 3,
+];
+
+export function downsampleWaveform(samples: number[], barsCount = 24): number[] {
+  const count = Math.max(4, Math.min(64, Math.floor(barsCount)));
+  const clean = Array.isArray(samples)
+    ? samples.filter((n) => typeof n === "number" && Number.isFinite(n) && n >= 0)
+    : [];
+
+  if (clean.length === 0) {
+    return Array.from({ length: count }, (_, i) => DEFAULT_VOICE_WAVEFORM[i % DEFAULT_VOICE_WAVEFORM.length]);
+  }
+
+  const buckets: number[] = [];
+  for (let i = 0; i < count; i++) {
+    const start = Math.floor((i * clean.length) / count);
+    const end = Math.max(start + 1, Math.floor(((i + 1) * clean.length) / count));
+    let peak = 0;
+    for (let j = start; j < end && j < clean.length; j++) {
+      if (clean[j] > peak) peak = clean[j];
+    }
+    buckets.push(peak);
+  }
+
+  const maxPeak = Math.max(...buckets);
+  if (maxPeak <= 0) {
+    return Array.from({ length: count }, () => 2);
+  }
+
+  return buckets.map((val) =>
+    Math.max(2, Math.min(10, Math.round(2 + (val / maxPeak) * 8)))
+  );
+}
+
+export function parseVoiceWaveform(raw?: string | null, barsCount = 20): number[] {
+  const count = Math.max(4, Math.min(64, Math.floor(barsCount)));
+  if (raw && typeof raw === "string") {
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        const nums = parsed
+          .map((v) => Number(v))
+          .filter((v) => Number.isFinite(v) && v >= 0);
+        if (nums.length > 0) {
+          if (nums.length === count) {
+            return nums.map((n) => Math.max(2, Math.min(10, Math.round(n))));
+          }
+          return downsampleWaveform(nums, count);
+        }
+      }
+    } catch {
+      // Fallback below when malformed JSON
+    }
+  }
+  return Array.from({ length: count }, (_, i) => DEFAULT_VOICE_WAVEFORM[i % DEFAULT_VOICE_WAVEFORM.length]);
+}
+
+
+export interface CallLogPayload {
+  callType: "audio" | "video";
+  outcome: "ended" | "missed" | "declined";
+  duration: number;
+}
+
+export function formatCallLogContent(payload: CallLogPayload): string {
+  return JSON.stringify({
+    kind: "CALL_LOG",
+    callType: payload.callType === "video" ? "video" : "audio",
+    outcome:
+      payload.outcome === "missed" || payload.outcome === "declined"
+        ? payload.outcome
+        : "ended",
+    duration: Math.max(0, Math.floor(Number(payload.duration) || 0)),
+  });
+}
+
+export function parseCallLogContent(raw?: string | null): CallLogPayload {
+  if (raw && typeof raw === "string") {
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object" && parsed.kind === "CALL_LOG") {
+        return {
+          callType: parsed.callType === "video" ? "video" : "audio",
+          outcome:
+            parsed.outcome === "missed" || parsed.outcome === "declined"
+              ? parsed.outcome
+              : "ended",
+          duration: Math.max(0, Math.floor(Number(parsed.duration) || 0)),
+        };
+      }
+    } catch {
+      // Fallback to string matching for plain call messages
+    }
+    const lower = raw.toLowerCase();
+    return {
+      callType: lower.includes("video") ? "video" : "audio",
+      outcome: lower.includes("missed")
+        ? "missed"
+        : lower.includes("declined")
+        ? "declined"
+        : "ended",
+      duration: 0,
+    };
+  }
+  return { callType: "audio", outcome: "ended", duration: 0 };
+}
+
+export function formatCallDurationLabel(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds));
+  const mins = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${mins}:${rem.toString().padStart(2, "0")}`;
+}
+
+export function formatCallSummaryText(payload: CallLogPayload): string {
+  const kindLabel = payload.callType === "video" ? "video call" : "voice call";
+  if (payload.outcome === "missed") return `Missed ${kindLabel}`;
+  if (payload.outcome === "declined") return `Declined ${kindLabel}`;
+  const base = payload.callType === "video" ? "Video call" : "Voice call";
+  return payload.duration > 0
+    ? `${base} • ${formatCallDurationLabel(payload.duration)}`
+    : base;
+}
+
+
+export interface OfflineOutboxEntry {
+  clientId: string;
+  conversationId: string;
+  payload: {
+    content?: string;
+    type?: string;
+    replyToId?: string | null;
+    mediaUrl?: string | null;
+    fileName?: string | null;
+    fileSize?: number | null;
+    voiceDuration?: number | null;
+    voiceWaveform?: string | null;
+    isForwarded?: boolean;
+  };
+  createdAt: string;
+}
+
+export function enqueueOutboxEntry(
+  queue: OfflineOutboxEntry[],
+  entry: OfflineOutboxEntry,
+  maxEntries = 50
+): OfflineOutboxEntry[] {
+  const deduped = queue.filter((q) => q.clientId !== entry.clientId);
+  const next = [...deduped, entry].sort(
+    (a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt)
+  );
+  return next.length > maxEntries ? next.slice(next.length - maxEntries) : next;
+}
+
+export function removeOutboxEntry(
+  queue: OfflineOutboxEntry[],
+  clientId: string
+): OfflineOutboxEntry[] {
+  return queue.filter((q) => q.clientId !== clientId);
 }

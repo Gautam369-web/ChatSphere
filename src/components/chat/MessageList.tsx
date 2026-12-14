@@ -24,6 +24,10 @@ interface MessageListProps {
   onLoadMore?: () => void;
   hasMore?: boolean;
   typingNames?: string[];
+  recordingNames?: string[];
+  selectedMessageIds?: Set<string>;
+  onToggleSelect?: (messageId: string) => void;
+  onForward?: (message: MessageItem) => void;
 }
 
 export function MessageList({
@@ -42,7 +46,12 @@ export function MessageList({
   onLoadMore,
   hasMore,
   typingNames = [],
+  recordingNames = [],
+  selectedMessageIds,
+  onToggleSelect,
+  onForward,
 }: MessageListProps) {
+  const selectionMode = Boolean(selectedMessageIds && selectedMessageIds.size > 0);
   const containerRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const [showScrollBottom, setShowScrollBottom] = useState(false);
@@ -103,10 +112,10 @@ export function MessageList({
     prevFirstMsgIdRef.current = firstId;
     prevScrollHeightRef.current = 0;
 
-    if (typingNames.length > 0 && isNearBottomRef.current) {
+    if ((typingNames.length > 0 || recordingNames.length > 0) && isNearBottomRef.current) {
       el.scrollTop = el.scrollHeight;
     }
-  }, [conversationId, messages, currentUser?.id, typingNames.length]);
+  }, [conversationId, messages, currentUser?.id, typingNames.length, recordingNames.length]);
 
   // Trigger initial bottom scroll after loading skeleton finishes
   useEffect(() => {
@@ -215,12 +224,20 @@ export function MessageList({
                   onStar={onStar}
                   onEdit={onEdit}
                   onDelete={onDelete}
+                  selectionMode={selectionMode}
+                  isSelected={Boolean(selectedMessageIds?.has(message.id))}
+                  onToggleSelect={onToggleSelect}
+                  onForward={onForward}
                 />
               </React.Fragment>
             );
           })
         )}
-        <TypingIndicatorBubble names={typingNames} showNames={isGroup} />
+        <TypingIndicatorBubble
+          names={typingNames}
+          recordingNames={recordingNames}
+          showNames={isGroup}
+        />
         <div ref={bottomRef} />
       </div>
 

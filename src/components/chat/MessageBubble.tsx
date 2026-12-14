@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useRef } from "react";
-import { formatTime } from "@/lib/utils";
+import { formatTime, parseVoiceWaveform, parseCallLogContent, formatCallDurationLabel } from "@/lib/utils";
 import { MessageItem, UserSummary } from "@/types";
 import { MediaLightbox } from "./MediaLightbox";
 import { AttachmentBadgeCard } from "./AttachmentBadgeCard";
@@ -20,6 +20,11 @@ import {
   Trash2,
   FileText,
   Volume2,
+  Phone,
+  PhoneMissed,
+  Video,
+  Forward,
+  CheckSquare,
 } from "lucide-react";
 
 interface MessageBubbleProps {
@@ -34,6 +39,10 @@ interface MessageBubbleProps {
   onStar: (messageId: string) => void;
   onEdit: (message: MessageItem) => void;
   onDelete: (messageId: string, everyone: boolean) => void;
+  selectionMode?: boolean;
+  isSelected?: boolean;
+  onToggleSelect?: (messageId: string) => void;
+  onForward?: (message: MessageItem) => void;
 }
 
 export function MessageBubble({
@@ -48,6 +57,10 @@ export function MessageBubble({
   onStar,
   onEdit,
   onDelete,
+  selectionMode = false,
+  isSelected = false,
+  onToggleSelect,
+  onForward,
 }: MessageBubbleProps) {
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
   const [audioProgress, setAudioProgress] = useState(0);
@@ -178,9 +191,16 @@ export function MessageBubble({
 
   return (
     <div
-      onMouseEnter={() => setShowActions(true)}
+      onClick={selectionMode ? () => onToggleSelect?.(message.id) : undefined}
+      onMouseEnter={() => {
+        if (!selectionMode) setShowActions(true);
+      }}
       onContextMenu={(e) => {
         e.preventDefault();
+        if (selectionMode) {
+          onToggleSelect?.(message.id);
+          return;
+        }
         setShowActions(true);
         setShowMoreMenu(true);
       }}
@@ -189,12 +209,29 @@ export function MessageBubble({
         setShowMoreMenu(false);
         setShowQuickReactions(false);
       }}
-      className={`group relative flex w-full ${
+      className={`group relative flex w-full items-center ${
         isSameSenderAsPrev ? "mt-[2px]" : "mt-2 sm:mt-2.5"
-      } px-1.5 sm:px-3 ${
+      } px-1.5 sm:px-3 py-0.5 rounded-lg transition-colors ${
+        selectionMode ? "cursor-pointer select-none" : ""
+      } ${
+        isSelected
+          ? "bg-[#25D366]/15 dark:bg-[#25D366]/15"
+          : ""
+      } ${
         isMine ? "justify-end" : "justify-start"
       }`}
     >
+      {selectionMode && (
+        <div
+          className={`mr-2.5 size-5 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors ${
+            isSelected
+              ? "bg-[#25D366] border-[#25D366] text-[#042f1a]"
+              : "border-slate-400 dark:border-slate-500 bg-transparent"
+          }`}
+        >
+          {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
+        </div>
+      )}
       {/* Sender Avatar in Group Chats (Left side) */}
       {!isMine && isGroup && (
         <div className="w-8 h-8 rounded-xl overflow-hidden bg-slate-800 shrink-0 mt-1 ring-1 ring-white/10">
@@ -210,7 +247,7 @@ export function MessageBubble({
       )}
 
       {/* Floating Action Toolbar on Hover */}
-      {showActions && !isDeleted && (
+      {showActions && !isDeleted && !selectionMode && (
         <div
           className={`absolute -top-3.5 z-20 flex items-center bg-slate-900 border border-slate-700/80 rounded-xl px-1.5 py-0.5 shadow-xl shadow-black/40 gap-0.5 ${
             isMine ? "right-2 sm:right-6" : "left-2 sm:left-12"
@@ -256,6 +293,17 @@ export function MessageBubble({
             <Reply className="w-3.5 h-3.5" />
           </button>
 
+          {/* Forward */}
+          {message.type !== "CALL" && onForward && (
+            <button
+              onClick={() => onForward(message)}
+              className="p-1 hover:bg-slate-800 text-slate-400 hover:text-white rounded-lg transition"
+              title="Forward"
+            >
+              <Forward className="w-3.5 h-3.5" />
+            </button>
+          )}
+
           {/* Pin */}
           <button
             onClick={() => onPin(message.id)}
@@ -299,6 +347,30 @@ export function MessageBubble({
                   >
                     <Edit2 className="w-3 h-3 text-indigo-400" />
                     <span>Edit</span>
+                  </button>
+                )}
+                {message.type !== "CALL" && onForward && (
+                  <button
+                    onClick={() => {
+                      onForward(message);
+                      setShowMoreMenu(false);
+                    }}
+                    className="w-full px-3 py-1.5 flex items-center gap-2 hover:bg-slate-800 text-slate-300"
+                  >
+                    <Forward className="w-3 h-3 text-[#25D366]" />
+                    <span>Forward</span>
+                  </button>
+                )}
+                {onToggleSelect && (
+                  <button
+                    onClick={() => {
+                      onToggleSelect(message.id);
+                      setShowMoreMenu(false);
+                    }}
+                    className="w-full px-3 py-1.5 flex items-center gap-2 hover:bg-slate-800 text-slate-300"
+                  >
+                    <CheckSquare className="w-3 h-3 text-slate-400" />
+                    <span>Select</span>
                   </button>
                 )}
                 <button
@@ -409,6 +481,12 @@ export function MessageBubble({
                 : `bg-white dark:bg-[#202c33] text-slate-900 dark:text-[#e9edef] border border-slate-200/80 dark:border-transparent shadow-xs ${!isSameSenderAsPrev ? "rounded-tl-sm" : ""}`
             }`}
           >
+          {message.isForwarded && !isDeleted && message.type !== "CALL" && (
+            <div className="flex items-center gap-1 text-[11px] italic opacity-75 mb-0.5 select-none">
+              <Forward className="w-3 h-3 shrink-0" aria-hidden="true" />
+              <span>Forwarded</span>
+            </div>
+          )}
           {/* Reply Quote Banner */}
           {message.replyTo && !isDeleted && (
             <div
@@ -516,27 +594,40 @@ export function MessageBubble({
                     {isPlayingAudio ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5 ml-0.5" />}
                   </button>
 
-                  <div className="flex-1 flex items-center gap-1 h-6">
-                    {[3, 6, 2, 8, 4, 7, 5, 3, 9, 4, 6, 2, 7, 5, 8, 3].map((height, idx, arr) => {
+                  <div
+                    role="slider"
+                    aria-label="Voice message waveform"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={Math.round(audioProgress)}
+                    tabIndex={0}
+                    onClick={(e) => {
+                      const audio = audioRef.current;
+                      if (!audio || !Number.isFinite(audio.duration) || audio.duration <= 0) return;
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+                      audio.currentTime = ratio * audio.duration;
+                      setAudioProgress(ratio * 100);
+                      setAudioCurrentTime(audio.currentTime);
+                    }}
+                    className="flex-1 flex items-center gap-[3px] h-7 cursor-pointer select-none"
+                  >
+                    {parseVoiceWaveform(message.voiceWaveform, 20).map((height, idx, arr) => {
                       const barPct = ((idx + 1) / arr.length) * 100;
                       const isPlayed = audioProgress >= barPct;
                       return (
-                        <span
+                        <div
                           key={idx}
-                          style={{ height: `${height * 2.5}px` }}
-                          className={`w-1 rounded-full transition-colors duration-150 ${
+                          className={`flex-1 rounded-full transition-colors ${
                             isPlayed
                               ? isMine
-                                ? "bg-[#0B5D2E] dark:bg-[#53bdeb]"
-                                : "bg-[#1DAB61] dark:bg-[#53bdeb]"
-                              : isPlayingAudio
-                              ? isMine
-                                ? "bg-emerald-900/35 dark:bg-emerald-200/70"
-                                : "bg-slate-300 dark:bg-slate-400"
+                                ? "bg-indigo-600 dark:bg-emerald-300"
+                                : "bg-[#25D366]"
                               : isMine
-                              ? "bg-emerald-900/25 dark:bg-white/40"
-                              : "bg-slate-400/70 dark:bg-slate-500"
+                              ? "bg-slate-400/50 dark:bg-white/30"
+                              : "bg-slate-400/50 dark:bg-slate-500/60"
                           }`}
+                          style={{ height: `${Math.max(20, height * 10)}%` }}
                         />
                       );
                     })}
@@ -560,6 +651,44 @@ export function MessageBubble({
                   isMine={isMine}
                 />
               )}
+
+              {/* Call History Card */}
+              {message.type === "CALL" && (() => {
+                const callInfo = parseCallLogContent(message.content);
+                const isMissed = callInfo.outcome !== "ended";
+                const label = callInfo.callType === "video" ? "Video call" : "Voice call";
+                const subLabel =
+                  callInfo.outcome === "missed"
+                    ? "Missed · No answer"
+                    : callInfo.outcome === "declined"
+                    ? "Declined"
+                    : callInfo.duration > 0
+                    ? formatCallDurationLabel(callInfo.duration)
+                    : "Ended";
+                return (
+                  <div className="flex items-center gap-3 py-1 pr-1 min-w-[175px]">
+                    <div
+                      className={`size-9 rounded-full flex items-center justify-center shrink-0 ${
+                        isMissed
+                          ? "bg-rose-500/15 text-rose-500"
+                          : "bg-[#25D366]/15 text-[#15803d] dark:text-[#25D366]"
+                      }`}
+                    >
+                      {isMissed ? (
+                        <PhoneMissed className="w-4 h-4" />
+                      ) : callInfo.callType === "video" ? (
+                        <Video className="w-4 h-4" />
+                      ) : (
+                        <Phone className="w-4 h-4" />
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[13.5px] font-semibold leading-snug">{label}</p>
+                      <p className="text-[11px] opacity-75">{subLabel}</p>
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* Text Message or Optional Custom Caption */}
               {message.content && (!message.type || message.type === "TEXT") ? (
@@ -592,6 +721,7 @@ export function MessageBubble({
                   </span>
                 </div>
               ) : (
+                message.type !== "CALL" &&
                 message.content &&
                 !message.content.startsWith("Sent ") &&
                 message.content !== "Pasted image" && (

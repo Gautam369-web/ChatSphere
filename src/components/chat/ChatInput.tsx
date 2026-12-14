@@ -3,7 +3,7 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import { useChatStore } from "@/store/useChatStore";
 import { MessageItem } from "@/types";
-import { syncTextareaHeight, createTypingEmitter } from "@/lib/utils";
+import { syncTextareaHeight, createTypingEmitter, downsampleWaveform } from "@/lib/utils";
 import { AttachmentMenu } from "./AttachmentMenu";
 import { AttachmentTray } from "./AttachmentTray";
 import {
@@ -30,9 +30,11 @@ interface ChatInputProps {
     fileName?: string | null;
     fileSize?: number | null;
     voiceDuration?: number | null;
+    voiceWaveform?: string | null;
   }) => void;
   onStartTyping: () => void;
   onStopTyping: () => void;
+  onRecordingChange?: (recording: boolean) => void;
   droppedBatch?: { id: number; result: ExtractResult } | null;
   isDroppingFiles?: boolean;
 }
@@ -42,6 +44,7 @@ export function ChatInput({
   onSendMessage,
   onStartTyping,
   onStopTyping,
+  onRecordingChange,
   droppedBatch,
   isDroppingFiles = false,
 }: ChatInputProps) {
@@ -51,14 +54,43 @@ export function ChatInput({
   const [attachmentError, setAttachmentError] = useState<string | null>(null);
   const [isRecordingVoice, setIsRecordingVoice] = useState(false);
   const [recordingSeconds, setRecordingSeconds] = useState(0);
+  const [liveWaveBars, setLiveWaveBars] = useState<number[]>([]);
 
   const { replyingTo, setReplyingTo } = useChatStore();
 
   const typingEmitterRef = useRef<ReturnType<typeof createTypingEmitter> | null>(null);
   const startTypingRef = useRef(onStartTyping);
   const stopTypingRef = useRef(onStopTyping);
+  const onRecordingChangeRef = useRef(onRecordingChange);
+  const wasRecordingRef = useRef(false);
   startTypingRef.current = onStartTyping;
   stopTypingRef.current = onStopTyping;
+  onRecordingChangeRef.current = onRecordingChange;
+
+  useEffect(() => {
+    if (isRecordingVoice) {
+      wasRecordingRef.current = true;
+      onRecordingChangeRef.current?.(true);
+      const keepAlive = setInterval(() => {
+        onRecordingChangeRef.current?.(true);
+      }, 20000);
+      return () => {
+        clearInterval(keepAlive);
+      };
+    } else if (wasRecordingRef.current) {
+      wasRecordingRef.current = false;
+      onRecordingChangeRef.current?.(false);
+    }
+  }, [isRecordingVoice]);
+
+  useEffect(() => {
+    return () => {
+      if (wasRecordingRef.current) {
+        wasRecordingRef.current = false;
+        onRecordingChangeRef.current?.(false);
+      }
+    };
+  }, [conversationId]);
 
   useEffect(() => {
     const emitter = createTypingEmitter(
@@ -78,11 +110,22 @@ export function ChatInput({
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const recordingStartRef = useRef<number>(0);
+  const audioLevelsRef = useRef<number[]>([]);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+
+  const cleanupAudioAnalyser = useCallback(() => {
+    if (audioCtxRef.current) {
+      audioCtxRef.current.close().catch(() => {});
+      audioCtxRef.current = null;
+    }
+    setLiveWaveBars([]);
+  }, []);
 
   // Cleanup active voice recording on unmount
   useEffect(() => {
     return () => {
       if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
+      cleanupAudioAnalyser();
       if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
         try {
           mediaRecorderRef.current.stop();
@@ -92,7 +135,7 @@ export function ChatInput({
         mediaStreamRef.current.getTracks().forEach((t) => t.stop());
       }
     };
-  }, []);
+  }, [cleanupAudioAnalyser]);
 
   // Auto focus input on desktop
   useEffect(() => {
@@ -233,6 +276,27 @@ export function ChatInput({
       });
       mediaStreamRef.current = stream;
       audioChunksRef.current = [];
+      audioLevelsRef.current = [];
+      cleanupAudioAnalyser();
+
+      let analyser: AnalyserNode | null = null;
+      let sampleBuffer: Uint8Array<ArrayBuffer> | null = null;
+      try {
+        const AudioCtx =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        if (AudioCtx) {
+          const ctx = new AudioCtx();
+          const source = ctx.createMediaStreamSource(stream);
+          analyser = ctx.createAnalyser();
+          analyser.fftSize = 64;
+          source.connect(analyser);
+          sampleBuffer = new Uint8Array(new ArrayBuffer(analyser.fftSize));
+          audioCtxRef.current = ctx;
+        }
+      } catch {
+        analyser = null;
+      }
 
       const mimeType =
         typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
@@ -258,7 +322,18 @@ export function ChatInput({
       if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
       timerIntervalRef.current = setInterval(() => {
         setRecordingSeconds(Math.floor((Date.now() - recordingStartRef.current) / 1000));
-      }, 250);
+        if (analyser && sampleBuffer) {
+          analyser.getByteTimeDomainData(sampleBuffer);
+          let peak = 0;
+          for (let i = 0; i < sampleBuffer.length; i++) {
+            const amp = Math.abs(sampleBuffer[i] - 128) / 128;
+            if (amp > peak) peak = amp;
+          }
+          audioLevelsRef.current.push(peak);
+          const recent = audioLevelsRef.current.slice(-14);
+          setLiveWaveBars(recent.map((v) => Math.max(2, Math.min(10, Math.round(2 + v * 14)))));
+        }
+      }, 90);
     } catch (err) {
       console.error("Microphone permission error:", err);
       setAttachmentError("Microphone access denied. Allow microphone permission to send voice notes.");
@@ -270,6 +345,10 @@ export function ChatInput({
       clearInterval(timerIntervalRef.current);
       timerIntervalRef.current = null;
     }
+
+    const capturedWaveform = downsampleWaveform(audioLevelsRef.current, 24);
+    audioLevelsRef.current = [];
+    cleanupAudioAnalyser();
 
     const durationSec = Math.max(1, Math.round((Date.now() - recordingStartRef.current) / 1000));
     const recorder = mediaRecorderRef.current;
@@ -313,6 +392,7 @@ export function ChatInput({
           fileName: `voice_${Date.now()}.${ext}`,
           fileSize: audioBlob.size,
           voiceDuration: durationSec,
+          voiceWaveform: JSON.stringify(capturedWaveform),
           replyToId: currentReply?.id || null,
           replyTo: currentReply || null,
         });
@@ -390,12 +470,21 @@ export function ChatInput({
 
       {/* Voice Recording Overlay Mode */}
       {isRecordingVoice ? (
-        <div className="flex items-center justify-between p-2 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-rose-500/40">
-          <div className="flex items-center gap-3">
-            <span className="w-3 h-3 rounded-full bg-rose-500 animate-ping" />
-            <span className="text-xs font-mono font-semibold text-rose-500 dark:text-rose-400 tabular-nums">
-              Recording Voice... {recordingSeconds}s
+        <div className="flex items-center justify-between gap-2 p-2 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-rose-500/40">
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+            <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping shrink-0" />
+            <span className="text-xs font-mono font-semibold text-rose-500 dark:text-rose-400 tabular-nums shrink-0">
+              {recordingSeconds}s
             </span>
+            <div className="flex items-center gap-[3px] h-5 flex-1 min-w-0 overflow-hidden">
+              {(liveWaveBars.length > 0 ? liveWaveBars : [3, 4, 3, 5, 3, 4]).map((bar, idx) => (
+                <span
+                  key={idx}
+                  style={{ height: `${Math.max(20, bar * 10)}%` }}
+                  className="w-1 rounded-full bg-rose-500/75 dark:bg-rose-400/80 transition-all duration-75 shrink-0"
+                />
+              ))}
+            </div>
           </div>
 
           <div className="flex items-center gap-2">

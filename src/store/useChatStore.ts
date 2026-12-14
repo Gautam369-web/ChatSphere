@@ -1,6 +1,6 @@
 import { create } from "zustand";
-import { ConversationItem, MessageItem, UserSummary } from "@/types";
-import { mergeChronologicalMessages } from "@/lib/utils";
+import { ConversationItem, ConversationMemberItem, MessageItem, UserSummary } from "@/types";
+import { mergeChronologicalMessages, sortConversationsForSidebar } from "@/lib/utils";
 
 export interface ActiveCallState {
   caller: {
@@ -16,6 +16,7 @@ export interface ActiveCallState {
 }
 
 interface ChatStore {
+  currentUserId: string | null;
   conversations: ConversationItem[];
   activeConversationId: string | null;
   messages: Record<string, MessageItem[]>; // conversationId -> messages
@@ -25,6 +26,7 @@ interface ChatStore {
   userLastSeen: Record<string, string>;
   presenceSynced: boolean;
   typingUsers: Record<string, Set<string>>; // conversationId -> Set<username>
+  recordingUsers: Record<string, Set<string>>; // conversationId -> Set<username>
   infoPanelOpen: boolean;
   replyingTo: MessageItem | null;
   activeCall: ActiveCallState | null;
@@ -48,17 +50,42 @@ interface ChatStore {
   setUserLastSeenMap: (lastSeenMap: Record<string, string>) => void;
   setUserPresence: (userId: string, isOnline: boolean, lastSeen?: string) => void;
   setUserTyping: (conversationId: string, username: string, isTyping: boolean) => void;
+  setUserRecording: (conversationId: string, username: string, isRecording: boolean) => void;
   setInfoPanelOpen: (open: boolean) => void;
   toggleInfoPanel: () => void;
   setReplyingTo: (message: MessageItem | null) => void;
   setActiveCall: (call: ActiveCallState | null) => void;
+  setCurrentUserId: (id: string | null) => void;
   setSearchQuery: (query: string) => void;
   markConversationAsRead: (conversationId: string) => void;
+  updateMyMemberPrefs: (
+    conversationId: string,
+    userId: string,
+    prefs: Partial<
+      Pick<ConversationMemberItem, "isPinned" | "pinnedAt" | "isArchived" | "mutedUntil" | "unreadMarked">
+    >
+  ) => void;
   removeConversation: (conversationId: string) => void;
   setLiveNotification: (notification: MessageItem | null) => void;
 }
 
+const toggleUserActivitySet = (
+  map: Record<string, Set<string>>,
+  conversationId: string,
+  username: string,
+  active: boolean
+): Record<string, Set<string>> => {
+  const next = new Set(map[conversationId] || []);
+  if (active) {
+    next.add(username);
+  } else {
+    next.delete(username);
+  }
+  return { ...map, [conversationId]: next };
+};
+
 export const useChatStore = create<ChatStore>((set, get) => ({
+  currentUserId: null,
   conversations: [],
   activeConversationId: null,
   messages: {},
@@ -68,32 +95,29 @@ export const useChatStore = create<ChatStore>((set, get) => ({
   userLastSeen: {},
   presenceSynced: false,
   typingUsers: {},
+  recordingUsers: {},
   infoPanelOpen: false,
   replyingTo: null,
   activeCall: null,
   searchQuery: "",
   liveNotification: null,
 
+  setCurrentUserId: (id) => set({ currentUserId: id }),
+
   setLiveNotification: (notification) => set({ liveNotification: notification }),
 
-  setConversations: (conversations) => set({ conversations }),
+  setConversations: (conversations) =>
+    set({ conversations: sortConversationsForSidebar(conversations, get().currentUserId || undefined) }),
 
   upsertConversation: (conv) =>
     set((state) => {
       const index = state.conversations.findIndex((c) => c.id === conv.id);
-      if (index >= 0) {
-        const nextConvs = [...state.conversations];
-        nextConvs[index] = { ...nextConvs[index], ...conv };
-        return {
-          conversations: nextConvs.sort(
-            (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
-          ),
-        };
-      }
+      const nextConvs =
+        index >= 0
+          ? state.conversations.map((c, idx) => (idx === index ? { ...c, ...conv } : c))
+          : [conv, ...state.conversations];
       return {
-        conversations: [conv, ...state.conversations].sort(
-          (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
-        ),
+        conversations: sortConversationsForSidebar(nextConvs, state.currentUserId || undefined),
       };
     }),
 
@@ -180,8 +204,9 @@ export const useChatStore = create<ChatStore>((set, get) => ({
           ...state.messages,
           [conversationId]: updatedMessages,
         },
-        conversations: updatedConvs.sort(
-          (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
+        conversations: sortConversationsForSidebar(
+          updatedConvs,
+          currentUserId || state.currentUserId || undefined
         ),
       };
     }),
@@ -275,21 +300,14 @@ export const useChatStore = create<ChatStore>((set, get) => ({
     }),
 
   setUserTyping: (conversationId, username, isTyping) =>
-    set((state) => {
-      const currentTyping = state.typingUsers[conversationId] || new Set();
-      const nextTyping = new Set(currentTyping);
-      if (isTyping) {
-        nextTyping.add(username);
-      } else {
-        nextTyping.delete(username);
-      }
-      return {
-        typingUsers: {
-          ...state.typingUsers,
-          [conversationId]: nextTyping,
-        },
-      };
-    }),
+    set((state) => ({
+      typingUsers: toggleUserActivitySet(state.typingUsers, conversationId, username, isTyping),
+    })),
+
+  setUserRecording: (conversationId, username, isRecording) =>
+    set((state) => ({
+      recordingUsers: toggleUserActivitySet(state.recordingUsers, conversationId, username, isRecording),
+    })),
 
   setInfoPanelOpen: (open) => set({ infoPanelOpen: open }),
   toggleInfoPanel: () => set((state) => ({ infoPanelOpen: !state.infoPanelOpen })),
@@ -299,10 +317,37 @@ export const useChatStore = create<ChatStore>((set, get) => ({
 
   markConversationAsRead: (conversationId) =>
     set((state) => {
+      const uid = state.currentUserId;
       const updatedConvs = state.conversations.map((c) =>
-        c.id === conversationId ? { ...c, unreadCount: 0 } : c
+        c.id === conversationId
+          ? {
+              ...c,
+              unreadCount: 0,
+              members: uid
+                ? c.members.map((m) => (m.userId === uid ? { ...m, unreadMarked: false } : m))
+                : c.members,
+            }
+          : c
       );
       return { conversations: updatedConvs };
+    }),
+
+  updateMyMemberPrefs: (conversationId, userId, prefs) =>
+    set((state) => {
+      const updated = state.conversations.map((c) => {
+        if (c.id !== conversationId) return c;
+        const members = c.members.map((m) => (m.userId === userId ? { ...m, ...prefs } : m));
+        let unreadCount = c.unreadCount || 0;
+        if (prefs.unreadMarked === true) {
+          unreadCount = Math.max(unreadCount, 1);
+        } else if (prefs.unreadMarked === false) {
+          unreadCount = 0;
+        }
+        return { ...c, members, unreadCount };
+      });
+      return {
+        conversations: sortConversationsForSidebar(updated, userId || state.currentUserId || undefined),
+      };
     }),
 
   removeConversation: (conversationId) =>
