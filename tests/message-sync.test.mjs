@@ -16,6 +16,7 @@ import {
   parseCallLogContent,
   enqueueOutboxEntry,
   removeOutboxEntry,
+  shouldOfferAppUpdate,
 } from "../src/lib/utils.ts";
 
 test("sync preserves unsent optimistic and newer real-time messages while deduplicating matched DB rows", () => {
@@ -280,5 +281,51 @@ test("offline outbox enqueue deduplicates, orders chronologically, caps size, an
   assert.deepEqual(
     queue.map((e) => e.clientId),
     ["msg-2"]
+  );
+});
+
+test("shouldOfferAppUpdate handles waiting SW, build mismatches, dev skips, and dismissal", () => {
+  assert.equal(
+    shouldOfferAppUpdate({ clientBuildId: "dev", serverBuildId: "abc123" }),
+    false
+  );
+  assert.equal(
+    shouldOfferAppUpdate({ clientBuildId: "abc123", serverBuildId: "abc123" }),
+    false
+  );
+  assert.equal(
+    shouldOfferAppUpdate({ clientBuildId: "abc123", serverBuildId: "def456" }),
+    true
+  );
+  assert.equal(
+    shouldOfferAppUpdate({
+      clientBuildId: "abc123",
+      serverBuildId: "def456",
+      dismissedBuildId: "def456",
+    }),
+    false
+  );
+  assert.equal(
+    shouldOfferAppUpdate({
+      clientBuildId: "abc123",
+      serverBuildId: "ghi789",
+      dismissedBuildId: "def456",
+    }),
+    true
+  );
+  assert.equal(
+    shouldOfferAppUpdate({
+      clientBuildId: "dev",
+      serverBuildId: "dev",
+      hasWaitingSw: true,
+    }),
+    true
+  );
+  assert.equal(
+    shouldOfferAppUpdate({
+      hasWaitingSw: true,
+      dismissedBuildId: "sw-waiting",
+    }),
+    false
   );
 });

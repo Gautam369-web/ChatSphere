@@ -502,3 +502,30 @@ export function removeOutboxEntry(
 ): OfflineOutboxEntry[] {
   return queue.filter((q) => q.clientId !== clientId);
 }
+
+
+export function shouldOfferAppUpdate(params: {
+  clientBuildId?: string | null;
+  serverBuildId?: string | null;
+  hasWaitingSw?: boolean;
+  dismissedBuildId?: string | null;
+}): boolean {
+  const serverId = params.serverBuildId?.trim() || "";
+  const clientId = params.clientBuildId?.trim() || "";
+  const dismissedId = params.dismissedBuildId?.trim() || "";
+
+  if (params.hasWaitingSw) {
+    const effectiveKey = serverId && serverId !== "dev" ? serverId : "sw-waiting";
+    return dismissedId !== effectiveKey;
+  }
+
+  if (!clientId || !serverId || clientId === "dev" || serverId === "dev") {
+    return false;
+  }
+
+  if (clientId === serverId) {
+    return false;
+  }
+
+  return dismissedId !== serverId;
+}

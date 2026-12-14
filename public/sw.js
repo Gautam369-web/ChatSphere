@@ -1,4 +1,4 @@
-const STATIC_ASSET_CACHE = "chatsphere-static-v4";
+const STATIC_ASSET_CACHE = "chatsphere-static-v5";
 const PRECACHE_ASSETS = [
   "/icons/logo.png",
   "/icons/badge-96x96.png",
@@ -8,13 +8,24 @@ const PRECACHE_ASSETS = [
 ];
 
 self.addEventListener("install", (event) => {
+  const isFirstInstall = !self.registration.active;
   event.waitUntil(
     caches
       .open(STATIC_ASSET_CACHE)
       .then((cache) => cache.addAll(PRECACHE_ASSETS))
       .catch(() => {})
-      .finally(() => self.skipWaiting())
+      .finally(() => {
+        if (isFirstInstall) {
+          return self.skipWaiting();
+        }
+      })
   );
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "SKIP_WAITING") {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener("activate", (event) => {

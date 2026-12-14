@@ -1,0 +1,295 @@
+"use client";
+
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { RefreshCw, Sparkles, X } from "lucide-react";
+import { registerNotificationServiceWorker } from "@/lib/notifications";
+import { shouldOfferAppUpdate } from "@/lib/utils";
+
+const DISMISSED_VERSION_KEY = "chatsphere_dismissed_update_id";
+const VERSION_CHECK_INTERVAL_MS = 5 * 60 * 1000;
+const MIN_RECHECK_GAP_MS = 60 * 1000;
+
+const CLIENT_BUILD_ID = process.env.NEXT_PUBLIC_APP_BUILD_ID || "";
+const CLIENT_VERSION = process.env.NEXT_PUBLIC_APP_VERSION || "1.0.0";
+
+export function AppUpdatePrompt() {
+  const [updateAvailable, setUpdateAvailable] = useState(false);
+  const [latestVersion, setLatestVersion] = useState<string>(CLIENT_VERSION);
+  const [latestBuildId, setLatestBuildId] = useState<string>("");
+  const [isUpdating, setIsUpdating] = useState(false);
+
+  const waitingWorkerRef = useRef<ServiceWorker | null>(null);
+  const lastCheckAtRef = useRef<number>(0);
+  const latestBuildIdRef = useRef<string>("");
+
+  const readDismissedId = (): string | null => {
+    try {
+      return typeof window !== "undefined"
+        ? sessionStorage.getItem(DISMISSED_VERSION_KEY)
+        : null;
+    } catch {
+      return null;
+    }
+  };
+
+  const evaluateUpdate = useCallback(
+    (serverBuildId?: string | null, swWaiting?: ServiceWorker | null) => {
+      if (swWaiting) {
+        waitingWorkerRef.current = swWaiting;
+      }
+      const hasWaitingSw = Boolean(swWaiting || waitingWorkerRef.current);
+      const show = shouldOfferAppUpdate({
+        clientBuildId: CLIENT_BUILD_ID,
+        serverBuildId,
+        hasWaitingSw,
+        dismissedBuildId: readDismissedId(),
+      });
+      if (show) {
+        setUpdateAvailable(true);
+      }
+    },
+    []
+  );
+
+  const checkForUpdates = useCallback(
+    async (force = false) => {
+      if (typeof window === "undefined") return;
+      if (typeof navigator !== "undefined" && !navigator.onLine) return;
+
+      const now = Date.now();
+      if (!force && now - lastCheckAtRef.current < MIN_RECHECK_GAP_MS) {
+        return;
+      }
+      lastCheckAtRef.current = now;
+
+      let fetchedBuildId: string | null = null;
+      try {
+        const res = await fetch("/api/version", { cache: "no-store" });
+        if (res.ok) {
+          const data = await res.json();
+          if (typeof data?.version === "string" && data.version) {
+            setLatestVersion(data.version);
+          }
+          if (typeof data?.buildId === "string" && data.buildId) {
+            fetchedBuildId = data.buildId;
+            latestBuildIdRef.current = data.buildId;
+            setLatestBuildId(data.buildId);
+          }
+        }
+      } catch {
+        // Ignore transient offline/network failures
+      }
+
+      if ("serviceWorker" in navigator) {
+        try {
+          const reg =
+            (await navigator.serviceWorker.getRegistration()) ||
+            (await registerNotificationServiceWorker());
+          if (reg) {
+            reg.update().catch(() => {});
+            if (reg.waiting) {
+              evaluateUpdate(fetchedBuildId, reg.waiting);
+              return;
+            }
+          }
+        } catch {
+          // Ignore SW lookup failures
+        }
+      }
+
+      evaluateUpdate(fetchedBuildId, null);
+    },
+    [evaluateUpdate]
+  );
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    let trackedReg: ServiceWorkerRegistration | null = null;
+
+    const bindServiceWorkerWatcher = async () => {
+      if (!("serviceWorker" in navigator)) return;
+      try {
+        const reg =
+          (await navigator.serviceWorker.getRegistration()) ||
+          (await registerNotificationServiceWorker());
+        if (!reg) return;
+        trackedReg = reg;
+
+        if (reg.waiting) {
+          evaluateUpdate(latestBuildIdRef.current || null, reg.waiting);
+        }
+
+        const handleUpdateFound = () => {
+          const installing = reg.installing;
+          if (!installing) return;
+          installing.addEventListener("statechange", () => {
+            if (
+              installing.state === "installed" &&
+              navigator.serviceWorker.controller
+            ) {
+              evaluateUpdate(latestBuildIdRef.current || null, installing);
+            }
+          });
+        };
+
+        reg.addEventListener("updatefound", handleUpdateFound);
+        (reg as ServiceWorkerRegistration & { __chatsphereUpdateHandler?: () => void }).__chatsphereUpdateHandler =
+          handleUpdateFound;
+      } catch {
+        // Non-blocking SW watcher
+      }
+    };
+
+    void bindServiceWorkerWatcher();
+
+    // Defer initial version check slightly so primary route hydration settles first
+    const initialTimer = window.setTimeout(() => {
+      void checkForUpdates(true);
+    }, 2000);
+
+    const intervalId = window.setInterval(() => {
+      if (!document.hidden) {
+        void checkForUpdates(false);
+      }
+    }, VERSION_CHECK_INTERVAL_MS);
+
+    const handleVisibleOrFocus = () => {
+      if (!document.hidden) {
+        void checkForUpdates(false);
+      }
+    };
+
+    window.addEventListener("focus", handleVisibleOrFocus);
+    document.addEventListener("visibilitychange", handleVisibleOrFocus);
+
+    return () => {
+      window.clearTimeout(initialTimer);
+      window.clearInterval(intervalId);
+      window.removeEventListener("focus", handleVisibleOrFocus);
+      document.removeEventListener("visibilitychange", handleVisibleOrFocus);
+      if (trackedReg) {
+        const handler = (
+          trackedReg as ServiceWorkerRegistration & {
+            __chatsphereUpdateHandler?: () => void;
+          }
+        ).__chatsphereUpdateHandler;
+        if (handler) {
+          trackedReg.removeEventListener("updatefound", handler);
+        }
+      }
+    };
+  }, [checkForUpdates, evaluateUpdate]);
+
+  const handleApplyUpdate = async () => {
+    if (isUpdating) return;
+    setIsUpdating(true);
+
+    let reloaded = false;
+    const triggerReload = () => {
+      if (reloaded) return;
+      reloaded = true;
+      window.location.reload();
+    };
+
+    try {
+      if ("caches" in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      }
+    } catch {
+      // Ignore Cache Storage errors
+    }
+
+    if ("serviceWorker" in navigator) {
+      try {
+        const reg = await navigator.serviceWorker.getRegistration();
+        if (reg) {
+          await Promise.race([
+            reg.update().catch(() => {}),
+            new Promise((resolve) => window.setTimeout(resolve, 700)),
+          ]);
+        }
+        const waiting = waitingWorkerRef.current || reg?.waiting;
+        if (waiting) {
+          navigator.serviceWorker.addEventListener("controllerchange", triggerReload, {
+            once: true,
+          });
+          waiting.postMessage({ type: "SKIP_WAITING" });
+          window.setTimeout(triggerReload, 900);
+          return;
+        }
+      } catch {
+        // Fall through to standard reload
+      }
+    }
+
+    triggerReload();
+  };
+
+  const handleDismiss = () => {
+    const key =
+      latestBuildId && latestBuildId !== "dev" ? latestBuildId : "sw-waiting";
+    try {
+      sessionStorage.setItem(DISMISSED_VERSION_KEY, key);
+    } catch {}
+    setUpdateAvailable(false);
+  };
+
+  if (!updateAvailable) return null;
+
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="fixed top-[max(0.75rem,env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-[120] w-[calc(100%-1.5rem)] max-w-md animate-in slide-in-from-top-3 fade-in duration-200"
+    >
+      <div className="rounded-2xl bg-white/95 dark:bg-[#1f2c34]/95 backdrop-blur-xl border border-slate-200/90 dark:border-white/15 shadow-2xl shadow-black/20 p-3 flex items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="size-9 rounded-xl bg-[#25D366]/15 text-[#15803d] dark:text-[#25D366] flex items-center justify-center shrink-0">
+            <Sparkles className="w-4 h-4" aria-hidden="true" />
+          </div>
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5">
+              <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate">
+                New version available
+              </p>
+              {latestVersion && (
+                <span className="px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-white/10 text-[10px] font-mono text-slate-600 dark:text-slate-300 shrink-0">
+                  v{latestVersion}
+                </span>
+              )}
+            </div>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+              Update now to get the latest improvements
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            disabled={isUpdating}
+            onClick={() => void handleApplyUpdate()}
+            className="min-h-[34px] px-3 py-1.5 rounded-full bg-[#25D366] hover:bg-[#1DAB61] active:scale-95 disabled:opacity-60 text-[#042f1a] text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+          >
+            <RefreshCw
+              className={`w-3.5 h-3.5 ${isUpdating ? "animate-spin" : ""}`}
+              aria-hidden="true"
+            />
+            <span>{isUpdating ? "Updating..." : "Update"}</span>
+          </button>
+
+          <button
+            type="button"
+            aria-label="Dismiss update notification"
+            onClick={handleDismiss}
+            className="size-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
