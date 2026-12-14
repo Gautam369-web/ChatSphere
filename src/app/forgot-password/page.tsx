@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { MessageSquare, Mail, ArrowRight, ArrowLeft, CheckCircle, AlertCircle } from "lucide-react";
+import { AdaptiveGlassCard } from "@/components/ui/AdaptiveGlass";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
@@ -42,14 +43,17 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <div className="min-h-dvh w-full flex items-center justify-center p-4 bg-slate-50 dark:bg-slate-950">
+    <div className="relative isolate min-h-dvh w-full flex items-center justify-center p-4 overflow-hidden">
+      <div className="liquid-backdrop">
+        <div className="liquid-backdrop-grid" />
+      </div>
       <motion.div
         initial={{ opacity: 0, scale: 0.97 }}
         animate={{ opacity: 1, scale: 1 }}
         transition={{ duration: 0.18 }}
-        className="w-full max-w-md"
+        className="w-full max-w-md relative z-10"
       >
-        <div className="bg-white dark:bg-slate-900 p-6 sm:p-8 rounded-3xl shadow-xl border border-slate-200/90 dark:border-slate-800">
+        <AdaptiveGlassCard tint={0.34} blur={2.5} className="p-6 sm:p-8 rounded-3xl">
           <div className="text-center mb-6">
             <img
               src="/icons/logo.png"
@@ -133,7 +137,7 @@ export default function ForgotPasswordPage() {
               <span>Back to Login</span>
             </Link>
           </div>
-        </div>
+        </AdaptiveGlassCard>
       </motion.div>
     </div>
   );

@@ -6,6 +6,7 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { MessageSquare, Lock, ArrowRight, ArrowLeft, CheckCircle, AlertCircle } from "lucide-react";
 import { AuthFormSkeleton } from "@/components/ui/Skeleton";
+import { AdaptiveGlassCard } from "@/components/ui/AdaptiveGlass";
 
 function ResetPasswordForm() {
   const searchParams = useSearchParams();
@@ -59,7 +60,7 @@ function ResetPasswordForm() {
   };
 
   return (
-    <div className="bg-white dark:bg-slate-900 p-6 sm:p-8 rounded-3xl shadow-xl border border-slate-200/90 dark:border-slate-800">
+    <AdaptiveGlassCard tint={0.34} blur={2.5} className="p-6 sm:p-8 rounded-3xl">
       <div className="text-center mb-6">
         <img
           src="/icons/logo.png"
@@ -148,17 +149,20 @@ function ResetPasswordForm() {
           <span>Back to Login</span>
         </Link>
       </div>
-    </div>
+    </AdaptiveGlassCard>
   );
 }
 
 export default function ResetPasswordPage() {
   return (
-    <div className="min-h-dvh w-full flex items-center justify-center p-4 bg-slate-50 dark:bg-slate-950">
+    <div className="relative isolate min-h-dvh w-full flex items-center justify-center p-4 overflow-hidden">
+      <div className="liquid-backdrop">
+        <div className="liquid-backdrop-grid" />
+      </div>
       <motion.div
         initial={{ opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
-        className="w-full max-w-md"
+        className="w-full max-w-md relative z-10"
       >
         <Suspense fallback={<AuthFormSkeleton />}>
           <ResetPasswordForm />

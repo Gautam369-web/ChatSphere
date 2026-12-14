@@ -71,9 +71,12 @@ function startCapabilityWatchers() {
     const batteryCharging = batteryRef ? batteryRef.charging : null;
 
     const isDesktopWide = window.innerWidth >= 768;
+    const hasFinePointer =
+      window.matchMedia("(pointer: fine)").matches ||
+      window.matchMedia("(any-pointer: fine)").matches;
     const profile = resolveAdaptiveGlassProfile({
       isDesktopWide,
-      hasFinePointer: window.matchMedia("(pointer: fine)").matches,
+      hasFinePointer,
       reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
       saveData,
       deviceMemoryGb: memoryGb,

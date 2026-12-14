@@ -98,7 +98,7 @@ export function InfoPanel({
   const pinnedMessages = conversation.pinnedMessages || [];
 
   return (
-    <aside className="w-full lg:w-88 h-full bg-white dark:bg-[#111b21] border-l border-slate-200 dark:border-slate-800/60 flex flex-col z-20 shrink-0 transition-colors duration-200">
+    <aside className="w-full lg:w-88 h-full glass-panel rounded-none border-l border-slate-200/70 dark:border-white/10 flex flex-col z-20 shrink-0 transition-colors duration-200">
       {/* Header */}
       <div className="h-16 px-4 border-b border-slate-200 dark:border-slate-800/60 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-3">
