@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { io, Socket } from "socket.io-client";
-import { formatTime, syncTextareaHeight, formatPushPreview, createTypingEmitter } from "@/lib/utils";
+import { formatTime, syncTextareaHeight, formatPushPreview, createTypingEmitter, mergeMonotonicStatus } from "@/lib/utils";
 import { useMobileViewport } from "@/hooks/useMobileViewport";
 import { showDeviceNotification, registerNotificationServiceWorker } from "@/lib/notifications";
 import { sounds } from "@/lib/sound";
@@ -12,6 +12,7 @@ import { MessageListSkeleton, Skeleton } from "@/components/ui/Skeleton";
 import { AttachmentMenu } from "./AttachmentMenu";
 import { AttachmentTray } from "./AttachmentTray";
 import { AttachmentBadgeCard } from "./AttachmentBadgeCard";
+import { UploadProgressBar } from "./UploadProgressBar";
 import { DropzoneOverlay } from "./DropzoneOverlay";
 import { MediaLightbox } from "./MediaLightbox";
 import { TypingIndicatorBubble } from "./TypingIndicatorBubble";
@@ -32,8 +33,10 @@ import {
 } from "@/components/ui/AdaptiveGlass";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
 import {
+  AttachmentPrepProgress,
   extractAttachmentsFromDataTransfer,
   ExtractResult,
+  getSendingProgressLabel,
   PreparedAttachment,
   prepareSelectedFiles,
 } from "@/lib/fileSharing";
@@ -57,6 +60,7 @@ import {
   Play,
   Pause,
   CheckCheck,
+  Clock,
   Sparkles,
   LogIn,
   AlertCircle,
@@ -86,8 +90,22 @@ interface InstantMessage {
     content: string | null;
     type: string;
   } | null;
-  status?: "SENT" | "SEEN";
+  status?: "SENDING" | "SENT" | "DELIVERED" | "SEEN";
+  uploadProgress?: number;
   createdAt: string;
+}
+
+function InstantStatusTick({ status }: { status?: "SENDING" | "SENT" | "DELIVERED" | "SEEN" }) {
+  if (status === "SENDING") {
+    return <Clock className="w-3 h-3 text-emerald-100/80 dark:text-[#8696a0] animate-spin" />;
+  }
+  if (status === "SEEN") {
+    return <CheckCheck className="w-3.5 h-3.5 text-cyan-300 dark:text-[#53bdeb]" />;
+  }
+  if (status === "DELIVERED") {
+    return <CheckCheck className="w-3.5 h-3.5 text-emerald-100/80 dark:text-[#8696a0]" />;
+  }
+  return <Check className="w-3.5 h-3.5 text-emerald-100/80 dark:text-[#8696a0]" />;
 }
 
 interface InstantChatClientProps {
@@ -144,6 +162,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
   const [text, setText] = useState("");
   const [stagedAttachments, setStagedAttachments] = useState<PreparedAttachment[]>([]);
   const [isProcessingFiles, setIsProcessingFiles] = useState(false);
+  const [prepProgress, setPrepProgress] = useState<AttachmentPrepProgress | null>(null);
   const [attachmentError, setAttachmentError] = useState<string | null>(null);
   const [isDragOver, setIsDragOver] = useState(false);
   const [lightboxMedia, setLightboxMedia] = useState<InstantMessage | null>(null);
@@ -159,7 +178,10 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
   const mobileViewport = useMobileViewport();
 
   useEffect(() => {
-    syncTextareaHeight(instantTextareaRef.current);
+    const rafId = requestAnimationFrame(() => {
+      syncTextareaHeight(instantTextareaRef.current);
+    });
+    return () => cancelAnimationFrame(rafId);
   }, [text, activeRoomId]);
   const dragDepthRef = useRef(0);
   const typingEmitterRef = useRef<ReturnType<typeof createTypingEmitter> | null>(null);
@@ -212,7 +234,8 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
       reconnectionDelay: 1000,
       reconnectionDelayMax: 5000,
       timeout: 20000,
-      transports: ["polling", "websocket"],
+      transports: ["websocket", "polling"],
+      tryAllTransports: true,
     });
 
     socketRef.current = sock;
@@ -257,10 +280,23 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
       setIsAdmin(!!adminFlag);
       setAdminName(hostName || "Admin");
       setParticipants(parts || []);
-      setMessages(history || []);
+      const historyList: InstantMessage[] = history || [];
+      setMessages(historyList);
       if (typeof window !== "undefined") {
         sessionStorage.setItem("chatsphere_instant_active_room", roomId);
         window.history.replaceState(null, "", `/instant/${roomId}`);
+      }
+      const unseenIds = historyList
+        .filter((m) => m.senderId !== guestId && m.status !== "SEEN")
+        .map((m) => m.id);
+      if (unseenIds.length > 0) {
+        if (typeof document !== "undefined" && !document.hidden) {
+          sock.emit("instant_messages_read", { roomId, messageIds: unseenIds });
+        } else {
+          for (const id of unseenIds) {
+            sock.emit("instant_message_delivered", { roomId, messageId: id });
+          }
+        }
       }
     });
 
@@ -276,13 +312,29 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
 
     sock.on("instant_receive_message", ({ message }: { message: InstantMessage }) => {
       setMessages((prev) => {
-        if (prev.some((m) => m.id === message.id)) return prev;
+        const idx = prev.findIndex((m) => m.id === message.id);
+        if (idx >= 0) {
+          const next = [...prev];
+          next[idx] = {
+            ...prev[idx],
+            status: mergeMonotonicStatus(prev[idx].status, message.status),
+            uploadProgress: undefined,
+          };
+          return next;
+        }
         return [...prev, message];
       });
       if (message.senderId !== guestId) {
         sounds.playReceived();
+        const roomCode = activeRoomIdRef.current;
+        if (roomCode) {
+          if (typeof document !== "undefined" && !document.hidden) {
+            sock.emit("instant_messages_read", { roomId: roomCode, messageIds: [message.id] });
+          } else {
+            sock.emit("instant_message_delivered", { roomId: roomCode, messageId: message.id });
+          }
+        }
         if (typeof document !== "undefined" && document.hidden) {
-          const roomCode = activeRoomIdRef.current;
           showDeviceNotification({
             title: message.senderName || "Instant Room",
             body: formatPushPreview(message.type, message.content, message.fileName),
@@ -293,6 +345,36 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
         }
       }
     });
+
+    sock.on("instant_message_status_update", ({ messageId, status }: { messageId: string; status: "SENT" | "DELIVERED" | "SEEN" }) => {
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === messageId ? { ...m, status: mergeMonotonicStatus(m.status, status) } : m
+        )
+      );
+    });
+
+    sock.on("instant_messages_seen", ({ readerId, messageIds }: { readerId: string; messageIds?: string[] }) => {
+      const idSet = messageIds && messageIds.length > 0 ? new Set(messageIds) : null;
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.senderId !== readerId && (!idSet || idSet.has(m.id))
+            ? { ...m, status: "SEEN" }
+            : m
+        )
+      );
+    });
+
+    const handleVisibilityOrFocus = () => {
+      const roomCode = activeRoomIdRef.current;
+      if (roomCode && typeof document !== "undefined" && !document.hidden) {
+        sock.emit("instant_messages_read", { roomId: roomCode });
+      }
+    };
+    if (typeof window !== "undefined") {
+      window.addEventListener("focus", handleVisibilityOrFocus);
+      document.addEventListener("visibilitychange", handleVisibilityOrFocus);
+    }
 
     sock.on("instant_user_typing", ({ userId, name, isTyping }) => {
       setTypers((prev) => {
@@ -333,6 +415,10 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
     });
 
     return () => {
+      if (typeof window !== "undefined") {
+        window.removeEventListener("focus", handleVisibilityOrFocus);
+        document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
+      }
       sock.disconnect();
       socketRef.current = null;
     };
@@ -392,20 +478,67 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
   const sendMessagePayload = useCallback(
     (payload: Omit<InstantMessage, "id" | "senderId" | "senderName" | "createdAt">) => {
       if (!activeRoomId || !socketRef.current) return;
+      const isMedia = payload.type !== "TEXT" && Boolean(payload.mediaUrl);
+      const id = `imsg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
       const msg: InstantMessage = {
-        id: `imsg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        id,
         senderId: guestId,
         senderName: displayName.trim() || (isAdmin ? "Admin" : "Guest"),
         senderRole: isAdmin ? "Admin" : "Guest",
         senderRoomId: activeRoomId,
         createdAt: new Date().toISOString(),
         ...payload,
+        status: isMedia ? "SENDING" : "SENT",
+        ...(isMedia ? { uploadProgress: 12 } : {}),
       };
       sounds.playSent();
-      socketRef.current.emit("instant_send_message", {
-        roomId: activeRoomId,
-        message: msg,
-      });
+      setMessages((prev) => (prev.some((m) => m.id === id) ? prev : [...prev, msg]));
+
+      let progressTimer: ReturnType<typeof setInterval> | null = null;
+      let progressTicks = 0;
+      if (isMedia) {
+        progressTimer = setInterval(() => {
+          progressTicks += 1;
+          if (progressTicks > 40 && progressTimer) {
+            clearInterval(progressTimer);
+            progressTimer = null;
+            return;
+          }
+          setMessages((prev) => {
+            const target = prev.find((m) => m.id === id);
+            if (!target || typeof target.uploadProgress !== "number") {
+              if (progressTimer) clearInterval(progressTimer);
+              return prev;
+            }
+            const nextPct = Math.min(88, target.uploadProgress + 14);
+            if (nextPct === target.uploadProgress) return prev;
+            return prev.map((m) => (m.id === id ? { ...m, uploadProgress: nextPct } : m));
+          });
+        }, 160);
+      }
+
+      const { uploadProgress: _u, ...wireMessage } = msg;
+      socketRef.current.emit(
+        "instant_send_message",
+        {
+          roomId: activeRoomId,
+          message: { ...wireMessage, status: "SENT" },
+        },
+        () => {
+          if (progressTimer) clearInterval(progressTimer);
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === id
+                ? {
+                    ...m,
+                    status: mergeMonotonicStatus(m.status, "SENT"),
+                    uploadProgress: undefined,
+                  }
+                : m
+            )
+          );
+        }
+      );
     },
     [activeRoomId, guestId, displayName, isAdmin]
   );
@@ -526,9 +659,10 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
               type: f.type || "image/png",
             })
       );
-      const res = await prepareSelectedFiles(normalized);
+      const res = await prepareSelectedFiles(normalized, setPrepProgress);
       handleAttachmentsResult(res);
     } finally {
+      setPrepProgress(null);
       setIsProcessingFiles(false);
     }
   };
@@ -564,9 +698,10 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
 
     setIsProcessingFiles(true);
     try {
-      const result = await extractAttachmentsFromDataTransfer(e.dataTransfer);
+      const result = await extractAttachmentsFromDataTransfer(e.dataTransfer, setPrepProgress);
       handleAttachmentsResult(result);
     } finally {
+      setPrepProgress(null);
       setIsProcessingFiles(false);
     }
   };
@@ -1284,6 +1419,16 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
                         </p>
                       )}
 
+                    {msg.type !== "TEXT" &&
+                      isMine &&
+                      typeof msg.uploadProgress === "number" && (
+                        <UploadProgressBar
+                          percent={msg.uploadProgress}
+                          label={getSendingProgressLabel(msg.type, msg.content, msg.fileName)}
+                          fileSize={msg.fileSize}
+                        />
+                      )}
+
                     {msg.type !== "TEXT" && (
                       <div
                         className={`flex items-center justify-end gap-0.5 text-[10px] leading-none mt-1 ${
@@ -1291,7 +1436,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
                         }`}
                       >
                         <span>{formatTime(msg.createdAt)}</span>
-                        {isMine && <CheckCheck className="w-3.5 h-3.5 text-cyan-300 dark:text-[#53bdeb]" />}
+                        {isMine && <InstantStatusTick status={msg.status} />}
                       </div>
                     )}
 
@@ -1328,7 +1473,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
 
                     {msg.content && msg.type === "TEXT" && (
                       <div className="flex flex-wrap items-baseline justify-end gap-x-2 gap-y-0.5">
-                        <span className="text-[13.5px] leading-[17.5px] break-words flex-1 min-w-fit text-left">
+                        <span className="text-[13.5px] leading-[17.5px] whitespace-pre-wrap break-words [overflow-wrap:anywhere] flex-1 min-w-fit text-left">
                           {msg.content}
                         </span>
                         <span
@@ -1337,7 +1482,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
                           }`}
                         >
                           <span>{formatTime(msg.createdAt)}</span>
-                          {isMine && <CheckCheck className="w-3.5 h-3.5 text-cyan-300 dark:text-[#53bdeb]" />}
+                          {isMine && <InstantStatusTick status={msg.status} />}
                         </span>
                       </div>
                     )}
@@ -1388,6 +1533,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
         <AttachmentTray
           attachments={stagedAttachments}
           isProcessing={isProcessingFiles}
+          progress={prepProgress}
           onRemove={(id) =>
             setStagedAttachments((prev) => prev.filter((item) => item.id !== id))
           }
@@ -1424,6 +1570,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
             <AttachmentMenu
               onAttachmentsReady={handleAttachmentsResult}
               onProcessingChange={setIsProcessingFiles}
+              onProgress={setPrepProgress}
               buttonClassName="min-h-[38px] min-w-[38px]"
             />
 

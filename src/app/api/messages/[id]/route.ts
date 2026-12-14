@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
-import sanitizeHtml from "sanitize-html";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { sanitizeMessageText } from "@/lib/sanitize";
 import { editMessageSchema } from "@/lib/validations/message";
 
 export async function PATCH(req: Request, context: { params: Promise<{ id: string }> }) {
@@ -35,10 +35,7 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
       return NextResponse.json({ error: "Invalid content", details: result.error.flatten() }, { status: 400 });
     }
 
-    const sanitized = sanitizeHtml(result.data.content, {
-      allowedTags: [],
-      allowedAttributes: {},
-    });
+    const sanitized = sanitizeMessageText(result.data.content);
 
     const updated = await prisma.message.update({
       where: { id: messageId },
@@ -52,17 +49,15 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
             id: true,
             name: true,
             username: true,
-            email: true,
             image: true,
-            bio: true,
-            statusMessage: true,
             role: true,
-            isOnline: true,
-            lastSeen: true,
           },
         },
         replyTo: {
-          include: {
+          select: {
+            id: true,
+            type: true,
+            content: true,
             sender: {
               select: { id: true, name: true, username: true },
             },
@@ -70,7 +65,9 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
         },
         reactions: true,
         attachments: true,
-        statuses: true,
+        statuses: {
+          select: { userId: true, status: true },
+        },
       },
     });
 

@@ -34,7 +34,7 @@ export async function GET() {
     { version, buildId },
     {
       headers: {
-        "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+        "Cache-Control": "public, max-age=0, s-maxage=300, stale-while-revalidate=60",
       },
     }
   );

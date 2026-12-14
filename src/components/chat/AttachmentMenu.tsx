@@ -11,6 +11,7 @@ import {
   Paperclip,
 } from "lucide-react";
 import {
+  AttachmentPrepProgress,
   ExtractResult,
   prepareSelectedFiles,
   prepareSelectedFolderInput,
@@ -29,6 +30,7 @@ import {
 interface AttachmentMenuProps {
   onAttachmentsReady: (result: ExtractResult) => void;
   onProcessingChange?: (processing: boolean) => void;
+  onProgress?: (progress: AttachmentPrepProgress | null) => void;
   direction?: "up" | "down";
   buttonClassName?: string;
 }
@@ -37,6 +39,7 @@ interface AttachmentMenuProps {
 export function AttachmentMenu({
   onAttachmentsReady,
   onProcessingChange,
+  onProgress,
   direction = "up",
   buttonClassName = "",
 }: AttachmentMenuProps) {
@@ -51,9 +54,10 @@ export function AttachmentMenu({
     if (!files || files.length === 0) return;
     onProcessingChange?.(true);
     try {
-      const result = await prepareSelectedFiles(files);
+      const result = await prepareSelectedFiles(files, onProgress);
       onAttachmentsReady(result);
     } finally {
+      onProgress?.(null);
       onProcessingChange?.(false);
       e.target.value = "";
     }
@@ -64,9 +68,10 @@ export function AttachmentMenu({
     if (!files || files.length === 0) return;
     onProcessingChange?.(true);
     try {
-      const result = await prepareSelectedFolderInput(files);
+      const result = await prepareSelectedFolderInput(files, onProgress);
       onAttachmentsReady(result);
     } finally {
+      onProgress?.(null);
       onProcessingChange?.(false);
       e.target.value = "";
     }

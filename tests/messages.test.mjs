@@ -1,7 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import sanitizeHtml from "sanitize-html";
-import { sendMessageSchema, editMessageSchema } from "../src/lib/validations/message.ts";
+import { sendMessageSchema, editMessageSchema, MAX_TEXT_MESSAGE_LENGTH } from "../src/lib/validations/message.ts";
+import { sanitizeMessageText } from "../src/lib/sanitize.ts";
+import { createMessageId } from "../src/lib/utils.ts";
+import { signPushAckToken, verifyPushAckToken } from "../src/lib/pushAck.ts";
 
 test("Messages - XSS sanitization strips dangerous tags and scripts", () => {
   const maliciousInput = "<script>alert('xss')</script>Hello <b>World</b><img src=x onerror=alert(1)>";
@@ -69,4 +72,35 @@ test("Messages - Edit message requires non-empty content", () => {
     content: "",
   });
   assert.equal(empty.success, false);
+});
+
+test("Messages - Large text payloads up to limit and canonical client ID validation", () => {
+  const largeText = "Hello ChatSphere! ".repeat(800); // ~14,400 chars (> old 4000 limit)
+  const generatedId = createMessageId();
+  const parsedLarge = sendMessageSchema.safeParse({
+    id: generatedId,
+    content: largeText,
+    type: "TEXT",
+  });
+  assert.equal(parsedLarge.success, true);
+
+  const oversized = sendMessageSchema.safeParse({
+    content: "x".repeat(MAX_TEXT_MESSAGE_LENGTH + 1),
+    type: "TEXT",
+  });
+  assert.equal(oversized.success, false);
+});
+
+test("Messages - sanitizeMessageText preserves plain text symbols and strips HTML tags", () => {
+  const plain = "x & y && 100% safe text";
+  assert.equal(sanitizeMessageText(plain), plain);
+  assert.equal(sanitizeMessageText("Hi <b>there</b><script>bad()</script>!"), "Hi there!");
+});
+
+test("Messages - Web Push HMAC ack token verifies matching recipient and rejects tampering", () => {
+  const token = signPushAckToken("msg_123", "user_bob", "vapid-secret-xyz");
+  assert.equal(verifyPushAckToken("msg_123", "user_bob", token, "vapid-secret-xyz"), true);
+  assert.equal(verifyPushAckToken("msg_123", "user_mallory", token, "vapid-secret-xyz"), false);
+  assert.equal(verifyPushAckToken("msg_other", "user_bob", token, "vapid-secret-xyz"), false);
+  assert.equal(verifyPushAckToken("msg_123", "user_bob", "wrong_token", "vapid-secret-xyz"), false);
 });

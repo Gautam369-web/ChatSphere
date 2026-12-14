@@ -54,13 +54,15 @@ export interface MessageItem {
   deletedFor?: string[];
   createdAt: Date | string;
   updatedAt: Date | string;
-  sender: UserSummary;
+  sender: Pick<UserSummary, "id" | "name" | "username" | "image"> &
+    Partial<Pick<UserSummary, "role" | "email" | "isOnline" | "lastSeen" | "bio" | "statusMessage" | "connectCode">>;
   replyTo?: {
     id: string;
     content: string | null;
     type: MessageType;
     mediaUrl?: string | null;
     sender: {
+      id?: string;
       name: string | null;
       username: string;
     };
@@ -72,8 +74,9 @@ export interface MessageItem {
     userId: string;
     status: DeliveryStatus;
   }[];
-  // Client optimistic flag
+  // Client optimistic flag & upload progress (0-100 while transferring)
   isOptimistic?: boolean;
+  uploadProgress?: number;
 }
 
 export interface ConversationMemberItem {

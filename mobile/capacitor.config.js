@@ -11,7 +11,6 @@ const config = {
     url: serverUrl,
     cleartext: isCleartext,
     androidScheme: "https",
-    errorPath: "index.html",
   },
   android: {
     allowMixedContent: isCleartext,

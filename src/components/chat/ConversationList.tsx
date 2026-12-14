@@ -9,7 +9,10 @@ import {
   formatCallSummaryText,
   parseCallLogContent,
 } from "@/lib/utils";
-import { requestAndEnableDeviceNotifications } from "@/lib/notifications";
+import {
+  getDeviceNotificationPermission,
+  requestAndEnableDeviceNotifications,
+} from "@/lib/notifications";
 import { useChatStore } from "@/store/useChatStore";
 import { ConversationItem } from "@/types";
 import { InstallAppPrompt } from "@/components/ui/InstallAppPrompt";
@@ -111,11 +114,7 @@ export function ConversationList({
 
   useEffect(() => {
     const syncPerm = () => {
-      if (typeof window !== "undefined" && "Notification" in window) {
-        setNotifPerm(Notification.permission);
-      } else {
-        setNotifPerm("unsupported");
-      }
+      setNotifPerm(getDeviceNotificationPermission());
     };
     syncPerm();
     window.addEventListener("chatsphere:push_status", syncPerm);

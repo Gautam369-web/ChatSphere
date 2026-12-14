@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -53,11 +53,8 @@ export async function GET() {
                 id: true,
                 name: true,
                 username: true,
-                email: true,
                 image: true,
                 role: true,
-                isOnline: true,
-                lastSeen: true,
               },
             },
             reactions: true,
@@ -72,9 +69,14 @@ export async function GET() {
         pinnedMessages: {
           include: {
             message: {
-              include: {
+              select: {
+                id: true,
+                type: true,
+                content: true,
+                fileName: true,
+                createdAt: true,
                 sender: {
-                  select: { id: true, name: true, username: true, email: true, image: true, role: true, isOnline: true, lastSeen: true },
+                  select: { id: true, name: true, username: true, image: true, role: true },
                 },
                 reactions: true,
               },
@@ -133,7 +135,62 @@ export async function GET() {
 
     const sorted = sortConversationsForSidebar(formatted, session.user.id);
 
-    return NextResponse.json({ conversations: sorted });
+    // Mark offline-queued unread messages as DELIVERED without adding DB write latency to response
+    let deliveredAcks: Array<{ conversationId: string; messageId: string; senderId: string }> = [];
+    if (unreadCountsMap.size > 0) {
+      const unreadConvIds = Array.from(unreadCountsMap.keys());
+      const lastReadByConv = new Map<string, number>();
+      for (const conv of conversations) {
+        const myM = conv.members.find((m) => m.userId === userId);
+        if (myM?.lastReadAt) {
+          lastReadByConv.set(conv.id, new Date(myM.lastReadAt).getTime());
+        }
+      }
+      const candidates = await prisma.message.findMany({
+        where: {
+          conversationId: { in: unreadConvIds },
+          senderId: { not: userId },
+          deletedAt: null,
+          NOT: [
+            { deletedFor: { has: userId } },
+            { statuses: { some: { userId, status: { in: ["DELIVERED", "SEEN"] } } } },
+          ],
+        },
+        select: { id: true, conversationId: true, senderId: true, createdAt: true },
+        take: 100,
+        orderBy: { createdAt: "desc" },
+      });
+
+      const undelivered = candidates.filter((m) => {
+        const lr = lastReadByConv.get(m.conversationId) ?? 0;
+        return new Date(m.createdAt).getTime() > lr;
+      });
+
+      if (undelivered.length > 0) {
+        deliveredAcks = undelivered.map((m) => ({
+          conversationId: m.conversationId,
+          messageId: m.id,
+          senderId: m.senderId,
+        }));
+        const idsToPersist = undelivered.map((m) => m.id);
+        after(async () => {
+          try {
+            await prisma.messageStatus.createMany({
+              data: idsToPersist.map((messageId) => ({
+                messageId,
+                userId,
+                status: "DELIVERED" as const,
+              })),
+              skipDuplicates: true,
+            });
+          } catch (err) {
+            console.error("Background delivery persist error:", err);
+          }
+        });
+      }
+    }
+
+    return NextResponse.json({ conversations: sorted, deliveredAcks });
   } catch (error: any) {
     console.error("Failed to fetch conversations:", error);
     return NextResponse.json({ error: "Failed to load chats" }, { status: 500 });

@@ -1,11 +1,33 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { getServerSession } from "next-auth";
-import sanitizeHtml from "sanitize-html";
+import { Prisma } from "@prisma/client";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { sendMessageSchema } from "@/lib/validations/message";
 import { resolveMessageStatus } from "@/lib/utils";
+import { sanitizeMessageText } from "@/lib/sanitize";
 import { sendPushToConversationRecipients } from "@/lib/webpush";
+
+const MESSAGE_SENDER_SELECT = {
+  id: true,
+  name: true,
+  username: true,
+  image: true,
+  role: true,
+} as const;
+
+const MESSAGE_REPLY_SELECT = {
+  id: true,
+  type: true,
+  content: true,
+  sender: {
+    select: {
+      id: true,
+      name: true,
+      username: true,
+    },
+  },
+} as const;
 
 export async function GET(req: Request, context: { params: Promise<{ id: string }> }) {
   const session = await getServerSession(authOptions);
@@ -56,29 +78,10 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       include: {
         sender: {
-          select: {
-            id: true,
-            name: true,
-            username: true,
-            email: true,
-            image: true,
-            bio: true,
-            statusMessage: true,
-            role: true,
-            isOnline: true,
-            lastSeen: true,
-          },
+          select: MESSAGE_SENDER_SELECT,
         },
         replyTo: {
-          include: {
-            sender: {
-              select: {
-                id: true,
-                name: true,
-                username: true,
-              },
-            },
-          },
+          select: MESSAGE_REPLY_SELECT,
         },
         reactions: {
           include: {
@@ -153,110 +156,136 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
       return NextResponse.json({ error: "Invalid message payload", details: result.error.flatten() }, { status: 400 });
     }
 
-    const { content, type, replyToId, mediaUrl, fileName, fileSize, voiceDuration, voiceWaveform, isForwarded } =
+    const { id: clientId, content, type, replyToId, mediaUrl, fileName, fileSize, voiceDuration, voiceWaveform, isForwarded } =
       result.data;
 
     if (!content && !mediaUrl) {
       return NextResponse.json({ error: "Message must contain text or media" }, { status: 400 });
     }
 
-    // Sanitize content against XSS
-    const sanitizedContent = content
-      ? sanitizeHtml(content, {
-          allowedTags: [], // plain text only, no raw HTML
-          allowedAttributes: {},
-        })
-      : null;
+    const sanitizedContent = content ? sanitizeMessageText(content) : null;
 
-    // Create message with initial status
-    const message = await prisma.message.create({
-      data: {
-        conversationId,
-        senderId: userId,
-        content: sanitizedContent,
-        type,
-        replyToId: replyToId || null,
-        mediaUrl: mediaUrl || null,
-        fileName: fileName || null,
-        fileSize: fileSize || null,
-        voiceDuration: voiceDuration || null,
-        voiceWaveform: voiceWaveform || null,
-        isForwarded: Boolean(isForwarded),
-        statuses: {
-          create: {
-            userId,
-            status: "SENT",
-          },
-        },
-      },
-      include: {
-        sender: {
-          select: {
-            id: true,
-            name: true,
-            username: true,
-            email: true,
-            image: true,
-            bio: true,
-            statusMessage: true,
-            role: true,
-            isOnline: true,
-            lastSeen: true,
-          },
-        },
-        replyTo: {
-          include: {
-            sender: {
-              select: {
-                id: true,
-                name: true,
-                username: true,
-              },
+    const messageInclude = {
+      sender: { select: MESSAGE_SENDER_SELECT },
+      replyTo: { select: MESSAGE_REPLY_SELECT },
+    } as const;
+
+    let createdMessage;
+    let isDuplicateRetry = false;
+    try {
+      createdMessage = await prisma.message.create({
+        data: {
+          ...(clientId && { id: clientId }),
+          conversationId,
+          senderId: userId,
+          content: sanitizedContent,
+          type,
+          replyToId: replyToId || null,
+          mediaUrl: mediaUrl || null,
+          fileName: fileName || null,
+          fileSize: fileSize || null,
+          voiceDuration: voiceDuration || null,
+          voiceWaveform: voiceWaveform || null,
+          isForwarded: Boolean(isForwarded),
+          statuses: {
+            create: {
+              userId,
+              status: "SENT",
             },
           },
         },
-        reactions: true,
-        attachments: true,
-        statuses: true,
-      },
-    });
-
-    // Update conversation timestamp & sender's lastReadAt in parallel
-    const now = new Date();
-    await Promise.all([
-      prisma.conversation.update({
-        where: { id: conversationId },
-        data: { updatedAt: now },
-      }),
-      prisma.conversationMember.update({
-        where: {
-          conversationId_userId: {
-            conversationId,
-            userId,
+        include: messageInclude,
+      });
+    } catch (createErr) {
+      // Idempotent retry recovery: if offline outbox retried the same clientId, return the saved row
+      if (
+        clientId &&
+        createErr instanceof Prisma.PrismaClientKnownRequestError &&
+        createErr.code === "P2002"
+      ) {
+        const existing = await prisma.message.findUnique({
+          where: { id: clientId },
+          include: {
+            ...messageInclude,
+            reactions: true,
+            statuses: { select: { userId: true, status: true } },
           },
-        },
-        data: { lastReadAt: now, unreadMarked: false },
-      }),
-    ]);
+        });
+        if (existing && existing.conversationId === conversationId && existing.senderId === userId) {
+          isDuplicateRetry = true;
+          createdMessage = existing;
+        } else {
+          createdMessage = await prisma.message.create({
+            data: {
+              conversationId,
+              senderId: userId,
+              content: sanitizedContent,
+              type,
+              replyToId: replyToId || null,
+              mediaUrl: mediaUrl || null,
+              fileName: fileName || null,
+              fileSize: fileSize || null,
+              voiceDuration: voiceDuration || null,
+              voiceWaveform: voiceWaveform || null,
+              isForwarded: Boolean(isForwarded),
+              statuses: {
+                create: { userId, status: "SENT" },
+              },
+            },
+            include: messageInclude,
+          });
+        }
+      } else {
+        throw createErr;
+      }
+    }
 
-    // Dispatch Web Push synchronously with a 3s ceiling before serverless exit so closed devices always wake
-    await Promise.race([
-      sendPushToConversationRecipients({
-        conversationId,
-        senderId: userId,
-        senderName: message.sender?.name || message.sender?.username || "ChatSphere",
-        senderAvatar: message.sender?.image || null,
-        messageType: type,
-        content: sanitizedContent,
-        fileName: fileName || null,
-        messageId: message.id,
-      }).catch((pushErr) => {
-        console.error("Web Push send error:", pushErr);
-      }),
-      new Promise((resolve) => setTimeout(resolve, 3000)),
-    ]);
+    const message = {
+      reactions: [],
+      attachments: [],
+      statuses: [{ userId, status: "SENT" as const }],
+      ...createdMessage,
+    };
 
-    return NextResponse.json({ message }, { status: 201 });
+    if (!isDuplicateRetry) {
+      // Update conversation timestamp & sender's lastReadAt in parallel
+      const now = new Date();
+      await Promise.all([
+        prisma.conversation.update({
+          where: { id: conversationId },
+          data: { updatedAt: now },
+        }),
+        prisma.conversationMember.update({
+          where: {
+            conversationId_userId: {
+              conversationId,
+              userId,
+            },
+          },
+          data: { lastReadAt: now, unreadMarked: false },
+        }),
+      ]);
+
+      // Run Web Push after returning 201 so serverless responds immediately without dropping pushes
+      after(async () => {
+        try {
+          await sendPushToConversationRecipients({
+            conversationId,
+            senderId: userId,
+            senderName: message.sender?.name || message.sender?.username || "ChatSphere",
+            senderAvatar: message.sender?.image || null,
+            messageType: type,
+            content: sanitizedContent,
+            fileName: fileName || null,
+            messageId: message.id,
+          });
+        } catch (pushErr) {
+          console.error("Web Push send error:", pushErr);
+        }
+      });
+    }
+
+    return NextResponse.json({ message }, { status: isDuplicateRetry ? 200 : 201 });
   } catch (error: any) {
     console.error("Error creating message:", error);
     return NextResponse.json({ error: "Failed to send message" }, { status: 500 });

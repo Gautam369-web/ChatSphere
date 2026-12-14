@@ -5,7 +5,113 @@ import dotenv from "dotenv";
 dotenv.config();
 
 const port = process.env.PORT || process.env.SOCKET_PORT || 3001;
-const httpServer = createServer((req, res) => {
+let io;
+
+function readJsonBody(req, maxBytes = 65536) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on("data", (chunk) => {
+      size += chunk.length;
+      if (size > maxBytes) {
+        reject(new Error("Payload too large"));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on("end", () => {
+      try {
+        resolve(chunks.length ? JSON.parse(Buffer.concat(chunks).toString("utf8")) : {});
+      } catch (err) {
+        reject(err);
+      }
+    });
+    req.on("error", reject);
+  });
+}
+
+function dispatchDeliveredBatch(acks, fallbackDeliveredBy) {
+  if (!io || !Array.isArray(acks) || acks.length === 0) return;
+  const bySender = new Map();
+  for (const ack of acks.slice(0, 100)) {
+    const convId = typeof ack?.conversationId === "string" ? ack.conversationId.slice(0, 64) : "";
+    const msgId = typeof ack?.messageId === "string" ? ack.messageId.slice(0, 64) : "";
+    const senderId = typeof ack?.senderId === "string" ? ack.senderId.slice(0, 64) : "";
+    const deliveredBy =
+      typeof ack?.deliveredBy === "string" ? ack.deliveredBy.slice(0, 64) : fallbackDeliveredBy;
+    if (!convId || !msgId || !senderId || senderId === deliveredBy) continue;
+    if (!bySender.has(senderId)) bySender.set(senderId, []);
+    bySender.get(senderId).push({
+      conversationId: convId,
+      messageId: msgId,
+      status: "DELIVERED",
+      ...(deliveredBy ? { deliveredBy } : {}),
+    });
+  }
+  for (const [senderId, updates] of bySender.entries()) {
+    const senderSockets = userSockets.get(senderId);
+    if (senderSockets && senderSockets.size > 0) {
+      io.to(`user:${senderId}`).emit("message_status_batch_update", { updates });
+    }
+  }
+}
+
+function dispatchMessagesSeen({ conversationId, readerId, memberIds, messageIds, upToMessageId }) {
+  if (!io || !conversationId || !readerId) return;
+  let target = io.to(`conversation:${conversationId}`);
+  if (Array.isArray(memberIds)) {
+    for (const mid of memberIds.slice(0, 200)) {
+      if (mid && mid !== readerId) {
+        target = target.to(`user:${mid}`);
+      }
+    }
+  }
+  target.emit("messages_seen", {
+    conversationId,
+    readerId,
+    ...(Array.isArray(messageIds) && messageIds.length > 0 && { messageIds: messageIds.slice(0, 100) }),
+    ...(upToMessageId && { upToMessageId }),
+    seenAt: new Date().toISOString(),
+  });
+}
+
+const httpServer = createServer(async (req, res) => {
+  const urlPath = (req.url || "/").split("?")[0];
+  if (req.method === "POST" && (urlPath === "/internal/delivered" || urlPath === "/internal/seen")) {
+    const expectedSecret = process.env.SOCKET_INTERNAL_SECRET;
+    if (expectedSecret && req.headers["x-socket-secret"] !== expectedSecret) {
+      res.writeHead(401, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "Unauthorized" }));
+      return;
+    }
+    try {
+      const body = await readJsonBody(req);
+      if (urlPath === "/internal/delivered") {
+        dispatchDeliveredBatch(body?.updates, undefined);
+      } else {
+        dispatchMessagesSeen({
+          conversationId: body?.conversationId,
+          readerId: body?.readerId,
+          memberIds: body?.memberIds,
+          messageIds: body?.messageIds,
+          upToMessageId: body?.upToMessageId,
+        });
+      }
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ ok: true }));
+    } catch {
+      res.writeHead(400, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "Invalid request" }));
+    }
+    return;
+  }
+
+  if (req.method === "HEAD") {
+    res.writeHead(200);
+    res.end();
+    return;
+  }
   res.writeHead(200, { "Content-Type": "application/json" });
   res.end(
     JSON.stringify({
@@ -18,14 +124,30 @@ const httpServer = createServer((req, res) => {
   );
 });
 
-const io = new Server(httpServer, {
+io = new Server(httpServer, {
   cors: {
     origin: "*",
     methods: ["GET", "POST"],
   },
   pingTimeout: 60000,
   maxHttpBufferSize: 25 * 1024 * 1024, // 25 MB for pictures, documents, videos, and zipped folders
+  perMessageDeflate: {
+    threshold: 1024, // Compress large text/payloads >1KB to save Render egress & speed delivery
+  },
+  httpCompression: {
+    threshold: 1024,
+  },
 });
+
+const MAX_LAST_SEEN_ENTRIES = 5000;
+function recordLastSeen(uid, iso) {
+  if (userLastSeen.has(uid)) userLastSeen.delete(uid);
+  userLastSeen.set(uid, iso);
+  if (userLastSeen.size > MAX_LAST_SEEN_ENTRIES) {
+    const oldestKey = userLastSeen.keys().next().value;
+    if (oldestKey !== undefined) userLastSeen.delete(oldestKey);
+  }
+}
 
 // Map of userId -> Set of active socket IDs
 const userSockets = new Map();
@@ -74,6 +196,7 @@ io.on("connection", (socket) => {
   console.log(`[Socket] User connected: ${username} (${userId}) - Socket: ${socket.id}`);
 
   // Track socket mappings
+  const hadSockets = userSockets.has(userId) && userSockets.get(userId).size > 0;
   if (!userSockets.has(userId)) {
     userSockets.set(userId, new Set());
   }
@@ -83,12 +206,14 @@ io.on("connection", (socket) => {
   // Join personal room for direct user notifications
   socket.join(`user:${userId}`);
 
-  // Broadcast presence online
-  io.emit("presence_update", {
-    userId,
-    isOnline: true,
-    lastSeen: new Date().toISOString(),
-  });
+  // Broadcast presence online only on offline -> online transition
+  if (!hadSockets) {
+    io.emit("presence_update", {
+      userId,
+      isOnline: true,
+      lastSeen: new Date().toISOString(),
+    });
+  }
 
   // Return currently online users & recent lastSeen timestamps to freshly connected socket
   socket.emit("online_users_list", Array.from(userSockets.keys()));
@@ -142,77 +267,51 @@ io.on("connection", (socket) => {
     relayTyping(conversationId, memberIds, false, mode === "recording" ? "recording" : "typing");
   });
 
-  // 4. Send Message (broadcast to conversation & notify members)
+  // 4. Send Message (broadcast to conversation & notify members without 3x duplication)
   socket.on("send_message", (message) => {
     if (!message || !message.conversationId) return;
     if (socket.data.typingConvs.has(message.conversationId)) {
       relayTyping(message.conversationId, message.conversationMembers, false, "all");
     }
 
-    // Check if another user is currently in this conversation room
-    const convRoom = io.sockets.adapter.rooms.get(`conversation:${message.conversationId}`);
-    let otherSocketsInRoom = 0;
-    if (convRoom) {
-      for (const sId of convRoom) {
-        if (sId !== socket.id) otherSocketsInRoom++;
-      }
-    }
+    const roomName = `conversation:${message.conversationId}`;
+    // Broadcast message to everyone ELSE actively in the conversation room immediately
+    socket.to(roomName).emit("receive_message", message);
 
-    // Check if any recipient is connected to the socket server
-    let isRecipientOnline = false;
+    // Notify members NOT currently inside the conversation room (avoids double/triple delivery overhead)
     if (message.conversationMembers && Array.isArray(message.conversationMembers)) {
-      isRecipientOnline = message.conversationMembers.some((memberId) => {
-        return memberId !== userId && userSockets.has(memberId) && userSockets.get(memberId).size > 0;
-      });
-    }
-
-    // Instant status feedback to sender (0ms latency!)
-    if (otherSocketsInRoom > 0) {
-      socket.emit("message_status_update", {
-        conversationId: message.conversationId,
-        messageId: message.id,
-        status: "SEEN",
-      });
-    } else if (isRecipientOnline) {
-      socket.emit("message_status_update", {
-        conversationId: message.conversationId,
-        messageId: message.id,
-        status: "DELIVERED",
-      });
-    }
-
-    // Broadcast message to everyone ELSE in the conversation room immediately
-    socket.to(`conversation:${message.conversationId}`).emit("receive_message", message);
-    
-    // Also notify individual user rooms for conversation list preview updates and live notifications
-    if (message.conversationMembers && Array.isArray(message.conversationMembers)) {
-      message.conversationMembers.forEach((memberId) => {
-        if (memberId !== userId) {
-          io.to(`user:${memberId}`).emit("conversation_preview_update", {
-            conversationId: message.conversationId,
-            lastMessage: message,
-          });
-          io.to(`user:${memberId}`).emit("new_message_notification", message);
+      for (const memberId of message.conversationMembers) {
+        if (memberId && memberId !== userId) {
+          io.to(`user:${memberId}`).except(roomName).emit("new_message_notification", message);
         }
-      });
+      }
     }
   });
 
-  // Acknowledgment when recipient receives/delivers message
+  // Acknowledgment when recipient client genuinely receives/delivers message
   socket.on("message_delivered", ({ conversationId, messageId, senderId }) => {
+    if (!conversationId || !messageId || !senderId || senderId === userId) return;
     io.to(`user:${senderId}`).emit("message_status_update", {
       conversationId,
       messageId,
       status: "DELIVERED",
+      deliveredBy: userId,
     });
   });
 
-  // 5. Message Read / Seen (Double blue tick)
-  socket.on("mark_messages_read", ({ conversationId, readerId }) => {
-    io.to(`conversation:${conversationId}`).emit("messages_seen", {
+  // Batched delivery ACKs (e.g. when offline recipient opens app and fetches conversations)
+  socket.on("messages_delivered_batch", ({ acks }) => {
+    dispatchDeliveredBatch(acks, userId);
+  });
+
+  // 5. Message Read / Seen (Double blue tick — notifies both room viewers & sender's sidebar tabs)
+  socket.on("mark_messages_read", ({ conversationId, readerId, memberIds, messageIds, upToMessageId }) => {
+    dispatchMessagesSeen({
       conversationId,
       readerId: readerId || userId,
-      seenAt: new Date().toISOString(),
+      memberIds,
+      messageIds,
+      upToMessageId,
     });
   });
 
@@ -467,15 +566,17 @@ io.on("connection", (socket) => {
     });
   });
 
-  socket.on("instant_send_message", ({ roomId, message }) => {
+  socket.on("instant_send_message", ({ roomId, message }, ack) => {
     const normalized = normalizeRoomId(roomId);
     const room = instantRooms.get(normalized);
-    if (!room || !message) return;
+    if (!room || !message) {
+      if (typeof ack === "function") ack({ ok: false });
+      return;
+    }
 
-    const participants = getRoomParticipantsList(room);
     const enrichedMessage = {
       ...message,
-      status: participants.length > 1 ? "SEEN" : "SENT",
+      status: "SENT",
     };
 
     room.messages.push(enrichedMessage);
@@ -487,6 +588,43 @@ io.on("connection", (socket) => {
       roomId: normalized,
       message: enrichedMessage,
     });
+    if (typeof ack === "function") ack({ ok: true, id: enrichedMessage.id });
+  });
+
+  socket.on("instant_message_delivered", ({ roomId, messageId }) => {
+    const normalized = normalizeRoomId(roomId);
+    const room = instantRooms.get(normalized);
+    if (!room || !messageId) return;
+    const msg = room.messages.find((m) => m.id === messageId);
+    if (msg && msg.senderId !== userId && msg.status !== "SEEN" && msg.status !== "DELIVERED") {
+      msg.status = "DELIVERED";
+      io.to(`instant:${normalized}`).emit("instant_message_status_update", {
+        roomId: normalized,
+        messageId,
+        status: "DELIVERED",
+      });
+    }
+  });
+
+  socket.on("instant_messages_read", ({ roomId, messageIds }) => {
+    const normalized = normalizeRoomId(roomId);
+    const room = instantRooms.get(normalized);
+    if (!room) return;
+    const idSet = Array.isArray(messageIds) && messageIds.length > 0 ? new Set(messageIds) : null;
+    const updatedIds = [];
+    for (const m of room.messages) {
+      if (m.senderId !== userId && (!idSet || idSet.has(m.id)) && m.status !== "SEEN") {
+        m.status = "SEEN";
+        updatedIds.push(m.id);
+      }
+    }
+    if (updatedIds.length > 0) {
+      io.to(`instant:${normalized}`).emit("instant_messages_seen", {
+        roomId: normalized,
+        readerId: userId,
+        messageIds: updatedIds,
+      });
+    }
   });
 
   socket.on("instant_typing", ({ roomId, name, isTyping }) => {
@@ -580,7 +718,7 @@ io.on("connection", (socket) => {
       if (sockets.size === 0) {
         userSockets.delete(userId);
         const nowIso = new Date().toISOString();
-        userLastSeen.set(userId, nowIso);
+        recordLastSeen(userId, nowIso);
         io.emit("presence_update", {
           userId,
           isOnline: false,

@@ -10,6 +10,14 @@ export interface PreparedAttachment {
   folderItemCount?: number;
 }
 
+export interface AttachmentPrepProgress {
+  phase: "reading" | "zipping" | "compressing";
+  label: string;
+  percent: number;
+  current?: number;
+  total?: number;
+}
+
 export interface ExtractResult {
   attachments: PreparedAttachment[];
   errors: string[];
@@ -89,10 +97,21 @@ export function classifyAttachmentType(file: File): "IMAGE" | "VIDEO" | "AUDIO" 
   return "FILE";
 }
 
-function readAsDataURL(blob: Blob): Promise<string> {
+function readAsDataURL(
+  blob: Blob,
+  onProgress?: (percent: number) => void
+): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onprogress = (ev) => {
+      if (onProgress && ev.lengthComputable && ev.total > 0) {
+        onProgress(Math.min(100, Math.round((ev.loaded / ev.total) * 100)));
+      }
+    };
+    reader.onload = () => {
+      onProgress?.(100);
+      resolve(String(reader.result || ""));
+    };
     reader.onerror = () => reject(new Error("Failed to read file data"));
     reader.readAsDataURL(blob);
   });
@@ -194,13 +213,19 @@ function getDosDateTime(date: Date): { dosTime: number; dosDate: number } {
   return { dosTime, dosDate };
 }
 
-export async function buildZipBlob(entries: Array<{ path: string; file: File }>): Promise<Blob> {
+export async function buildZipBlob(
+  entries: Array<{ path: string; file: File }>,
+  onProgress?: (info: { done: number; total: number; fileName: string; percent: number }) => void
+): Promise<Blob> {
   const encoder = new TextEncoder();
   const localParts: Uint8Array<ArrayBuffer>[] = [];
   const centralParts: Uint8Array<ArrayBuffer>[] = [];
   let offset = 0;
+  const totalBytes = entries.reduce((sum, e) => sum + Math.max(1, e.file.size), 0) || 1;
+  let processedBytes = 0;
 
-  for (const entry of entries) {
+  for (let idx = 0; idx < entries.length; idx++) {
+    const entry = entries[idx];
     const cleanPath = entry.path.replace(/^\/+/, "").replace(/\\/g, "/");
     const nameBytes = encoder.encode(cleanPath);
     const buffer = await entry.file.arrayBuffer();
@@ -250,6 +275,15 @@ export async function buildZipBlob(entries: Array<{ path: string; file: File }>)
 
     centralParts.push(centralHeader);
     offset += localHeader.length + data.length;
+    processedBytes += Math.max(1, entry.file.size);
+    if (onProgress) {
+      onProgress({
+        done: idx + 1,
+        total: entries.length,
+        fileName: entry.file.name || cleanPath,
+        percent: Math.min(100, Math.round((processedBytes / totalBytes) * 100)),
+      });
+    }
   }
 
   let centralSize = 0;
@@ -269,11 +303,18 @@ export async function buildZipBlob(entries: Array<{ path: string; file: File }>)
   return new Blob([...localParts, ...centralParts, endRecord], { type: "application/zip" });
 }
 
-export async function prepareSingleFileAttachment(file: File): Promise<{
+export async function prepareSingleFileAttachment(
+  file: File,
+  onProgress?: (progress: AttachmentPrepProgress) => void
+): Promise<{
   attachment?: PreparedAttachment;
   error?: string;
 }> {
   const type = classifyAttachmentType(file);
+  const displayName = file.name || "attachment";
+  if (type === "IMAGE") {
+    onProgress?.({ phase: "compressing", label: `Preparing ${displayName}...`, percent: 15 });
+  }
   const processedBlob = type === "IMAGE" ? await maybeCompressImage(file) : file;
 
   if (processedBlob.size > MAX_ATTACHMENT_BYTES) {
@@ -282,13 +323,20 @@ export async function prepareSingleFileAttachment(file: File): Promise<{
     };
   }
 
-  const mediaUrl = await readAsDataURL(processedBlob);
+  onProgress?.({ phase: "reading", label: `Reading ${displayName}...`, percent: 20 });
+  const mediaUrl = await readAsDataURL(processedBlob, (pct) => {
+    onProgress?.({
+      phase: "reading",
+      label: `Loading ${displayName}...`,
+      percent: Math.max(20, pct),
+    });
+  });
   return {
     attachment: {
       id: `att_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       type,
       mediaUrl,
-      fileName: file.name || "attachment",
+      fileName: displayName,
       fileSize: processedBlob.size,
     },
   };
@@ -296,7 +344,8 @@ export async function prepareSingleFileAttachment(file: File): Promise<{
 
 export async function packageFolderEntries(
   entries: Array<{ path: string; file: File }>,
-  folderName: string
+  folderName: string,
+  onProgress?: (progress: AttachmentPrepProgress) => void
 ): Promise<{ attachment?: PreparedAttachment; error?: string }> {
   if (entries.length === 0) {
     return { error: `Folder "${folderName}" is empty.` };
@@ -309,14 +358,40 @@ export async function packageFolderEntries(
     };
   }
 
-  const zipBlob = await buildZipBlob(entries);
+  onProgress?.({
+    phase: "zipping",
+    label: `Zipping "${folderName}" (0/${entries.length})...`,
+    percent: 5,
+    current: 0,
+    total: entries.length,
+  });
+  const zipBlob = await buildZipBlob(entries, ({ done, total, percent }) => {
+    onProgress?.({
+      phase: "zipping",
+      label: `Zipping "${folderName}" (${done}/${total})...`,
+      percent: Math.min(75, Math.max(5, Math.round(percent * 0.75))),
+      current: done,
+      total,
+    });
+  });
   if (zipBlob.size > MAX_ATTACHMENT_BYTES) {
     return {
       error: `Zipped folder "${folderName}.zip" (${formatFileSize(zipBlob.size)}) exceeds the 15 MB limit.`,
     };
   }
 
-  const mediaUrl = await readAsDataURL(zipBlob);
+  onProgress?.({
+    phase: "reading",
+    label: `Preparing "${folderName}.zip"...`,
+    percent: 78,
+  });
+  const mediaUrl = await readAsDataURL(zipBlob, (pct) => {
+    onProgress?.({
+      phase: "reading",
+      label: `Preparing "${folderName}.zip"...`,
+      percent: Math.min(100, 75 + Math.round(pct * 0.25)),
+    });
+  });
   return {
     attachment: {
       id: `att_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
@@ -330,7 +405,10 @@ export async function packageFolderEntries(
   };
 }
 
-export async function prepareSelectedFolderInput(files: FileList): Promise<ExtractResult> {
+export async function prepareSelectedFolderInput(
+  files: FileList,
+  onProgress?: (progress: AttachmentPrepProgress) => void
+): Promise<ExtractResult> {
   const fileArr = Array.from(files);
   if (fileArr.length === 0) return { attachments: [], errors: [] };
 
@@ -342,20 +420,33 @@ export async function prepareSelectedFolderInput(files: FileList): Promise<Extra
     return { path: rel, file: f };
   });
 
-  const packaged = await packageFolderEntries(entries, rootName);
+  const packaged = await packageFolderEntries(entries, rootName, onProgress);
   return {
     attachments: packaged.attachment ? [packaged.attachment] : [],
     errors: packaged.error ? [packaged.error] : [],
   };
 }
 
-export async function prepareSelectedFiles(files: FileList | File[]): Promise<ExtractResult> {
+export async function prepareSelectedFiles(
+  files: FileList | File[],
+  onProgress?: (progress: AttachmentPrepProgress) => void
+): Promise<ExtractResult> {
   const list = Array.from(files);
   const attachments: PreparedAttachment[] = [];
   const errors: string[] = [];
 
-  for (const file of list) {
-    const res = await prepareSingleFileAttachment(file);
+  for (let i = 0; i < list.length; i++) {
+    const file = list[i];
+    const res = await prepareSingleFileAttachment(file, (p) => {
+      const scaled = Math.round(((i + p.percent / 100) / Math.max(1, list.length)) * 100);
+      onProgress?.({
+        ...p,
+        label: list.length > 1 ? `${p.label} (${i + 1}/${list.length})` : p.label,
+        percent: Math.min(100, Math.max(1, scaled)),
+        current: i + 1,
+        total: list.length,
+      });
+    });
     if (res.attachment) attachments.push(res.attachment);
     if (res.error) errors.push(res.error);
   }
@@ -419,7 +510,8 @@ async function collectDirectoryFiles(
 }
 
 export async function extractAttachmentsFromDataTransfer(
-  dataTransfer: DataTransfer
+  dataTransfer: DataTransfer,
+  onProgress?: (progress: AttachmentPrepProgress) => void
 ): Promise<ExtractResult> {
   const attachments: PreparedAttachment[] = [];
   const errors: string[] = [];
@@ -443,19 +535,34 @@ export async function extractAttachmentsFromDataTransfer(
   }
 
   if (capturedEntries.length === 0) {
-    return prepareSelectedFiles(fallbackFiles);
+    return prepareSelectedFiles(fallbackFiles, onProgress);
   }
 
-  for (const item of capturedEntries) {
+  const totalItems = capturedEntries.length;
+  for (let i = 0; i < totalItems; i++) {
+    const item = capturedEntries[i];
+    const scaledProgress = (p: AttachmentPrepProgress) => {
+      const scaled = Math.round(((i + p.percent / 100) / Math.max(1, totalItems)) * 100);
+      onProgress?.({
+        ...p,
+        percent: Math.min(100, Math.max(1, scaled)),
+      });
+    };
+
     if (item.entry && item.entry.isDirectory) {
       const folderName = item.entry.name || "SharedFolder";
       try {
+        onProgress?.({
+          phase: "reading",
+          label: `Scanning folder "${folderName}"...`,
+          percent: Math.max(2, Math.round((i / totalItems) * 100)),
+        });
         const collected = await collectDirectoryFiles(
           item.entry as FileSystemDirectoryEntry,
           folderName,
           { bytes: 0 }
         );
-        const packaged = await packageFolderEntries(collected, folderName);
+        const packaged = await packageFolderEntries(collected, folderName, scaledProgress);
         if (packaged.attachment) attachments.push(packaged.attachment);
         if (packaged.error) errors.push(packaged.error);
       } catch (err) {
@@ -468,22 +575,86 @@ export async function extractAttachmentsFromDataTransfer(
     } else if (item.entry && item.entry.isFile) {
       try {
         const file = await readFileFromEntry(item.entry as FileSystemFileEntry);
-        const res = await prepareSingleFileAttachment(file);
+        const res = await prepareSingleFileAttachment(file, scaledProgress);
         if (res.attachment) attachments.push(res.attachment);
         if (res.error) errors.push(res.error);
       } catch {
         if (item.file) {
-          const res = await prepareSingleFileAttachment(item.file);
+          const res = await prepareSingleFileAttachment(item.file, scaledProgress);
           if (res.attachment) attachments.push(res.attachment);
           if (res.error) errors.push(res.error);
         }
       }
     } else if (item.file) {
-      const res = await prepareSingleFileAttachment(item.file);
+      const res = await prepareSingleFileAttachment(item.file, scaledProgress);
       if (res.attachment) attachments.push(res.attachment);
       if (res.error) errors.push(res.error);
     }
   }
 
   return { attachments, errors };
+}
+
+/** Returns user-friendly sending label based on message type and folder metadata. */
+export function getSendingProgressLabel(
+  type?: string | null,
+  content?: string | null,
+  fileName?: string | null
+): string {
+  const { category } = getFileBadgeInfo(fileName, content);
+  if (category === "folder") return "Sending folder";
+  if (type === "IMAGE") return "Sending photo";
+  if (type === "VIDEO") return "Sending video";
+  if (type === "VOICE" || type === "AUDIO") return "Sending audio";
+  return "Sending file";
+}
+
+/** Sends JSON via XMLHttpRequest when byte upload progress tracking is requested, falling back to fetch. */
+export async function postJsonWithProgress(
+  url: string,
+  body: unknown,
+  options?: { trackProgress?: boolean; onProgress?: (percent: number) => void }
+): Promise<{ ok: boolean; status: number; data: any }> {
+  const serialized = JSON.stringify(body);
+  if (!options?.trackProgress || typeof XMLHttpRequest === "undefined") {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: serialized,
+    });
+    const data = await res.json().catch(() => null);
+    return { ok: res.ok, status: res.status, data };
+  }
+
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", url, true);
+    xhr.setRequestHeader("Content-Type", "application/json");
+    let lastPct = 0;
+
+    xhr.upload.onprogress = (ev) => {
+      if (!ev.lengthComputable || ev.total <= 0) return;
+      const pct = Math.min(95, Math.max(1, Math.round((ev.loaded / ev.total) * 95)));
+      if (pct - lastPct >= 2 || pct === 95) {
+        lastPct = pct;
+        options.onProgress?.(pct);
+      }
+    };
+    xhr.upload.onload = () => {
+      if (lastPct < 98) {
+        lastPct = 98;
+        options.onProgress?.(98);
+      }
+    };
+    xhr.onload = () => {
+      let data = null;
+      try {
+        data = xhr.responseText ? JSON.parse(xhr.responseText) : null;
+      } catch {}
+      resolve({ ok: xhr.status >= 200 && xhr.status < 300, status: xhr.status, data });
+    };
+    xhr.onerror = () => reject(new Error("Network error"));
+    xhr.onabort = () => reject(new Error("Request aborted"));
+    xhr.send(serialized);
+  });
 }

@@ -4,10 +4,12 @@ import React, { useState, useRef, useEffect, useCallback } from "react";
 import { useChatStore } from "@/store/useChatStore";
 import { MessageItem } from "@/types";
 import { syncTextareaHeight, createTypingEmitter, downsampleWaveform } from "@/lib/utils";
+import { MAX_TEXT_MESSAGE_LENGTH } from "@/lib/validations/message";
 import { AttachmentMenu } from "./AttachmentMenu";
 import { AttachmentTray } from "./AttachmentTray";
 import { AdaptiveGlassButton } from "@/components/ui/AdaptiveGlass";
 import {
+  AttachmentPrepProgress,
   ExtractResult,
   PreparedAttachment,
   prepareSelectedFiles,
@@ -38,6 +40,7 @@ interface ChatInputProps {
   onRecordingChange?: (recording: boolean) => void;
   droppedBatch?: { id: number; result: ExtractResult } | null;
   isDroppingFiles?: boolean;
+  dropProgress?: AttachmentPrepProgress | null;
 }
 
 export function ChatInput({
@@ -48,10 +51,12 @@ export function ChatInput({
   onRecordingChange,
   droppedBatch,
   isDroppingFiles = false,
+  dropProgress = null,
 }: ChatInputProps) {
   const [content, setContent] = useState("");
   const [stagedAttachments, setStagedAttachments] = useState<PreparedAttachment[]>([]);
   const [isProcessingFiles, setIsProcessingFiles] = useState(false);
+  const [prepProgress, setPrepProgress] = useState<AttachmentPrepProgress | null>(null);
   const [attachmentError, setAttachmentError] = useState<string | null>(null);
   const [isRecordingVoice, setIsRecordingVoice] = useState(false);
   const [recordingSeconds, setRecordingSeconds] = useState(0);
@@ -170,19 +175,31 @@ export function ChatInput({
   }, [conversationId]);
 
   useEffect(() => {
-    syncTextareaHeight(textareaRef.current);
+    const rafId = requestAnimationFrame(() => {
+      syncTextareaHeight(textareaRef.current);
+    });
+    return () => cancelAnimationFrame(rafId);
   }, [content, conversationId]);
 
   // Handle WhatsApp-style burst typing indicator (emits start once per burst, stops after 2s idle or empty)
   const handleInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const nextVal = e.target.value;
     setContent(nextVal);
+    if (attachmentError && nextVal.length <= MAX_TEXT_MESSAGE_LENGTH) {
+      setAttachmentError(null);
+    }
     typingEmitterRef.current?.pulse(nextVal.trim().length > 0);
   };
 
   const handleSend = () => {
     const trimmed = content.trim();
     if (!trimmed && stagedAttachments.length === 0) return;
+    if (trimmed.length > MAX_TEXT_MESSAGE_LENGTH) {
+      setAttachmentError(
+        `Text is too long (${trimmed.length.toLocaleString()} chars). Maximum is ${MAX_TEXT_MESSAGE_LENGTH.toLocaleString()} characters.`
+      );
+      return;
+    }
 
     if (stagedAttachments.length > 0) {
       stagedAttachments.forEach((att, idx) => {
@@ -257,9 +274,10 @@ export function ChatInput({
               type: f.type || "image/png",
             })
       );
-      const res = await prepareSelectedFiles(normalized);
+      const res = await prepareSelectedFiles(normalized, setPrepProgress);
       handleAttachmentsResult(res);
     } finally {
+      setPrepProgress(null);
       setIsProcessingFiles(false);
     }
   };
@@ -463,6 +481,7 @@ export function ChatInput({
       <AttachmentTray
         attachments={stagedAttachments}
         isProcessing={isProcessingFiles || isDroppingFiles}
+        progress={prepProgress || dropProgress}
         onRemove={(id) =>
           setStagedAttachments((prev) => prev.filter((item) => item.id !== id))
         }
@@ -513,6 +532,7 @@ export function ChatInput({
           <AttachmentMenu
             onAttachmentsReady={handleAttachmentsResult}
             onProcessingChange={setIsProcessingFiles}
+            onProgress={setPrepProgress}
             buttonClassName="min-h-[38px] min-w-[38px]"
           />
 

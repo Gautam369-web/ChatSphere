@@ -1,7 +1,13 @@
 import { z } from "zod";
 
+export const MAX_TEXT_MESSAGE_LENGTH = 25000;
+
 export const sendMessageSchema = z.object({
-  content: z.string().max(4000).optional().nullable(),
+  id: z
+    .string()
+    .regex(/^[a-zA-Z0-9_-]{8,64}$/, "Invalid message ID format")
+    .optional(),
+  content: z.string().max(MAX_TEXT_MESSAGE_LENGTH).optional().nullable(),
   type: z
     .enum(["TEXT", "IMAGE", "VIDEO", "AUDIO", "FILE", "VOICE", "SYSTEM", "CALL"])
     .default("TEXT"),
@@ -28,7 +34,7 @@ export const sendMessageSchema = z.object({
 });
 
 export const editMessageSchema = z.object({
-  content: z.string().min(1, "Message cannot be empty").max(4000),
+  content: z.string().min(1, "Message cannot be empty").max(MAX_TEXT_MESSAGE_LENGTH),
 });
 
 export const reactionSchema = z.object({

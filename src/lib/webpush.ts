@@ -1,6 +1,9 @@
 import { generateVAPIDKeys, sendNotification, setVapidDetails } from "web-push";
 import { prisma } from "@/lib/prisma";
 import { formatPushPreview, isMutedUntilActive } from "@/lib/utils";
+import { signPushAckToken } from "@/lib/pushAck";
+
+export { signPushAckToken, verifyPushAckToken } from "@/lib/pushAck";
 
 interface VapidConfig {
   publicKey: string;
@@ -113,64 +116,87 @@ export async function sendPushToConversationRecipients(params: {
   fileName?: string | null;
   messageId: string;
 }) {
-  const [conversation, members, vapid] = await Promise.all([
-    prisma.conversation.findUnique({
-      where: { id: params.conversationId },
-      select: { isGroup: true, name: true },
-    }),
-    prisma.conversationMember.findMany({
-      where: {
-        conversationId: params.conversationId,
-        userId: { not: params.senderId },
-      },
-      select: {
-        mutedUntil: true,
-        user: {
-          select: {
-            id: true,
-            profile: { select: { notificationsEnabled: true } },
-            pushSubscriptions: {
-              select: { id: true, endpoint: true, p256dh: true, auth: true },
+  const conversation = await prisma.conversation.findUnique({
+    where: { id: params.conversationId },
+    select: {
+      isGroup: true,
+      name: true,
+      members: {
+        where: { userId: { not: params.senderId } },
+        select: {
+          mutedUntil: true,
+          user: {
+            select: {
+              id: true,
+              profile: { select: { notificationsEnabled: true } },
+              pushSubscriptions: {
+                select: { id: true, endpoint: true, p256dh: true, auth: true },
+              },
             },
           },
         },
       },
-    }),
-    getVapidConfig(),
-  ]);
+    },
+  });
 
-  const uniqueByEndpoint = new Map<string, StoredSubscription>();
-  for (const member of members) {
+  if (!conversation) return { sent: 0, failed: 0 };
+
+  const seenEndpoints = new Set<string>();
+  const recipientBuckets: Array<{ recipientId: string; subscriptions: StoredSubscription[] }> = [];
+  for (const member of conversation.members) {
     if (member.user.profile?.notificationsEnabled === false) continue;
     if (isMutedUntilActive(member.mutedUntil)) continue;
+    const subs: StoredSubscription[] = [];
     for (const sub of member.user.pushSubscriptions) {
-      uniqueByEndpoint.set(sub.endpoint, sub);
+      if (seenEndpoints.has(sub.endpoint)) continue;
+      seenEndpoints.add(sub.endpoint);
+      subs.push(sub);
+    }
+    if (subs.length > 0) {
+      recipientBuckets.push({ recipientId: member.user.id, subscriptions: subs });
     }
   }
-  const subscriptions = Array.from(uniqueByEndpoint.values());
+  if (recipientBuckets.length === 0) {
+    return { sent: 0, failed: 0 };
+  }
 
-  const isGroup = Boolean(conversation?.isGroup && conversation.name);
+  const vapid = await getVapidConfig();
+  const isGroup = Boolean(conversation.isGroup && conversation.name);
   const preview = formatPushPreview(params.messageType, params.content, params.fileName);
-  const baseTitle = isGroup ? conversation!.name! : params.senderName;
+  const baseTitle = isGroup ? conversation.name! : params.senderName;
   const lineText = isGroup ? `${params.senderName}: ${preview}` : preview;
   const title = isGroup ? `${params.senderName} • ${conversation!.name}` : params.senderName;
+  const basePayload = {
+    title,
+    baseTitle,
+    lineText,
+    body: preview,
+    icon: params.senderAvatar || "/icons/icon-192x192.png",
+    badge: "/icons/badge-96x96.png",
+    tag: `conv-${params.conversationId}`,
+    url: `/chat?c=${encodeURIComponent(params.conversationId)}`,
+    conversationId: params.conversationId,
+    messageId: params.messageId,
+    timestamp: Date.now(),
+  };
 
-  return dispatchPushToSubscriptions(
-    subscriptions,
-    {
-      title,
-      baseTitle,
-      lineText,
-      body: preview,
-      icon: params.senderAvatar || "/icons/icon-192x192.png",
-      badge: "/icons/badge-96x96.png",
-      tag: `conv-${params.conversationId}`,
-      url: `/chat?c=${encodeURIComponent(params.conversationId)}`,
-      conversationId: params.conversationId,
-      messageId: params.messageId,
-      timestamp: Date.now(),
-    },
-    vapid
+  const results = await Promise.all(
+    recipientBuckets.map((bucket) =>
+      dispatchPushToSubscriptions(
+        bucket.subscriptions,
+        {
+          ...basePayload,
+          recipientId: bucket.recipientId,
+          ackToken: signPushAckToken(params.messageId, bucket.recipientId, vapid.privateKey),
+        },
+        vapid
+      )
+    )
+  );
+
+  return results.reduce(
+    (acc, r) => ({ sent: acc.sent + r.sent, failed: acc.failed + r.failed }),
+    { sent: 0, failed: 0 }
   );
 }
 

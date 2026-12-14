@@ -6,11 +6,12 @@ import { io, Socket } from "socket.io-client";
 import { useChatStore } from "@/store/useChatStore";
 import { MessageItem } from "@/types";
 import { sounds } from "@/lib/sound";
-import { formatPushPreview, createKeyedDebouncer, isMutedUntilActive } from "@/lib/utils";
+import { formatPushPreview, createKeyedDebouncer, isMutedUntilActive, buildSlimSocketMessage } from "@/lib/utils";
 import {
   showDeviceNotification,
   syncPushSubscriptionOnLoad,
   markConversationReadOnServer,
+  scheduleDeliveredAck,
   hasActivePushSubscription,
 } from "@/lib/notifications";
 
@@ -38,16 +39,14 @@ export function useSocket() {
   const [socket, setSocket] = useState<Socket | null>(socketInstance);
   const socketRef = useRef<Socket | null>(socketInstance);
 
-  const {
-    addMessage,
-    updateMessage,
-    removeMessage,
-    setOnlineUsers,
-    setUserLastSeenMap,
-    setUserPresence,
-    setUserTyping,
-    setActiveCall,
-  } = useChatStore();
+  const addMessage = useChatStore((s) => s.addMessage);
+  const updateMessage = useChatStore((s) => s.updateMessage);
+  const removeMessage = useChatStore((s) => s.removeMessage);
+  const setOnlineUsers = useChatStore((s) => s.setOnlineUsers);
+  const setUserLastSeenMap = useChatStore((s) => s.setUserLastSeenMap);
+  const setUserPresence = useChatStore((s) => s.setUserPresence);
+  const setUserTyping = useChatStore((s) => s.setUserTyping);
+  const setActiveCall = useChatStore((s) => s.setActiveCall);
 
   useEffect(() => {
     if (!session?.user?.id) return;
@@ -80,7 +79,8 @@ export function useSocket() {
         reconnectionDelay: 1000,
         reconnectionDelayMax: 5000,
         timeout: 20000,
-        transports: ["polling", "websocket"],
+        transports: ["websocket", "polling"],
+        tryAllTransports: true,
       });
     }
 
@@ -216,11 +216,19 @@ export function useSocket() {
       });
     };
 
+    const ackedDeliveredIds = new Set<string>();
+    const markDeliveredAcked = (msgId: string) => {
+      if (ackedDeliveredIds.has(msgId)) return false;
+      if (ackedDeliveredIds.size > 500) ackedDeliveredIds.clear();
+      ackedDeliveredIds.add(msgId);
+      return true;
+    };
+
     socket.on("receive_message", (message: MessageItem) => {
       const state = useChatStore.getState();
       const muted = isConversationMuted(message.conversationId);
       const alreadyInStore = (state.messages[message.conversationId] || []).some((m) => m.id === message.id);
-      if (!alreadyInStore && !muted) {
+      if (!alreadyInStore && !muted && message.senderId !== session.user.id) {
         sounds.playReceived();
       }
       addMessage(message.conversationId, message, session.user.id);
@@ -232,24 +240,37 @@ export function useSocket() {
         useChatStore.getState().setUserRecording(message.conversationId, senderHandle, false);
       }
 
+      if (message.senderId === session.user.id) {
+        return;
+      }
+
       const isViewing =
         state.activeConversationId === message.conversationId &&
+        state.isChatVisible &&
         typeof document !== "undefined" &&
         !document.hidden;
 
       if (isViewing) {
+        const conv = state.conversations.find((c) => c.id === message.conversationId);
+        const memberIds = conv?.members.map((m) => m.userId);
         socket.emit("mark_messages_read", {
           conversationId: message.conversationId,
           readerId: session.user.id,
+          memberIds,
+          messageIds: [message.id],
+          upToMessageId: message.id,
         });
         // Single debounced /read sync handles 0ms socket timing and collapses burst messages into 1 POST
-        markConversationReadOnServer(message.conversationId, 600);
+        markConversationReadOnServer(message.conversationId, 500);
       } else {
-        socket.emit("message_delivered", {
-          conversationId: message.conversationId,
-          messageId: message.id,
-          senderId: message.senderId,
-        });
+        if (markDeliveredAcked(message.id)) {
+          socket.emit("message_delivered", {
+            conversationId: message.conversationId,
+            messageId: message.id,
+            senderId: message.senderId,
+          });
+          scheduleDeliveredAck(message.conversationId, message.id, 500);
+        }
 
         // WhatsApp-style live in-app dropdown banner (suppressed when chat is muted)
         if (!muted) {
@@ -291,14 +312,17 @@ export function useSocket() {
           });
       }
 
-      if (state.activeConversationId !== message.conversationId) {
+      if (state.activeConversationId !== message.conversationId || !state.isChatVisible || document.hidden) {
         if (!alreadyInStore) {
           if (!muted) sounds.playReceived();
-          socket.emit("message_delivered", {
-            conversationId: message.conversationId,
-            messageId: message.id,
-            senderId: message.senderId,
-          });
+          if (markDeliveredAcked(message.id)) {
+            socket.emit("message_delivered", {
+              conversationId: message.conversationId,
+              messageId: message.id,
+              senderId: message.senderId,
+            });
+            scheduleDeliveredAck(message.conversationId, message.id, 500);
+          }
         }
         if (!muted) {
           state.setLiveNotification(message);
@@ -314,51 +338,38 @@ export function useSocket() {
       }
     });
 
-    // Real-time status update (Instant double tick & blue tick feedback)
+    // Real-time status update (single & batched, monotonic, strictly matched by messageId)
     socket.on("message_status_update", ({ conversationId, messageId, status }: { conversationId: string; messageId: string; status: any }) => {
-      const state = useChatStore.getState();
-      const rank: Record<string, number> = { SENT: 1, DELIVERED: 2, SEEN: 3 };
-      const applyUpdate = (msg: MessageItem) => {
-        if (msg.id === messageId || (msg.isOptimistic && msg.senderId === session?.user?.id)) {
-          const currentRank = rank[msg.status || "SENT"] || 1;
-          const nextRank = rank[status] || 1;
-          return {
-            ...msg,
-            status: nextRank >= currentRank ? status : msg.status,
-            isOptimistic: false,
-          };
-        }
-        return msg;
-      };
-
-      const currentMessages = state.messages[conversationId] || [];
-      state.setMessages(conversationId, currentMessages.map(applyUpdate));
-
-      const updatedConvs = state.conversations.map((conv) =>
-        conv.id === conversationId
-          ? { ...conv, messages: conv.messages.map(applyUpdate) }
-          : conv
-      );
-      state.setConversations(updatedConvs);
+      useChatStore.getState().applyMessageStatusUpdates([
+        { conversationId, messageId, status },
+      ]);
     });
 
-    socket.on("messages_seen", ({ conversationId, readerId }: { conversationId: string; readerId: string }) => {
-      const state = useChatStore.getState();
-      const markSeen = (msg: MessageItem) =>
-        msg.senderId !== readerId
-          ? { ...msg, status: "SEEN" as any, isOptimistic: false }
-          : msg;
-
-      const currentMessages = state.messages[conversationId] || [];
-      state.setMessages(conversationId, currentMessages.map(markSeen));
-
-      const updatedConvs = state.conversations.map((conv) =>
-        conv.id === conversationId
-          ? { ...conv, messages: conv.messages.map(markSeen) }
-          : conv
-      );
-      state.setConversations(updatedConvs);
+    socket.on("message_status_batch_update", ({ updates }: { updates: Array<{ conversationId: string; messageId: string; status: any }> }) => {
+      if (Array.isArray(updates) && updates.length > 0) {
+        useChatStore.getState().applyMessageStatusUpdates(updates);
+      }
     });
+
+    socket.on(
+      "messages_seen",
+      ({
+        conversationId,
+        readerId,
+        messageIds,
+        upToMessageId,
+      }: {
+        conversationId: string;
+        readerId: string;
+        messageIds?: string[];
+        upToMessageId?: string;
+      }) => {
+        useChatStore.getState().markMessagesAsSeen(conversationId, readerId, {
+          messageIds,
+          upToMessageId,
+        });
+      }
+    );
 
     socket.on("reaction_updated", ({ messageId, conversationId, action, reaction, emoji, userId }: any) => {
       const state = useChatStore.getState();
@@ -522,14 +533,32 @@ export function useSocket() {
 
   const emitSendMessage = useCallback((message: MessageItem, memberIds?: string[]) => {
     (socketInstance || socketRef.current)?.emit("send_message", {
-      ...message,
+      ...buildSlimSocketMessage(message),
       conversationMembers: memberIds,
     });
   }, []);
 
-  const markAsRead = useCallback((conversationId: string) => {
-    (socketInstance || socketRef.current)?.emit("mark_messages_read", { conversationId });
-  }, []);
+  const markAsRead = useCallback(
+    (
+      conversationId: string,
+      options?: { memberIds?: string[]; messageIds?: string[]; upToMessageId?: string }
+    ) => {
+      (socketInstance || socketRef.current)?.emit("mark_messages_read", {
+        conversationId,
+        readerId: socketUserId,
+        ...options,
+      });
+    },
+    []
+  );
+
+  const emitDeliveredBatch = useCallback(
+    (acks: Array<{ conversationId: string; messageId: string; senderId: string }>) => {
+      if (!acks || acks.length === 0) return;
+      (socketInstance || socketRef.current)?.emit("messages_delivered_batch", { acks });
+    },
+    []
+  );
 
   const emitReaction = useCallback((payload: any) => {
     (socketInstance || socketRef.current)?.emit("reaction_update", payload);
@@ -668,6 +697,7 @@ export function useSocket() {
       stopTyping,
       emitSendMessage,
       markAsRead,
+      emitDeliveredBatch,
       emitReaction,
       emitClearChat,
       emitDeleteConversation,
@@ -688,6 +718,7 @@ export function useSocket() {
       stopTyping,
       emitSendMessage,
       markAsRead,
+      emitDeliveredBatch,
       emitReaction,
       emitClearChat,
       emitDeleteConversation,

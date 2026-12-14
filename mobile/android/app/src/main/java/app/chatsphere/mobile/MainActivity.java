@@ -1,30 +1,221 @@
 package app.chatsphere.mobile;
 
 import android.Manifest;
+import android.app.DownloadManager;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.ContentResolver;
+import android.content.ContentValues;
+import android.content.Context;
+import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.media.MediaScannerConnection;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
+import android.provider.MediaStore;
+import android.util.Base64;
+import android.view.ViewGroup;
+import android.webkit.CookieManager;
+import android.webkit.JavascriptInterface;
+import android.webkit.URLUtil;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.widget.Toast;
 import androidx.activity.OnBackPressedCallback;
 import androidx.core.app.ActivityCompat;
+import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.BridgeWebViewClient;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.OutputStream;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import org.json.JSONObject;
 
 public class MainActivity extends BridgeActivity {
     private static final int REQUEST_POST_NOTIFICATIONS = 1001;
+    private static final String NOTIFICATION_CHANNEL_ID = "chatsphere_messages";
+    private static final String EXTRA_CONVERSATION_ID = "conversationId";
+    private static final String OFFLINE_ASSET_URL = "file:///android_asset/public/index.html";
+
+    private final ExecutorService ioExecutor = Executors.newSingleThreadExecutor();
+    private String pendingConversationId = null;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
+        createNotificationChannel();
+        captureConversationExtra(getIntent());
+
         WebView webView = getBridge() != null ? getBridge().getWebView() : null;
-        if (webView != null) {
+        if (webView != null && getBridge() != null) {
             WebSettings settings = webView.getSettings();
             settings.setMediaPlaybackRequiresUserGesture(false);
             settings.setDomStorageEnabled(true);
+
+            // Apply system bar, notch, and IME keyboard insets cleanly across Android 10-15
+            ViewCompat.setOnApplyWindowInsetsListener(webView, (v, windowInsets) -> {
+                Insets insets = windowInsets.getInsets(
+                    WindowInsetsCompat.Type.systemBars() |
+                    WindowInsetsCompat.Type.ime() |
+                    WindowInsetsCompat.Type.displayCutout()
+                );
+                ViewGroup.LayoutParams rawParams = v.getLayoutParams();
+                if (rawParams instanceof ViewGroup.MarginLayoutParams) {
+                    ViewGroup.MarginLayoutParams mlp = (ViewGroup.MarginLayoutParams) rawParams;
+                    mlp.leftMargin = insets.left;
+                    mlp.topMargin = insets.top;
+                    mlp.rightMargin = insets.right;
+                    mlp.bottomMargin = insets.bottom;
+                    v.setLayoutParams(mlp);
+                }
+                return WindowInsetsCompat.CONSUMED;
+            });
+
+            webView.addJavascriptInterface(new AndroidNotificationBridge(), "AndroidNotifications");
+
+            webView.setDownloadListener((url, userAgent, contentDisposition, mimetype, contentLength) ->
+                handleWebViewDownload(url, userAgent, contentDisposition, mimetype)
+            );
+
+            getBridge().setWebViewClient(
+                new BridgeWebViewClient(getBridge()) {
+                    @Override
+                    public void onPageFinished(WebView view, String url) {
+                        super.onPageFinished(view, url);
+                        flushPendingConversationOpen(view);
+                    }
+
+                    @Override
+                    public void onReceivedError(
+                        WebView view,
+                        WebResourceRequest request,
+                        WebResourceError error
+                    ) {
+                        super.onReceivedError(view, request, error);
+                        if (request != null && request.isForMainFrame()) {
+                            String failingUrl = request.getUrl() != null ? request.getUrl().toString() : "";
+                            if (!failingUrl.startsWith("file://")) {
+                                view.loadUrl(OFFLINE_ASSET_URL + "?retry=" + Uri.encode(failingUrl));
+                            }
+                        }
+                    }
+                }
+            );
         }
 
+        requestNotificationsPermissionIfNeeded();
+
+        getOnBackPressedDispatcher().addCallback(
+            this,
+            new OnBackPressedCallback(true) {
+                @Override
+                public void handleOnBackPressed() {
+                    WebView activeWebView = getBridge() != null ? getBridge().getWebView() : null;
+                    if (activeWebView == null) {
+                        moveTaskToBack(true);
+                        return;
+                    }
+
+                    activeWebView.evaluateJavascript(
+                        "(function(){try{return Boolean(window.__chatsphereHandleAndroidBack && window.__chatsphereHandleAndroidBack());}catch(e){return false;}})();",
+                        result -> {
+                            if ("true".equals(result)) {
+                                return;
+                            }
+                            String currentUrl = activeWebView.getUrl() != null ? activeWebView.getUrl() : "";
+                            String path = Uri.parse(currentUrl).getPath();
+                            boolean isRootShell =
+                                currentUrl.startsWith("file://") ||
+                                path == null ||
+                                path.isEmpty() ||
+                                "/".equals(path) ||
+                                "/chat".equals(path) ||
+                                "/login".equals(path);
+
+                            if (!isRootShell && activeWebView.canGoBack()) {
+                                activeWebView.goBack();
+                            } else {
+                                moveTaskToBack(true);
+                            }
+                        }
+                    );
+                }
+            }
+        );
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        captureConversationExtra(intent);
+        WebView webView = getBridge() != null ? getBridge().getWebView() : null;
+        if (webView != null) {
+            flushPendingConversationOpen(webView);
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(
+        int requestCode,
+        String[] permissions,
+        int[] grantResults
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQUEST_POST_NOTIFICATIONS) {
+            WebView webView = getBridge() != null ? getBridge().getWebView() : null;
+            if (webView != null) {
+                webView.post(() ->
+                    webView.evaluateJavascript(
+                        "window.dispatchEvent(new CustomEvent('chatsphere:push_status'));",
+                        null
+                    )
+                );
+            }
+        }
+    }
+
+    @Override
+    public void onDestroy() {
+        ioExecutor.shutdownNow();
+        super.onDestroy();
+    }
+
+    private void captureConversationExtra(Intent intent) {
+        if (intent == null) return;
+        String convId = intent.getStringExtra(EXTRA_CONVERSATION_ID);
+        if (convId != null && !convId.trim().isEmpty()) {
+            pendingConversationId = convId.trim();
+        }
+    }
+
+    private void flushPendingConversationOpen(WebView webView) {
+        if (pendingConversationId == null || pendingConversationId.isEmpty()) return;
+        String convJson = JSONObject.quote(pendingConversationId);
+        pendingConversationId = null;
+        webView.post(() ->
+            webView.evaluateJavascript(
+                "window.dispatchEvent(new CustomEvent('chatsphere:open_conversation',{detail:{conversationId:" +
+                    convJson +
+                    "}}));",
+                null
+            )
+        );
+    }
+
+    private void requestNotificationsPermissionIfNeeded() {
         if (
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
@@ -36,23 +227,204 @@ public class MainActivity extends BridgeActivity {
                 REQUEST_POST_NOTIFICATIONS
             );
         }
+    }
 
-        // Route hardware Back / swipe-back through WebView history so in-app calls, modals, and chats step back cleanly.
-        getOnBackPressedDispatcher().addCallback(
-            this,
-            new OnBackPressedCallback(true) {
-                @Override
-                public void handleOnBackPressed() {
-                    WebView activeWebView = getBridge() != null ? getBridge().getWebView() : null;
-                    if (activeWebView != null && activeWebView.canGoBack()) {
-                        activeWebView.goBack();
-                        return;
-                    }
-                    setEnabled(false);
-                    getOnBackPressedDispatcher().onBackPressed();
-                    setEnabled(true);
-                }
-            }
+    private void createNotificationChannel() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
+        NotificationManager manager = getSystemService(NotificationManager.class);
+        if (manager == null) return;
+        NotificationChannel channel = new NotificationChannel(
+            NOTIFICATION_CHANNEL_ID,
+            "Messages",
+            NotificationManager.IMPORTANCE_HIGH
         );
+        channel.setDescription("Incoming ChatSphere messages and calls");
+        channel.enableVibration(true);
+        manager.createNotificationChannel(channel);
+    }
+
+    private void handleWebViewDownload(
+        String url,
+        String userAgent,
+        String contentDisposition,
+        String mimetype
+    ) {
+        if (url == null || url.isEmpty()) return;
+
+        if (url.startsWith("data:")) {
+            saveDataUrlToDownloads(url, contentDisposition, mimetype);
+            return;
+        }
+
+        try {
+            String filename = URLUtil.guessFileName(url, contentDisposition, mimetype);
+            DownloadManager.Request req = new DownloadManager.Request(Uri.parse(url));
+            String cookie = CookieManager.getInstance().getCookie(url);
+            if (cookie != null && !cookie.isEmpty()) {
+                req.addRequestHeader("Cookie", cookie);
+            }
+            if (userAgent != null && !userAgent.isEmpty()) {
+                req.addRequestHeader("User-Agent", userAgent);
+            }
+            if (mimetype != null && !mimetype.isEmpty()) {
+                req.setMimeType(mimetype);
+            }
+            req.setTitle(filename);
+            req.setDescription("Downloading from ChatSphere");
+            req.setNotificationVisibility(
+                DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED
+            );
+            req.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, filename);
+
+            DownloadManager dm = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
+            if (dm != null) {
+                dm.enqueue(req);
+                Toast.makeText(this, "Downloading " + filename, Toast.LENGTH_SHORT).show();
+            }
+        } catch (Exception ex) {
+            Toast.makeText(this, "Download failed", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void saveDataUrlToDownloads(
+        String dataUrl,
+        String contentDisposition,
+        String fallbackMime
+    ) {
+        ioExecutor.execute(() -> {
+            try {
+                int commaIdx = dataUrl.indexOf(',');
+                if (commaIdx <= 0) return;
+
+                String header = dataUrl.substring(5, commaIdx);
+                boolean isBase64 = header.contains(";base64");
+                String mime = header.split(";")[0];
+                if (mime == null || mime.isEmpty()) {
+                    mime = fallbackMime != null && !fallbackMime.isEmpty()
+                        ? fallbackMime
+                        : "application/octet-stream";
+                }
+
+                String rawPayload = dataUrl.substring(commaIdx + 1);
+                byte[] bytes = isBase64
+                    ? Base64.decode(rawPayload, Base64.DEFAULT)
+                    : Uri.decode(rawPayload).getBytes();
+
+                String guessedName = URLUtil.guessFileName("download", contentDisposition, mime);
+                String safeName =
+                    guessedName != null && !guessedName.trim().isEmpty()
+                        ? guessedName
+                        : "chatsphere-" + System.currentTimeMillis();
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    ContentResolver resolver = getContentResolver();
+                    ContentValues values = new ContentValues();
+                    values.put(MediaStore.Downloads.DISPLAY_NAME, safeName);
+                    values.put(MediaStore.Downloads.MIME_TYPE, mime);
+                    values.put(
+                        MediaStore.Downloads.RELATIVE_PATH,
+                        Environment.DIRECTORY_DOWNLOADS + "/ChatSphere"
+                    );
+                    Uri uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                    if (uri != null) {
+                        try (OutputStream out = resolver.openOutputStream(uri)) {
+                            if (out != null) out.write(bytes);
+                        }
+                    }
+                } else {
+                    File downloadsDir = Environment.getExternalStoragePublicDirectory(
+                        Environment.DIRECTORY_DOWNLOADS
+                    );
+                    if (!downloadsDir.exists()) downloadsDir.mkdirs();
+                    File outFile = new File(downloadsDir, safeName);
+                    try (FileOutputStream fos = new FileOutputStream(outFile)) {
+                        fos.write(bytes);
+                    }
+                    MediaScannerConnection.scanFile(
+                        this,
+                        new String[] { outFile.getAbsolutePath() },
+                        new String[] { mime },
+                        null
+                    );
+                }
+
+                runOnUiThread(() ->
+                    Toast
+                        .makeText(this, "Saved to Downloads/" + safeName, Toast.LENGTH_SHORT)
+                        .show()
+                );
+            } catch (Exception ex) {
+                runOnUiThread(() ->
+                    Toast.makeText(this, "Failed to save attachment", Toast.LENGTH_SHORT).show()
+                );
+            }
+        });
+    }
+
+    private class AndroidNotificationBridge {
+        @JavascriptInterface
+        public boolean hasPermission() {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true;
+            return (
+                ContextCompat.checkSelfPermission(
+                    MainActivity.this,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) == PackageManager.PERMISSION_GRANTED
+            );
+        }
+
+        @JavascriptInterface
+        public void requestPermission() {
+            runOnUiThread(MainActivity.this::requestNotificationsPermissionIfNeeded);
+        }
+
+        @JavascriptInterface
+        public void show(String title, String body, String conversationId) {
+            if (!hasPermission()) return;
+            NotificationManager manager = getSystemService(NotificationManager.class);
+            if (manager == null) return;
+
+            Intent tapIntent = new Intent(MainActivity.this, MainActivity.class);
+            tapIntent.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            if (conversationId != null && !conversationId.trim().isEmpty()) {
+                tapIntent.putExtra(EXTRA_CONVERSATION_ID, conversationId.trim());
+            }
+
+            int notifId =
+                conversationId != null && !conversationId.trim().isEmpty()
+                    ? conversationId.trim().hashCode()
+                    : (int) (System.currentTimeMillis() & 0x7fffffff);
+
+            PendingIntent pendingIntent = PendingIntent.getActivity(
+                MainActivity.this,
+                notifId,
+                tapIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+            );
+
+            NotificationCompat.Builder builder = new NotificationCompat.Builder(
+                MainActivity.this,
+                NOTIFICATION_CHANNEL_ID
+            )
+                .setSmallIcon(R.mipmap.ic_launcher)
+                .setContentTitle(title != null && !title.isEmpty() ? title : "ChatSphere")
+                .setContentText(body != null ? body : "New message")
+                .setStyle(new NotificationCompat.BigTextStyle().bigText(body != null ? body : ""))
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setDefaults(NotificationCompat.DEFAULT_ALL)
+                .setAutoCancel(true)
+                .setContentIntent(pendingIntent);
+
+            manager.notify(notifId, builder.build());
+        }
+
+        @JavascriptInterface
+        public void clear(String conversationId) {
+            if (conversationId == null || conversationId.trim().isEmpty()) return;
+            NotificationManager manager = getSystemService(NotificationManager.class);
+            if (manager != null) {
+                manager.cancel(conversationId.trim().hashCode());
+            }
+        }
     }
 }

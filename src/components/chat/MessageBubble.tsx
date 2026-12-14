@@ -1,10 +1,12 @@
 "use client";
 
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useMemo } from "react";
 import { formatTime, parseVoiceWaveform, parseCallLogContent, formatCallDurationLabel } from "@/lib/utils";
 import { MessageItem, UserSummary } from "@/types";
 import { MediaLightbox } from "./MediaLightbox";
 import { AttachmentBadgeCard } from "./AttachmentBadgeCard";
+import { UploadProgressBar } from "./UploadProgressBar";
+import { getSendingProgressLabel } from "@/lib/fileSharing";
 import {
   AdaptiveGlassMenu,
   AdaptiveGlassMenuContent,
@@ -53,7 +55,7 @@ interface MessageBubbleProps {
   onForward?: (message: MessageItem) => void;
 }
 
-export function MessageBubble({
+export const MessageBubble = React.memo(function MessageBubble({
   message,
   isMine,
   isGroup,
@@ -152,15 +154,23 @@ export function MessageBubble({
   // Quick reaction emojis
   const quickEmojis = ["👍", "❤️", "😂", "🔥", "🎉", "👀"];
 
-  // Group reactions by emoji
-  const reactionsMap = new Map<string, { count: number; hasReacted: boolean; names: string[] }>();
-  message.reactions?.forEach((r) => {
-    const existing = reactionsMap.get(r.emoji) || { count: 0, hasReacted: false, names: [] };
-    existing.count += 1;
-    if (r.userId === currentUser.id) existing.hasReacted = true;
-    if (r.user?.name) existing.names.push(r.user.name);
-    reactionsMap.set(r.emoji, existing);
-  });
+  // Group reactions by emoji (memoized so typing/unrelated state changes don't recompute per bubble)
+  const reactionsMap = useMemo(() => {
+    const map = new Map<string, { count: number; hasReacted: boolean; names: string[] }>();
+    message.reactions?.forEach((r) => {
+      const existing = map.get(r.emoji) || { count: 0, hasReacted: false, names: [] };
+      existing.count += 1;
+      if (r.userId === currentUser.id) existing.hasReacted = true;
+      if (r.user?.name) existing.names.push(r.user.name);
+      map.set(r.emoji, existing);
+    });
+    return map;
+  }, [message.reactions, currentUser.id]);
+
+  const waveformBars = useMemo(
+    () => (message.type === "VOICE" ? parseVoiceWaveform(message.voiceWaveform, 20) : []),
+    [message.type, message.voiceWaveform]
+  );
 
   const toggleAudio = () => {
     const audio = audioRef.current;
@@ -578,7 +588,7 @@ export function MessageBubble({
                     }}
                     className="flex-1 flex items-center gap-[3px] h-7 cursor-pointer select-none"
                   >
-                    {parseVoiceWaveform(message.voiceWaveform, 20).map((height, idx, arr) => {
+                    {waveformBars.map((height, idx, arr) => {
                       const barPct = ((idx + 1) / arr.length) * 100;
                       const isPlayed = audioProgress >= barPct;
                       return (
@@ -659,7 +669,7 @@ export function MessageBubble({
               {/* Text Message or Optional Custom Caption */}
               {message.content && (!message.type || message.type === "TEXT") ? (
                 <div className="flex flex-wrap items-baseline justify-end gap-x-2 gap-y-0.5 select-none">
-                  <span className="text-[13.5px] leading-[17.5px] break-words [overflow-wrap:anywhere] max-w-full flex-1 min-w-fit text-left">
+                  <span className="text-[13.5px] leading-[17.5px] whitespace-pre-wrap break-words [overflow-wrap:anywhere] max-w-full flex-1 min-w-fit text-left">
                     {message.content}
                   </span>
                   <span
@@ -696,6 +706,20 @@ export function MessageBubble({
                   </p>
                 )
               )}
+
+              {isMine &&
+                message.isOptimistic &&
+                typeof message.uploadProgress === "number" && (
+                  <UploadProgressBar
+                    percent={message.uploadProgress}
+                    label={getSendingProgressLabel(
+                      message.type,
+                      message.content,
+                      message.fileName
+                    )}
+                    fileSize={message.fileSize}
+                  />
+                )}
             </>
           )}
 
@@ -754,4 +778,4 @@ export function MessageBubble({
     </div>
   </div>
   );
-}
+});

@@ -5,6 +5,7 @@ import { useSession } from "next-auth/react";
 import { useTheme } from "@/components/providers/ThemeProvider";
 import { fastLogout } from "@/lib/logout";
 import {
+  getDeviceNotificationPermission,
   requestAndEnableDeviceNotifications,
   subscribeToDevicePush,
   unsubscribeFromDevicePush,
@@ -73,11 +74,7 @@ export function SettingsView() {
 
   useEffect(() => {
     const syncPerm = () => {
-      if (typeof window !== "undefined" && "Notification" in window) {
-        setDeviceNotifPerm(Notification.permission);
-      } else {
-        setDeviceNotifPerm("unsupported");
-      }
+      setDeviceNotifPerm(getDeviceNotificationPermission());
     };
     syncPerm();
     window.addEventListener("chatsphere:push_status", syncPerm);
@@ -388,6 +385,17 @@ export function SettingsView() {
                   size="sm"
                   material="tinted"
                   onClick={async () => {
+                    const hasNativeAndroid =
+                      typeof window !== "undefined" &&
+                      Boolean((window as { AndroidNotifications?: unknown }).AndroidNotifications);
+                    if (hasNativeAndroid) {
+                      await showDeviceNotification({
+                        title: "ChatSphere Alerts Active",
+                        body: "Android notification bar & vibration are working.",
+                      });
+                      setStatus({ type: "success", message: "Test alert sent to your Android notification tray!" });
+                      return;
+                    }
                     await subscribeToDevicePush();
                     const res = await fetch("/api/push/subscribe", { method: "PUT" }).catch(() => null);
                     if (res?.ok) {

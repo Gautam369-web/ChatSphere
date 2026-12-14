@@ -1,7 +1,8 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { notifySocketServer } from "@/lib/socketNotify";
 
 export async function POST(req: Request, context: { params: Promise<{ id: string }> }) {
   const session = await getServerSession(authOptions);
@@ -35,7 +36,7 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
             },
           },
         },
-        select: { id: true },
+        select: { id: true, senderId: true },
         take: 100,
         orderBy: { createdAt: "desc" },
       }),
@@ -43,6 +44,7 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
 
     if (unreadMessages.length > 0) {
       const messageIds = unreadMessages.map((msg) => msg.id);
+      const memberIds = Array.from(new Set(unreadMessages.map((msg) => msg.senderId)));
       await prisma.$transaction([
         prisma.messageStatus.updateMany({
           where: {
@@ -61,6 +63,15 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
           skipDuplicates: true,
         }),
       ]);
+
+      after(async () => {
+        await notifySocketServer("/internal/seen", {
+          conversationId,
+          readerId: userId,
+          memberIds,
+          messageIds,
+        });
+      });
     }
 
     return NextResponse.json({ success: true, count: unreadMessages.length });

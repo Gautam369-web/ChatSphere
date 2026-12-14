@@ -165,9 +165,9 @@ export default function RegisterPage() {
             formData.email.trim().toLowerCase()
           );
         } catch {}
-        window.location.href = "/chat";
+        window.location.replace("/chat");
       } else {
-        window.location.href = "/login";
+        window.location.replace("/login");
       }
     } catch {
       setErrorMessage("Failed to verify code. Please try again.");

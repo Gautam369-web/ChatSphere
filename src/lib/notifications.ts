@@ -7,9 +7,36 @@ import {
 } from "@/lib/utils";
 
 const PUSH_ENDPOINT_STORAGE_KEY = "chatsphere_push_endpoint";
+const PUSH_SYNC_AT_KEY = "chatsphere_push_sync_at";
+const PUSH_RESYNC_TTL_MS = 12 * 60 * 60 * 1000;
 let pushSubscriptionActive: boolean | null = null;
 const recentNotificationKeys = new Map<string, number>();
 const notificationTagLocks = new Map<string, Promise<void>>();
+
+interface AndroidNotificationBridge {
+  hasPermission?: () => boolean;
+  requestPermission?: () => void;
+  show?: (title: string, body: string, conversationId: string) => void;
+  clear?: (conversationId: string) => void;
+}
+
+function getAndroidNotificationBridge(): AndroidNotificationBridge | null {
+  if (typeof window === "undefined") return null;
+  const bridge = (window as { AndroidNotifications?: AndroidNotificationBridge }).AndroidNotifications;
+  return bridge && typeof bridge.show === "function" ? bridge : null;
+}
+
+export function getDeviceNotificationPermission(): NotificationPermission | "unsupported" {
+  if (typeof window === "undefined") return "unsupported";
+  const androidBridge = getAndroidNotificationBridge();
+  if (androidBridge) {
+    return androidBridge.hasPermission?.() ? "granted" : "default";
+  }
+  if ("Notification" in window) {
+    return Notification.permission;
+  }
+  return "unsupported";
+}
 
 function withDeviceTagLock(tag: string, task: () => Promise<void>): Promise<void> {
   const prev = notificationTagLocks.get(tag) || Promise.resolve();
@@ -23,6 +50,9 @@ function withDeviceTagLock(tag: string, task: () => Promise<void>): Promise<void
 }
 
 export async function hasActivePushSubscription(): Promise<boolean> {
+  if (getAndroidNotificationBridge()) {
+    return getDeviceNotificationPermission() === "granted";
+  }
   if (pushSubscriptionActive === true) return true;
   if (
     typeof window === "undefined" ||
@@ -42,13 +72,64 @@ export async function hasActivePushSubscription(): Promise<boolean> {
   }
 }
 
+const pendingDeliveredIds = new Map<string, Set<string>>();
+let deliveredFlushTimer: ReturnType<typeof setTimeout> | null = null;
+
+function flushDeliveredAcks() {
+  deliveredFlushTimer = null;
+  if (typeof window === "undefined" || pendingDeliveredIds.size === 0) return;
+  const allIds: string[] = [];
+  for (const idSet of pendingDeliveredIds.values()) {
+    for (const id of idSet) allIds.push(id);
+  }
+  pendingDeliveredIds.clear();
+  if (allIds.length === 0) return;
+  for (let i = 0; i < allIds.length; i += 100) {
+    const batch = allIds.slice(i, i + 100);
+    fetch("/api/messages/delivered", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ messageIds: batch }),
+    }).catch(() => {});
+  }
+}
+
+/** Coalesces delivery ACKs into one batch POST unless cancelled quickly by reading the chat. */
+export function scheduleDeliveredAck(
+  conversationId: string,
+  messageId: string,
+  delayMs = 500
+) {
+  if (typeof window === "undefined" || !conversationId || !messageId) return;
+  let set = pendingDeliveredIds.get(conversationId);
+  if (!set) {
+    set = new Set<string>();
+    pendingDeliveredIds.set(conversationId, set);
+  }
+  set.add(messageId);
+  if (deliveredFlushTimer) clearTimeout(deliveredFlushTimer);
+  deliveredFlushTimer = setTimeout(flushDeliveredAcks, delayMs);
+}
+
+/** Cancels any pending /delivered batch for a conversation about to be marked SEEN via /read. */
+export function cancelDeliveredAck(conversationId: string) {
+  if (!conversationId) return;
+  pendingDeliveredIds.delete(conversationId);
+  if (pendingDeliveredIds.size === 0 && deliveredFlushTimer) {
+    clearTimeout(deliveredFlushTimer);
+    deliveredFlushTimer = null;
+  }
+}
+
 const readSyncDebouncer = createKeyedDebouncer((conversationId) => {
+  cancelDeliveredAck(conversationId);
   fetch(`/api/conversations/${conversationId}/read`, { method: "POST" }).catch(() => {});
 }, 600);
 
 /** Debounces /read POSTs per conversation so message bursts and focus switches trigger one server write. */
 export function markConversationReadOnServer(conversationId: string, delayMs = 600) {
   if (typeof window === "undefined" || !conversationId) return;
+  cancelDeliveredAck(conversationId);
   readSyncDebouncer.trigger(conversationId, delayMs);
 }
 
@@ -97,7 +178,7 @@ export async function registerNotificationServiceWorker(): Promise<ServiceWorker
   return swRegistrationPromise;
 }
 
-export async function subscribeToDevicePush(): Promise<NotificationPermission | "unsupported"> {
+export async function subscribeToDevicePush(forceSync = false): Promise<NotificationPermission | "unsupported"> {
   if (typeof window === "undefined" || !("Notification" in window)) {
     return "unsupported";
   }
@@ -109,13 +190,28 @@ export async function subscribeToDevicePush(): Promise<NotificationPermission | 
     const registration = await registerNotificationServiceWorker();
     if (!registration?.pushManager) return "granted";
 
-    const keyRes = await fetch("/api/push/public-key", { cache: "no-store" });
+    let subscription = await registration.pushManager.getSubscription();
+    if (!forceSync && subscription) {
+      try {
+        const lastEndpoint = localStorage.getItem(PUSH_ENDPOINT_STORAGE_KEY);
+        const lastSyncAt = Number(localStorage.getItem(PUSH_SYNC_AT_KEY) || "0");
+        if (
+          lastEndpoint === subscription.endpoint &&
+          Number.isFinite(lastSyncAt) &&
+          Date.now() - lastSyncAt < PUSH_RESYNC_TTL_MS
+        ) {
+          pushSubscriptionActive = true;
+          return "granted";
+        }
+      } catch {}
+    }
+
+    const keyRes = await fetch("/api/push/public-key");
     if (!keyRes.ok) return "granted";
     const { publicKey } = await keyRes.json();
     if (!publicKey) return "granted";
 
     const expectedKey = urlBase64ToUint8Array(publicKey);
-    let subscription = await registration.pushManager.getSubscription();
 
     if (subscription && !keysMatch(subscription.options?.applicationServerKey, expectedKey)) {
       await subscription.unsubscribe().catch(() => {});
@@ -154,6 +250,7 @@ export async function subscribeToDevicePush(): Promise<NotificationPermission | 
         pushSubscriptionActive = true;
         try {
           localStorage.setItem(PUSH_ENDPOINT_STORAGE_KEY, subJson.endpoint);
+          localStorage.setItem(PUSH_SYNC_AT_KEY, String(Date.now()));
         } catch {}
       }
     }
@@ -168,6 +265,7 @@ export async function unsubscribeFromDevicePush(): Promise<void> {
   if (typeof window === "undefined" || !("serviceWorker" in navigator)) return;
   try {
     localStorage.removeItem(PUSH_ENDPOINT_STORAGE_KEY);
+    localStorage.removeItem(PUSH_SYNC_AT_KEY);
   } catch {}
   try {
     const registration = await registerNotificationServiceWorker();
@@ -222,7 +320,17 @@ export async function syncPushSubscriptionOnLoad(): Promise<void> {
 }
 
 export async function requestAndEnableDeviceNotifications(): Promise<NotificationPermission | "unsupported"> {
-  if (typeof window === "undefined" || !("Notification" in window)) {
+  if (typeof window === "undefined") {
+    return "unsupported";
+  }
+  const androidBridge = getAndroidNotificationBridge();
+  if (androidBridge) {
+    androidBridge.requestPermission?.();
+    const perm = getDeviceNotificationPermission();
+    window.dispatchEvent(new CustomEvent("chatsphere:push_status"));
+    return perm;
+  }
+  if (!("Notification" in window)) {
     return "unsupported";
   }
   try {
@@ -241,7 +349,14 @@ export async function requestAndEnableDeviceNotifications(): Promise<Notificatio
 }
 
 export async function clearConversationNotifications(conversationId: string): Promise<void> {
-  if (typeof window === "undefined" || !("serviceWorker" in navigator)) return;
+  if (typeof window === "undefined") return;
+  const androidBridge = getAndroidNotificationBridge();
+  if (androidBridge && conversationId) {
+    try {
+      androidBridge.clear?.(conversationId);
+    } catch {}
+  }
+  if (!("serviceWorker" in navigator)) return;
   try {
     const registration = await registerNotificationServiceWorker();
     if (!registration?.getNotifications) return;
@@ -261,14 +376,26 @@ export async function showDeviceNotification(params: {
   conversationId?: string;
   messageId?: string;
 }): Promise<void> {
-  if (typeof window === "undefined" || !("Notification" in window)) return;
+  if (typeof window === "undefined") return;
+  const androidBridge = getAndroidNotificationBridge();
+  const dedupeKey = params.messageId ? `id:${params.messageId}` : "";
+
+  if (androidBridge) {
+    if (!androidBridge.hasPermission?.()) return;
+    if (!claimNotificationSlot(recentNotificationKeys, dedupeKey)) return;
+    try {
+      androidBridge.show?.(params.title, params.body, params.conversationId || "");
+    } catch {}
+    return;
+  }
+
+  if (!("Notification" in window)) return;
   if (Notification.permission !== "granted") return;
 
   const icon = params.icon || "/icons/icon-192x192.png";
   const uniqueTag = params.conversationId
     ? `conv-${params.conversationId}`
     : params.tag || `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-  const dedupeKey = params.messageId ? `id:${params.messageId}` : "";
 
   try {
     const registration = await registerNotificationServiceWorker();

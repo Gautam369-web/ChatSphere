@@ -148,7 +148,7 @@ export default function LoginPage() {
       });
 
       if (signInRes?.ok) {
-        window.location.href = "/chat";
+        window.location.replace("/chat");
       }
     } catch {
       setErrorMessage("Failed to verify code. Please try again.");

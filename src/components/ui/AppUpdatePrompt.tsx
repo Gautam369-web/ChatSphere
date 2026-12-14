@@ -10,8 +10,8 @@ import { shouldOfferAppUpdate } from "@/lib/utils";
 const UPDATE_WAVE_BLUE = ["#0b3fb8", "#0a6cff", "#5aa9ff", "#d6e9ff"] as const;
 
 const DISMISSED_VERSION_KEY = "chatsphere_dismissed_update_id";
-const VERSION_CHECK_INTERVAL_MS = 5 * 60 * 1000;
-const MIN_RECHECK_GAP_MS = 60 * 1000;
+const VERSION_CHECK_INTERVAL_MS = 15 * 60 * 1000;
+const MIN_RECHECK_GAP_MS = 5 * 60 * 1000;
 
 const CLIENT_BUILD_ID = process.env.NEXT_PUBLIC_APP_BUILD_ID || "";
 const CLIENT_VERSION = process.env.NEXT_PUBLIC_APP_VERSION || "1.0.0";
@@ -68,7 +68,7 @@ export function AppUpdatePrompt() {
 
       let fetchedBuildId: string | null = null;
       try {
-        const res = await fetch("/api/version", { cache: "no-store" });
+        const res = await fetch("/api/version");
         if (res.ok) {
           const data = await res.json();
           if (typeof data?.version === "string" && data.version) {

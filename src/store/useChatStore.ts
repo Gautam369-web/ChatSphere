@@ -1,6 +1,7 @@
+import { DeliveryStatus } from "@prisma/client";
 import { create } from "zustand";
-import { ConversationItem, ConversationMemberItem, MessageItem, UserSummary } from "@/types";
-import { mergeChronologicalMessages, sortConversationsForSidebar } from "@/lib/utils";
+import { ConversationItem, ConversationMemberItem, MessageItem } from "@/types";
+import { mergeChronologicalMessages, mergeMonotonicStatus, sortConversationsForSidebar } from "@/lib/utils";
 
 export interface ActiveCallState {
   caller: {
@@ -19,6 +20,7 @@ interface ChatStore {
   currentUserId: string | null;
   conversations: ConversationItem[];
   activeConversationId: string | null;
+  isChatVisible: boolean;
   messages: Record<string, MessageItem[]>; // conversationId -> messages
   messageCursors: Record<string, string | null>;
   hasMoreMessages: Record<string, boolean>;
@@ -36,6 +38,7 @@ interface ChatStore {
   setConversations: (conversations: ConversationItem[]) => void;
   upsertConversation: (conversation: ConversationItem) => void;
   setActiveConversationId: (id: string | null) => void;
+  setIsChatVisible: (visible: boolean) => void;
   setMessages: (conversationId: string, messages: MessageItem[]) => void;
   syncMessages: (
     conversationId: string,
@@ -45,6 +48,14 @@ interface ChatStore {
   ) => void;
   addMessage: (conversationId: string, message: MessageItem, currentUserId?: string) => void;
   updateMessage: (conversationId: string, messageId: string, updates: Partial<MessageItem>) => void;
+  applyMessageStatusUpdates: (
+    updates: Array<{ conversationId: string; messageId: string; status: DeliveryStatus }>
+  ) => void;
+  markMessagesAsSeen: (
+    conversationId: string,
+    readerId: string,
+    options?: { messageIds?: string[]; upToMessageId?: string }
+  ) => void;
   removeMessage: (conversationId: string, messageId: string) => void;
   setOnlineUsers: (userIds: string[]) => void;
   setUserLastSeenMap: (lastSeenMap: Record<string, string>) => void;
@@ -88,6 +99,7 @@ export const useChatStore = create<ChatStore>((set, get) => ({
   currentUserId: null,
   conversations: [],
   activeConversationId: null,
+  isChatVisible: true,
   messages: {},
   messageCursors: {},
   hasMoreMessages: {},
@@ -122,10 +134,12 @@ export const useChatStore = create<ChatStore>((set, get) => ({
     }),
 
   setActiveConversationId: (id) =>
-    set((state) => {
+    set(() => {
       // Clear replying to when switching conversations
       return { activeConversationId: id, replyingTo: null };
     }),
+
+  setIsChatVisible: (visible) => set({ isChatVisible: visible }),
 
   setMessages: (conversationId, messages) =>
     set((state) => ({
@@ -170,26 +184,41 @@ export const useChatStore = create<ChatStore>((set, get) => ({
       const isDuplicate = existingIndex >= 0;
       let updatedMessages: MessageItem[];
       if (isDuplicate) {
+        const existing = currentMessages[existingIndex];
         updatedMessages = [...currentMessages];
-        updatedMessages[existingIndex] = message;
+        updatedMessages[existingIndex] = {
+          ...existing,
+          ...message,
+          status: mergeMonotonicStatus(existing.status, message.status) as DeliveryStatus,
+          isOptimistic: existing.isOptimistic === false && message.isOptimistic ? false : message.isOptimistic,
+        };
       } else {
         updatedMessages = [...currentMessages, message];
       }
 
       const shouldIncrementUnread =
         !isDuplicate &&
-        state.activeConversationId !== conversationId &&
+        (state.activeConversationId !== conversationId || !state.isChatVisible) &&
         (!currentUserId || message.senderId !== currentUserId);
 
       // Also update conversation preview in list
       const updatedConvs = state.conversations.map((c) => {
         if (c.id === conversationId) {
+          const prevLast = c.messages[0];
+          const nextPreview =
+            prevLast && prevLast.id === message.id
+              ? {
+                  ...prevLast,
+                  ...message,
+                  status: mergeMonotonicStatus(prevLast.status, message.status) as DeliveryStatus,
+                }
+              : message;
           return {
             ...c,
             updatedAt: message.createdAt,
-            messages: [message],
+            messages: [nextPreview],
             unreadCount:
-              state.activeConversationId === conversationId
+              state.activeConversationId === conversationId && state.isChatVisible
                 ? 0
                 : shouldIncrementUnread
                 ? (c.unreadCount || 0) + 1
@@ -214,15 +243,149 @@ export const useChatStore = create<ChatStore>((set, get) => ({
   updateMessage: (conversationId, messageId, updates) =>
     set((state) => {
       const currentMessages = state.messages[conversationId] || [];
-      const updatedMessages = currentMessages.map((m) =>
-        m.id === messageId ? { ...m, ...updates } : m
-      );
-      return {
+      const mergePatch = (m: MessageItem): MessageItem => ({
+        ...m,
+        ...updates,
+        ...(updates.status !== undefined && {
+          status: mergeMonotonicStatus(m.status, updates.status) as DeliveryStatus,
+        }),
+      });
+      const updatedMessages = currentMessages.map((m) => (m.id === messageId ? mergePatch(m) : m));
+
+      let convsChanged = false;
+      const updatedConvs = state.conversations.map((c) => {
+        if (c.id !== conversationId || c.messages[0]?.id !== messageId) return c;
+        convsChanged = true;
+        return { ...c, messages: [mergePatch(c.messages[0]), ...c.messages.slice(1)] };
+      });
+
+      const patch: Partial<ChatStore> = {
         messages: {
           ...state.messages,
           [conversationId]: updatedMessages,
         },
       };
+      if (convsChanged) patch.conversations = updatedConvs;
+      return patch;
+    }),
+
+  applyMessageStatusUpdates: (updates) =>
+    set((state) => {
+      if (!updates || updates.length === 0) return state;
+      const byConv = new Map<string, Map<string, DeliveryStatus>>();
+      for (const u of updates) {
+        if (!u?.conversationId || !u?.messageId || !u?.status) continue;
+        let map = byConv.get(u.conversationId);
+        if (!map) {
+          map = new Map<string, DeliveryStatus>();
+          byConv.set(u.conversationId, map);
+        }
+        map.set(u.messageId, mergeMonotonicStatus(map.get(u.messageId), u.status) as DeliveryStatus);
+      }
+      if (byConv.size === 0) return state;
+
+      let messagesChanged = false;
+      const nextMessages = { ...state.messages };
+      for (const [convId, idToStatus] of byConv.entries()) {
+        const list = state.messages[convId];
+        if (!list) continue;
+        let listDirty = false;
+        const mapped = list.map((msg) => {
+          const target = idToStatus.get(msg.id);
+          if (!target) return msg;
+          const nextStatus = mergeMonotonicStatus(msg.status, target) as DeliveryStatus;
+          if (nextStatus === msg.status) return msg;
+          listDirty = true;
+          return { ...msg, status: nextStatus };
+        });
+        if (listDirty) {
+          messagesChanged = true;
+          nextMessages[convId] = mapped;
+        }
+      }
+
+      let convsChanged = false;
+      const nextConvs = state.conversations.map((conv) => {
+        const idToStatus = byConv.get(conv.id);
+        const last = conv.messages[0];
+        if (!idToStatus || !last) return conv;
+        const target = idToStatus.get(last.id);
+        if (!target) return conv;
+        const nextStatus = mergeMonotonicStatus(last.status, target) as DeliveryStatus;
+        if (nextStatus === last.status) return conv;
+        convsChanged = true;
+        return { ...conv, messages: [{ ...last, status: nextStatus }, ...conv.messages.slice(1)] };
+      });
+
+      if (!messagesChanged && !convsChanged) return state;
+      const patch: Partial<ChatStore> = {};
+      if (messagesChanged) patch.messages = nextMessages;
+      if (convsChanged) patch.conversations = nextConvs;
+      return patch;
+    }),
+
+  markMessagesAsSeen: (conversationId, readerId, options) =>
+    set((state) => {
+      if (!conversationId || !readerId) return state;
+      const idSet =
+        options?.messageIds && options.messageIds.length > 0
+          ? new Set(options.messageIds)
+          : null;
+      const currentMessages = state.messages[conversationId] || [];
+
+      let cutoffIndex = currentMessages.length - 1;
+      if (options?.upToMessageId) {
+        const foundIdx = currentMessages.findIndex((m) => m.id === options.upToMessageId);
+        if (foundIdx >= 0) {
+          cutoffIndex = foundIdx;
+        } else if (idSet) {
+          cutoffIndex = -1;
+        }
+      }
+
+      let messagesChanged = false;
+      const updatedMessages = currentMessages.map((msg, idx) => {
+        if (msg.senderId === readerId || msg.status === "SEEN") return msg;
+        const matchByCutoff = options?.upToMessageId
+          ? idx <= cutoffIndex
+          : !idSet;
+        const matchById = idSet ? idSet.has(msg.id) : false;
+        // Never blindly mark an unsent/brand-new optimistic message unless explicitly matched by ID
+        if (msg.isOptimistic && !matchById) return msg;
+        if (matchByCutoff || matchById) {
+          messagesChanged = true;
+          return { ...msg, status: "SEEN" as DeliveryStatus };
+        }
+        return msg;
+      });
+
+      let convsChanged = false;
+      const updatedConvs = state.conversations.map((conv) => {
+        if (conv.id !== conversationId) return conv;
+        const last = conv.messages[0];
+        if (!last || last.senderId === readerId || last.status === "SEEN") return conv;
+        const matchLast =
+          (!last.isOptimistic || Boolean(idSet?.has(last.id))) &&
+          ((!idSet && !options?.upToMessageId) ||
+            (idSet && idSet.has(last.id)) ||
+            (options?.upToMessageId &&
+              (last.id === options.upToMessageId ||
+                currentMessages.some((m, idx) => idx <= cutoffIndex && m.id === last.id))));
+        if (!matchLast) return conv;
+        convsChanged = true;
+        return { ...conv, messages: [{ ...last, status: "SEEN" as DeliveryStatus }, ...conv.messages.slice(1)] };
+      });
+
+      if (!messagesChanged && !convsChanged) return state;
+      const patch: Partial<ChatStore> = {};
+      if (messagesChanged) {
+        patch.messages = {
+          ...state.messages,
+          [conversationId]: updatedMessages,
+        };
+      }
+      if (convsChanged) patch.conversations = updatedConvs;
+      return patch;
     }),
 
   removeMessage: (conversationId, messageId) =>

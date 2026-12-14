@@ -1,4 +1,4 @@
-const STATIC_ASSET_CACHE = "chatsphere-static-v5";
+const STATIC_ASSET_CACHE = "chatsphere-static-v6";
 const PRECACHE_ASSETS = [
   "/icons/logo.png",
   "/icons/badge-96x96.png",
@@ -174,7 +174,26 @@ self.addEventListener("push", (event) => {
         },
       };
 
-      await self.registration.showNotification(displayTitle, options);
+      const ackPromise =
+        !isTest && data.messageId
+          ? fetch("/api/messages/delivered", {
+              method: "POST",
+              credentials: "include",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                messageIds: [data.messageId],
+                ...(data.recipientId && data.ackToken
+                  ? { recipientId: data.recipientId, ackToken: data.ackToken }
+                  : {}),
+              }),
+              keepalive: true,
+            }).catch(() => {})
+          : Promise.resolve();
+
+      await Promise.all([
+        self.registration.showNotification(displayTitle, options),
+        ackPromise,
+      ]);
     })
   );
 });

@@ -2,7 +2,13 @@
 
 import React from "react";
 import { Film, FolderArchive, FileText, Music, X } from "lucide-react";
-import { formatFileSize, getFileBadgeInfo, PreparedAttachment } from "@/lib/fileSharing";
+import {
+  AttachmentPrepProgress,
+  formatFileSize,
+  getFileBadgeInfo,
+  PreparedAttachment,
+} from "@/lib/fileSharing";
+import { UploadProgressBar } from "./UploadProgressBar";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
 
 interface AttachmentTrayProps {
@@ -10,6 +16,7 @@ interface AttachmentTrayProps {
   onRemove: (id: string) => void;
   onClearAll: () => void;
   isProcessing?: boolean;
+  progress?: AttachmentPrepProgress | null;
 }
 
 /** Preview tray shown above chat composer when pictures, documents, or folders are staged. */
@@ -18,18 +25,19 @@ export function AttachmentTray({
   onRemove,
   onClearAll,
   isProcessing = false,
+  progress = null,
 }: AttachmentTrayProps) {
   if (attachments.length === 0 && !isProcessing) return null;
 
   return (
     <SurfaceCard className="w-full min-w-0 overflow-hidden mb-2.5 p-2 sm:p-2.5 !rounded-2xl space-y-2">
       <div className="flex items-center justify-between gap-2 px-1">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 tabular-nums">
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 tabular-nums truncate">
           {isProcessing
-            ? "Preparing files..."
+            ? progress?.label || "Preparing files..."
             : `${attachments.length} ${attachments.length === 1 ? "attachment" : "attachments"} ready`}
         </span>
-        {attachments.length > 1 && (
+        {attachments.length > 1 && !isProcessing && (
           <button
             type="button"
             onClick={onClearAll}
@@ -39,6 +47,16 @@ export function AttachmentTray({
           </button>
         )}
       </div>
+
+      {isProcessing && (
+        <div className="px-1">
+          <UploadProgressBar
+            percent={progress?.percent ?? 15}
+            label={progress?.label || "Preparing files..."}
+            subtle
+          />
+        </div>
+      )}
 
       <div className="flex items-center gap-2 overflow-x-auto pb-1 min-w-0">
         {attachments.map((att) => {

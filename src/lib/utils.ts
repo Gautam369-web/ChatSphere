@@ -53,6 +53,39 @@ export function formatLastSeen(date: Date | string): string {
   return `${d.toLocaleDateString()} at ${timeStr}`;
 }
 
+export type CanonicalDeliveryStatus = "SENT" | "DELIVERED" | "SEEN";
+
+const STATUS_RANK: Record<string, number> = {
+  SENDING: 0,
+  SENT: 1,
+  DELIVERED: 2,
+  SEEN: 3,
+};
+
+/** Monotonically merges message tick status so ticks never downgrade (SENT < DELIVERED < SEEN). */
+export function mergeMonotonicStatus(
+  current?: string | null,
+  next?: string | null
+): CanonicalDeliveryStatus {
+  const cRank = current ? (STATUS_RANK[current] ?? 1) : 1;
+  const nRank = next ? (STATUS_RANK[next] ?? 0) : 0;
+  const winner = nRank >= cRank ? next || current || "SENT" : current || "SENT";
+  if (winner === "SEEN" || winner === "DELIVERED") return winner;
+  return "SENT";
+}
+
+/** Generates a URL-safe client message ID suitable for direct persistence & real-time reconciliation. */
+export function createMessageId(): string {
+  const ts = Date.now().toString(36);
+  const rand =
+    typeof globalThis !== "undefined" &&
+    typeof globalThis.crypto !== "undefined" &&
+    typeof globalThis.crypto.randomUUID === "function"
+      ? globalThis.crypto.randomUUID().replace(/-/g, "").slice(0, 12)
+      : Math.random().toString(36).slice(2, 12);
+  return `msg_${ts}_${rand}`;
+}
+
 export function resolveMessageStatus(
   msg: {
     senderId: string;
@@ -91,6 +124,7 @@ export function mergeChronologicalMessages<
     content?: string | null;
     createdAt: Date | string;
     isOptimistic?: boolean;
+    status?: string | null;
   }
 >(
   existing: T[],
@@ -104,9 +138,17 @@ export function mergeChronologicalMessages<
     for (const msg of incoming) byId.set(msg.id, msg);
     for (const msg of existing) byId.set(msg.id, msg);
   } else {
+    const existingById = new Map<string, T>();
+    for (const msg of existing) existingById.set(msg.id, msg);
+
     let newestIncomingTime = 0;
     for (const msg of incoming) {
-      byId.set(msg.id, msg);
+      const prev = existingById.get(msg.id);
+      if (prev && prev.status && mergeMonotonicStatus(prev.status, msg.status) !== (msg.status || "SENT")) {
+        byId.set(msg.id, { ...msg, status: mergeMonotonicStatus(prev.status, msg.status) });
+      } else {
+        byId.set(msg.id, msg);
+      }
       const ts = new Date(msg.createdAt).getTime();
       if (ts > newestIncomingTime) newestIncomingTime = ts;
     }
@@ -114,14 +156,23 @@ export function mergeChronologicalMessages<
     for (const msg of existing) {
       if (byId.has(msg.id)) continue;
       const msgTs = new Date(msg.createdAt).getTime();
-      const matchedCanonical = incoming.some(
+      const matchedCanonical = incoming.find(
         (s) =>
           msg.isOptimistic &&
           s.senderId === msg.senderId &&
           (s.content || "") === (msg.content || "") &&
           Math.abs(new Date(s.createdAt).getTime() - msgTs) < 15000
       );
-      if (matchedCanonical) continue;
+      if (matchedCanonical) {
+        if (msg.status) {
+          const cur = byId.get(matchedCanonical.id) || matchedCanonical;
+          const mergedStatus = mergeMonotonicStatus(msg.status, cur.status);
+          if (mergedStatus !== (cur.status || "SENT")) {
+            byId.set(matchedCanonical.id, { ...cur, status: mergedStatus });
+          }
+        }
+        continue;
+      }
       if (msg.isOptimistic || msgTs > newestIncomingTime) {
         byId.set(msg.id, msg);
       }
@@ -703,4 +754,95 @@ export function buildInitialsAvatarDataUri(name?: string | null): string {
   const safeInitials = initials.replace(/[<>&"']/g, "");
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${c1}"/><stop offset="100%" stop-color="${c2}"/></linearGradient></defs><rect width="80" height="80" fill="url(#g)"/><text x="50%" y="53%" dominant-baseline="middle" text-anchor="middle" fill="#ffffff" font-family="system-ui,-apple-system,sans-serif" font-size="30" font-weight="700">${safeInitials}</text></svg>`;
   return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
+}
+
+/** Strips redundant/heavy metadata (e.g. replyTo.mediaUrl, profile bio) before emitting over Socket.IO. */
+export function buildSlimSocketMessage<
+  T extends {
+    sender?: Record<string, any> | null;
+    replyTo?: Record<string, any> | null;
+    statuses?: unknown;
+    attachments?: unknown;
+    uploadProgress?: unknown;
+  }
+>(message: T): Omit<T, "statuses" | "attachments" | "uploadProgress"> {
+  const { statuses: _s, attachments: _a, uploadProgress: _u, ...rest } = message;
+  const slimSender = message.sender
+    ? {
+        id: message.sender.id,
+        name: message.sender.name ?? null,
+        username: message.sender.username,
+        image:
+          typeof message.sender.image === "string" &&
+          message.sender.image.startsWith("data:") &&
+          message.sender.image.length > 8192
+            ? null
+            : message.sender.image ?? null,
+        role: message.sender.role,
+      }
+    : undefined;
+
+  const slimReply = message.replyTo
+    ? {
+        id: message.replyTo.id,
+        type: message.replyTo.type,
+        content:
+          typeof message.replyTo.content === "string" && message.replyTo.content.length > 300
+            ? `${message.replyTo.content.slice(0, 297)}...`
+            : message.replyTo.content ?? null,
+        sender: message.replyTo.sender
+          ? {
+              id: message.replyTo.sender.id,
+              name: message.replyTo.sender.name ?? null,
+              username: message.replyTo.sender.username,
+            }
+          : { name: null, username: "User" },
+      }
+    : message.replyTo;
+
+  return {
+    ...rest,
+    ...(slimSender !== undefined && { sender: slimSender }),
+    ...(message.replyTo !== undefined && { replyTo: slimReply }),
+  } as Omit<T, "statuses" | "attachments" | "uploadProgress">;
+}
+
+/** Keeps localStorage cache lightweight by trimming large inline data URIs and limiting entries. */
+export function compactMessagesForCache<
+  T extends {
+    mediaUrl?: string | null;
+    content?: string | null;
+    replyTo?: { content?: string | null; mediaUrl?: string | null } | null;
+  }
+>(messages: T[], maxCount = 25): T[] {
+  const slice = messages.length > maxCount ? messages.slice(-maxCount) : messages;
+  return slice.map((msg) => {
+    const heavyMedia =
+      typeof msg.mediaUrl === "string" &&
+      msg.mediaUrl.startsWith("data:") &&
+      msg.mediaUrl.length > 16384;
+    const heavyReplyMedia =
+      typeof msg.replyTo?.mediaUrl === "string" && msg.replyTo.mediaUrl.length > 0;
+    const longReplyText =
+      typeof msg.replyTo?.content === "string" && msg.replyTo.content.length > 240;
+
+    if (!heavyMedia && !heavyReplyMedia && !longReplyText) {
+      return msg;
+    }
+
+    return {
+      ...msg,
+      ...(heavyMedia && { mediaUrl: null }),
+      ...(msg.replyTo &&
+        (heavyReplyMedia || longReplyText) && {
+          replyTo: {
+            ...msg.replyTo,
+            mediaUrl: undefined,
+            content: longReplyText
+              ? `${msg.replyTo.content!.slice(0, 237)}...`
+              : msg.replyTo.content,
+          },
+        }),
+    };
+  });
 }

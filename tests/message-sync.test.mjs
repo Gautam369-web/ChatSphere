@@ -21,7 +21,12 @@ import {
   canUseInteractiveWebGLLens,
   isGeneratedPlaceholderAvatar,
   buildInitialsAvatarDataUri,
+  mergeMonotonicStatus,
+  resolveMessageStatus,
+  buildSlimSocketMessage,
+  compactMessagesForCache,
 } from "../src/lib/utils.ts";
+import { buildZipBlob, getSendingProgressLabel } from "../src/lib/fileSharing.ts";
 
 test("sync preserves unsent optimistic and newer real-time messages while deduplicating matched DB rows", () => {
   const existing = [
@@ -433,4 +438,135 @@ test("avatar fallback detects placeholder URLs and builds safe local SVG initial
 
   const escaped = buildInitialsAvatarDataUri("<Test>");
   assert.ok(!decodeURIComponent(escaped).includes("<Test>"));
+});
+
+test("mergeMonotonicStatus and sync preserve higher SENT/DELIVERED/SEEN ticks without downgrades", () => {
+  assert.equal(mergeMonotonicStatus("SENT", "DELIVERED"), "DELIVERED");
+  assert.equal(mergeMonotonicStatus("DELIVERED", "SENT"), "DELIVERED");
+  assert.equal(mergeMonotonicStatus("DELIVERED", "SEEN"), "SEEN");
+  assert.equal(mergeMonotonicStatus("SEEN", "DELIVERED"), "SEEN");
+
+  const existing = [
+    { id: "m1", senderId: "u1", content: "hi", createdAt: "2026-01-01T10:00:00.000Z", status: "SEEN" },
+    { id: "m2", senderId: "u1", content: "yo", createdAt: "2026-01-01T10:00:05.000Z", status: "DELIVERED" },
+  ];
+  const staleIncoming = [
+    { id: "m1", senderId: "u1", content: "hi", createdAt: "2026-01-01T10:00:00.000Z", status: "SENT" },
+    { id: "m2", senderId: "u1", content: "yo", createdAt: "2026-01-01T10:00:05.000Z", status: "SENT" },
+  ];
+
+  const synced = mergeChronologicalMessages(existing, staleIncoming, { mode: "sync" });
+  assert.equal(synced.find((m) => m.id === "m1")?.status, "SEEN");
+  assert.equal(synced.find((m) => m.id === "m2")?.status, "DELIVERED");
+});
+
+test("resolveMessageStatus handles SENT, DELIVERED, SEEN statuses and lastReadAt accurately", () => {
+  const members = [
+    { userId: "u1", lastReadAt: "2026-01-01T10:05:00.000Z" },
+    { userId: "u2", lastReadAt: "2026-01-01T09:50:00.000Z" },
+  ];
+  assert.equal(
+    resolveMessageStatus(
+      { senderId: "u1", createdAt: "2026-01-01T10:00:00.000Z", statuses: [{ userId: "u1", status: "SENT" }] },
+      members
+    ),
+    "SENT"
+  );
+  assert.equal(
+    resolveMessageStatus(
+      {
+        senderId: "u1",
+        createdAt: "2026-01-01T10:00:00.000Z",
+        statuses: [{ userId: "u1", status: "SENT" }, { userId: "u2", status: "DELIVERED" }],
+      },
+      members
+    ),
+    "DELIVERED"
+  );
+  assert.equal(
+    resolveMessageStatus(
+      {
+        senderId: "u1",
+        createdAt: "2026-01-01T10:00:00.000Z",
+        statuses: [{ userId: "u1", status: "SENT" }, { userId: "u2", status: "SEEN" }],
+      },
+      members
+    ),
+    "SEEN"
+  );
+  assert.equal(
+    resolveMessageStatus(
+      { senderId: "u1", createdAt: "2026-01-01T09:45:00.000Z", statuses: [] },
+      members
+    ),
+    "SEEN"
+  );
+});
+
+test("buildSlimSocketMessage and compactMessagesForCache strip heavy unused blobs", () => {
+  const slim = buildSlimSocketMessage({
+    id: "m1",
+    content: "large ".repeat(500),
+    sender: {
+      id: "u1",
+      name: "Alice",
+      username: "alice",
+      bio: "long bio",
+      email: "a@b.c",
+      image: "https://example.com/a.png",
+    },
+    replyTo: {
+      id: "m0",
+      type: "IMAGE",
+      content: "y".repeat(600),
+      mediaUrl: "data:image/png;base64," + "A".repeat(50000),
+      sender: { id: "u2", name: "Bob", username: "bob" },
+    },
+    statuses: [{ userId: "u1", status: "SENT" }],
+    uploadProgress: 45,
+  });
+
+  assert.equal("statuses" in slim, false);
+  assert.equal("uploadProgress" in slim, false);
+  assert.equal("bio" in (slim.sender || {}), false);
+  assert.equal("mediaUrl" in (slim.replyTo || {}), false);
+  assert.equal(slim.replyTo?.content?.length, 300);
+
+  const compacted = compactMessagesForCache(
+    [
+      {
+        id: "m1",
+        mediaUrl: "data:image/png;base64," + "B".repeat(25000),
+        content: "Photo",
+        replyTo: { content: "z".repeat(400), mediaUrl: "data:image/png;base64,abc" },
+      },
+    ],
+    25
+  );
+  assert.equal(compacted[0].mediaUrl, null);
+  assert.equal(compacted[0].replyTo?.mediaUrl, undefined);
+  assert.equal(compacted[0].replyTo?.content?.length, 240);
+});
+
+test("buildZipBlob reports folder zipping progress and getSendingProgressLabel classifies files and folders", async () => {
+  const progressEvents = [];
+  const blob = await buildZipBlob(
+    [
+      { path: "project/readme.txt", file: new File(["hello"], "readme.txt", { type: "text/plain" }) },
+      { path: "project/data.json", file: new File(['{"ok":true}'], "data.json", { type: "application/json" }) },
+    ],
+    (info) => progressEvents.push(info)
+  );
+
+  assert.ok(blob.size > 0);
+  assert.equal(progressEvents.length, 2);
+  assert.equal(progressEvents[0].done, 1);
+  assert.equal(progressEvents[1].done, 2);
+  assert.equal(progressEvents[1].percent, 100);
+
+  assert.equal(getSendingProgressLabel("FILE", "Folder: src.zip (3 files)", "src.zip"), "Sending folder");
+  assert.equal(getSendingProgressLabel("IMAGE", "Sent photo.png", "photo.png"), "Sending photo");
+  assert.equal(getSendingProgressLabel("VIDEO", "Sent clip.mp4", "clip.mp4"), "Sending video");
+  assert.equal(getSendingProgressLabel("VOICE", "Voice note", "voice.webm"), "Sending audio");
+  assert.equal(getSendingProgressLabel("FILE", "Sent spec.pdf", "spec.pdf"), "Sending file");
 });

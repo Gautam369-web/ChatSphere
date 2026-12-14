@@ -20,18 +20,23 @@ import {
   enqueueOutboxEntry,
   removeOutboxEntry,
   OfflineOutboxEntry,
+  createMessageId,
+  compactMessagesForCache,
 } from "@/lib/utils";
 import { sounds } from "@/lib/sound";
 import { fastLogout } from "@/lib/logout";
 import {
+  getDeviceNotificationPermission,
   requestAndEnableDeviceNotifications,
   clearConversationNotifications,
   markConversationReadOnServer,
 } from "@/lib/notifications";
 import { DropzoneOverlay } from "./DropzoneOverlay";
 import {
+  AttachmentPrepProgress,
   extractAttachmentsFromDataTransfer,
   ExtractResult,
+  postJsonWithProgress,
 } from "@/lib/fileSharing";
 import {
   ContactsSkeleton,
@@ -73,30 +78,27 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
   const { data: session } = useSession();
   const currentUser = (session?.user as unknown as UserSummary) || initialUser;
 
-  const {
-    conversations,
-    setConversations,
-    upsertConversation,
-    activeConversationId,
-    setActiveConversationId,
-    messages,
-    messageCursors,
-    hasMoreMessages,
-    setMessages,
-    syncMessages,
-    addMessage,
-    updateMessage,
-    removeMessage,
-    infoPanelOpen,
-    setInfoPanelOpen,
-    setReplyingTo,
-    markConversationAsRead,
-    onlineUsers,
-    typingUsers,
-    recordingUsers,
-    liveNotification,
-    setLiveNotification,
-  } = useChatStore();
+  const conversations = useChatStore((s) => s.conversations);
+  const setConversations = useChatStore((s) => s.setConversations);
+  const upsertConversation = useChatStore((s) => s.upsertConversation);
+  const activeConversationId = useChatStore((s) => s.activeConversationId);
+  const setActiveConversationId = useChatStore((s) => s.setActiveConversationId);
+  const setIsChatVisible = useChatStore((s) => s.setIsChatVisible);
+  const messages = useChatStore((s) => s.messages);
+  const hasMoreMessages = useChatStore((s) => s.hasMoreMessages);
+  const setMessages = useChatStore((s) => s.setMessages);
+  const syncMessages = useChatStore((s) => s.syncMessages);
+  const addMessage = useChatStore((s) => s.addMessage);
+  const updateMessage = useChatStore((s) => s.updateMessage);
+  const removeMessage = useChatStore((s) => s.removeMessage);
+  const infoPanelOpen = useChatStore((s) => s.infoPanelOpen);
+  const setInfoPanelOpen = useChatStore((s) => s.setInfoPanelOpen);
+  const setReplyingTo = useChatStore((s) => s.setReplyingTo);
+  const markConversationAsRead = useChatStore((s) => s.markConversationAsRead);
+  const typingUsers = useChatStore((s) => s.typingUsers);
+  const recordingUsers = useChatStore((s) => s.recordingUsers);
+  const liveNotification = useChatStore((s) => s.liveNotification);
+  const setLiveNotification = useChatStore((s) => s.setLiveNotification);
 
   const {
     socket,
@@ -106,6 +108,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
     stopTyping,
     emitSendMessage,
     markAsRead,
+    emitDeliveredBatch,
     emitReaction,
     emitMessageEdit,
     emitMessageDelete,
@@ -123,6 +126,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
   const [editingMessage, setEditingMessage] = useState<MessageItem | null>(null);
   const [isDragOver, setIsDragOver] = useState(false);
   const [isDroppingFiles, setIsDroppingFiles] = useState(false);
+  const [dropProgress, setDropProgress] = useState<AttachmentPrepProgress | null>(null);
   const [droppedBatch, setDroppedBatch] = useState<{ id: number; result: ExtractResult } | null>(null);
   const [showNotifPrompt, setShowNotifPrompt] = useState(false);
   const [selectedMessageIds, setSelectedMessageIds] = useState<Set<string>>(() => new Set());
@@ -134,6 +138,10 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
   const outboxFlushInFlightRef = React.useRef(false);
   const dragDepthRef = React.useRef(0);
   const lastMessageFetchRef = React.useRef<Record<string, number>>({});
+  const pendingDeliveredAcksRef = React.useRef<
+    Array<{ conversationId: string; messageId: string; senderId: string }>
+  >([]);
+  const hadConnectedOnceRef = React.useRef(false);
 
   // Open deep-linked conversation (?c=...) when launched from an OS tray notification
   useEffect(() => {
@@ -148,15 +156,23 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
     }
     const updatePrompt = () => {
       setShowNotifPrompt(
-        "Notification" in window &&
-          Notification.permission === "default" &&
+        getDeviceNotificationPermission() === "default" &&
           !localStorage.getItem("chatsphere_notif_prompt_dismissed")
       );
     };
+    const handleOpenConversation = (e: Event) => {
+      const convId = (e as CustomEvent<{ conversationId?: string }>).detail?.conversationId;
+      if (convId) {
+        setActiveConversationId(convId);
+        setCurrentTab("chats");
+      }
+    };
     updatePrompt();
     window.addEventListener("chatsphere:push_status", updatePrompt);
+    window.addEventListener("chatsphere:open_conversation", handleOpenConversation);
     return () => {
       window.removeEventListener("chatsphere:push_status", updatePrompt);
+      window.removeEventListener("chatsphere:open_conversation", handleOpenConversation);
     };
   }, [setActiveConversationId]);
 
@@ -200,11 +216,12 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
 
     setIsDroppingFiles(true);
     try {
-      const result = await extractAttachmentsFromDataTransfer(e.dataTransfer);
+      const result = await extractAttachmentsFromDataTransfer(e.dataTransfer, setDropProgress);
       if (result.attachments.length > 0 || result.errors.length > 0) {
         setDroppedBatch({ id: Date.now(), result });
       }
     } finally {
+      setDropProgress(null);
       setIsDroppingFiles(false);
     }
   };
@@ -387,6 +404,55 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
     }
   }, []);
 
+  // Global Android hardware Back bridge (works across mobile & tablet widths)
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const win = window as Window & { __chatsphereHandleAndroidBack?: () => boolean };
+    win.__chatsphereHandleAndroidBack = () => {
+      const store = useChatStore.getState();
+      if (store.activeCall) {
+        if (window.history.state?.chatsphere === "call") {
+          window.history.back();
+        } else {
+          window.dispatchEvent(new CustomEvent("chatsphere:end_call_from_back"));
+        }
+        return true;
+      }
+      if (isCommandPaletteOpen) {
+        handleCloseCommandPalette();
+        return true;
+      }
+      if (isNewChatModalOpen) {
+        handleCloseNewChatModal();
+        return true;
+      }
+      if (store.infoPanelOpen) {
+        setInfoPanelOpen(false);
+        return true;
+      }
+      if (store.activeConversationId) {
+        handleBackMobile();
+        return true;
+      }
+      if (currentTab !== "chats") {
+        setCurrentTab("chats");
+        return true;
+      }
+      return false;
+    };
+    return () => {
+      delete win.__chatsphereHandleAndroidBack;
+    };
+  }, [
+    isCommandPaletteOpen,
+    isNewChatModalOpen,
+    currentTab,
+    handleCloseCommandPalette,
+    handleCloseNewChatModal,
+    handleBackMobile,
+    setInfoPanelOpen,
+  ]);
+
   // Global Ctrl+K / Cmd+K Quick Jump toggle
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -428,16 +494,16 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
     } catch {}
   }, [currentUser?.id, setConversations, setMessages, setActiveConversationId]);
 
-  // Persist compact snapshot to localStorage for instant reloads
+  // Persist compact snapshot to localStorage (debounced, stripped of heavy inline data URIs)
   useEffect(() => {
     if (!currentUser?.id || typeof window === "undefined" || conversations.length === 0) return;
     const timer = setTimeout(() => {
       try {
-        const topIds = conversations.slice(0, 8).map((c) => c.id);
+        const topIds = conversations.slice(0, 6).map((c) => c.id);
         const cachedMessages: Record<string, MessageItem[]> = {};
         topIds.forEach((id) => {
           if (messages[id]?.length) {
-            cachedMessages[id] = messages[id].slice(-40);
+            cachedMessages[id] = compactMessagesForCache(messages[id], 25);
           }
         });
         localStorage.setItem(
@@ -445,9 +511,46 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
           JSON.stringify({ conversations: conversations.slice(0, 25), messages: cachedMessages })
         );
       } catch {}
-    }, 800);
+    }, 2000);
     return () => clearTimeout(timer);
   }, [currentUser?.id, conversations, messages]);
+
+  const flushPendingDeliveredAcks = useCallback(() => {
+    if (!socket?.connected || pendingDeliveredAcksRef.current.length === 0) return;
+    const acks = pendingDeliveredAcksRef.current;
+    pendingDeliveredAcksRef.current = [];
+    emitDeliveredBatch(acks);
+  }, [socket, emitDeliveredBatch]);
+
+  useEffect(() => {
+    if (!socket) return;
+    flushPendingDeliveredAcks();
+    const handleReconnectSync = () => {
+      flushPendingDeliveredAcks();
+      if (!hadConnectedOnceRef.current) {
+        hadConnectedOnceRef.current = true;
+        return;
+      }
+      const activeId = useChatStore.getState().activeConversationId;
+      if (!activeId) return;
+      fetch(`/api/conversations/${activeId}/messages?limit=40`)
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (data?.messages) {
+            lastMessageFetchRef.current[activeId] = Date.now();
+            syncMessages(activeId, data.messages, data.nextCursor ?? null);
+          }
+        })
+        .catch(() => {});
+    };
+    if (socket.connected) {
+      hadConnectedOnceRef.current = true;
+    }
+    socket.on("connect", handleReconnectSync);
+    return () => {
+      socket.off("connect", handleReconnectSync);
+    };
+  }, [socket, flushPendingDeliveredAcks, syncMessages]);
 
   const loadConversations = useCallback(async () => {
     try {
@@ -460,6 +563,13 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
         const data = await res.json();
         const convs = data.conversations || [];
         setConversations(convs);
+        if (Array.isArray(data.deliveredAcks) && data.deliveredAcks.length > 0) {
+          if (socket?.connected) {
+            emitDeliveredBatch(data.deliveredAcks);
+          } else {
+            pendingDeliveredAcksRef.current.push(...data.deliveredAcks);
+          }
+        }
         // Select first conversation if none selected on desktop
         const currentActive = useChatStore.getState().activeConversationId;
         if (convs.length > 0 && !currentActive && typeof window !== "undefined" && window.innerWidth > 768) {
@@ -471,11 +581,59 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
     } finally {
       setIsInitialConversationsLoading(false);
     }
-  }, [currentUser?.id, setConversations, setActiveConversationId]);
+  }, [currentUser?.id, setConversations, setActiveConversationId, socket, emitDeliveredBatch]);
 
   useEffect(() => {
     loadConversations();
   }, [loadConversations]);
+
+  const isChatTabVisible = currentTab === "chats" || currentTab === "groups";
+  useEffect(() => {
+    setIsChatVisible(isChatTabVisible);
+  }, [isChatTabVisible, setIsChatVisible]);
+
+  const syncReadStateIfNeeded = useCallback(
+    (convId: string) => {
+      if (!convId || !currentUser?.id) return;
+      if (typeof document !== "undefined" && document.hidden) return;
+      if (!useChatStore.getState().isChatVisible) return;
+
+      const latestState = useChatStore.getState();
+      const conv = latestState.conversations.find((c) => c.id === convId);
+      const msgs = latestState.messages[convId] || [];
+      const myMember = conv?.members.find((m) => m.userId === currentUser.id);
+
+      const unseenIds: string[] = [];
+      let latestIncomingId: string | undefined;
+      for (const m of msgs) {
+        if (m.senderId !== currentUser.id) {
+          latestIncomingId = m.id;
+          if (m.status !== "SEEN") unseenIds.push(m.id);
+        }
+      }
+      const hasPreviewUnread = Boolean(
+        conv?.messages?.some((m) => m.senderId !== currentUser.id && m.status !== "SEEN")
+      );
+      const hasUnread =
+        (conv?.unreadCount || 0) > 0 ||
+        Boolean(myMember?.unreadMarked) ||
+        unseenIds.length > 0 ||
+        hasPreviewUnread;
+
+      if (!hasUnread) return;
+
+      const memberIds = conv?.members.map((m) => m.userId);
+      markAsRead(convId, {
+        memberIds,
+        ...(unseenIds.length > 0 && { messageIds: unseenIds }),
+        ...(latestIncomingId && { upToMessageId: latestIncomingId }),
+      });
+      markConversationAsRead(convId);
+      clearConversationNotifications(convId);
+      markConversationReadOnServer(convId, 300);
+    },
+    [currentUser?.id, markAsRead, markConversationAsRead]
+  );
 
   // 2. Fetch messages strictly when active conversation ID changes (merges safely without dropping optimistic/socket msgs)
   useEffect(() => {
@@ -484,14 +642,13 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
     setChatSearchQuery("");
     setSearchResults(null);
     joinConversation(activeConversationId);
-    markAsRead(activeConversationId);
-    markConversationAsRead(activeConversationId);
-    clearConversationNotifications(activeConversationId);
+    syncReadStateIfNeeded(activeConversationId);
 
     let isMounted = true;
     const hasCachedMsgs = (useChatStore.getState().messages[activeConversationId]?.length || 0) > 0;
     const lastFetchedAt = lastMessageFetchRef.current[activeConversationId] || 0;
-    const isFresh = hasCachedMsgs && Date.now() - lastFetchedAt < 15_000;
+    const freshnessWindow = socket?.connected ? 60_000 : 15_000;
+    const isFresh = hasCachedMsgs && Date.now() - lastFetchedAt < freshnessWindow;
 
     if (!isFresh) {
       if (!hasCachedMsgs) {
@@ -504,6 +661,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
             lastMessageFetchRef.current[activeConversationId] = Date.now();
             syncMessages(activeConversationId, data.messages || [], data.nextCursor ?? null);
             setIsLoadingActiveMessages(false);
+            syncReadStateIfNeeded(activeConversationId);
           } else if (isMounted) {
             setIsLoadingActiveMessages(false);
           }
@@ -514,16 +672,10 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
         });
     }
 
-    // Debounce /read on server so open + focus + visibility bursts coalesce cleanly
-    markConversationReadOnServer(activeConversationId, 300);
-
     // When tab regains focus/visibility while viewing this chat, mark new messages as read
     const handleFocusOrVisible = () => {
       if (typeof document !== "undefined" && !document.hidden) {
-        markAsRead(activeConversationId);
-        markConversationAsRead(activeConversationId);
-        clearConversationNotifications(activeConversationId);
-        markConversationReadOnServer(activeConversationId, 300);
+        syncReadStateIfNeeded(activeConversationId);
       }
     };
     window.addEventListener("focus", handleFocusOrVisible);
@@ -535,7 +687,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
       document.removeEventListener("visibilitychange", handleFocusOrVisible);
       leaveConversation(activeConversationId);
     };
-  }, [activeConversationId]);
+  }, [activeConversationId, isChatTabVisible]);
 
   // Offline message outbox storage helpers & automatic retry flush
   const outboxStorageKey = currentUser?.id ? `chatsphere_outbox_${currentUser.id}` : null;
@@ -579,36 +731,51 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
       if (typeof navigator !== "undefined" && !navigator.onLine) {
         return "retryable";
       }
+      const hasMediaUpload = Boolean(payload.mediaUrl);
       try {
-        const res = await fetch(`/api/conversations/${targetConvId}/messages`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        });
-        if (res.ok) {
-          const data = await res.json();
+        const res = await postJsonWithProgress(
+          `/api/conversations/${targetConvId}/messages`,
+          { id: clientId, ...payload },
+          {
+            trackProgress: hasMediaUpload,
+            onProgress: (pct) => {
+              updateMessage(targetConvId, clientId, { uploadProgress: pct });
+            },
+          }
+        );
+        if (res.ok && res.data?.message) {
           writeOutbox(removeOutboxEntry(readOutbox(), clientId));
           updateMessage(targetConvId, clientId, {
-            id: data.message.id,
+            id: res.data.message.id,
             isOptimistic: false,
-            replyTo: data.message.replyTo || replyTo || undefined,
+            uploadProgress: undefined,
+            replyTo: res.data.message.replyTo || replyTo || undefined,
           });
-          if (emitOnSuccess && data.message) {
+          if (emitOnSuccess) {
             const conv = useChatStore
               .getState()
               .conversations.find((c) => c.id === targetConvId);
             const memberIds = conv?.members.map((m) => m.userId) || [];
-            emitSendMessage(data.message, memberIds);
+            emitSendMessage(res.data.message, memberIds);
           }
           return "ok";
         }
         if (res.status >= 500 || res.status === 429) {
+          if (hasMediaUpload) {
+            updateMessage(targetConvId, clientId, { uploadProgress: undefined });
+          }
           return "retryable";
         }
         writeOutbox(removeOutboxEntry(readOutbox(), clientId));
-        updateMessage(targetConvId, clientId, { isOptimistic: false });
+        updateMessage(targetConvId, clientId, {
+          isOptimistic: false,
+          uploadProgress: undefined,
+        });
         return "fatal";
       } catch {
+        if (hasMediaUpload) {
+          updateMessage(targetConvId, clientId, { uploadProgress: undefined });
+        }
         return "retryable";
       }
     },
@@ -723,11 +890,9 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
       const latestState = useChatStore.getState();
       const targetConv = latestState.conversations.find((c) => c.id === targetConvId);
       const memberIds = targetConv?.members.map((m) => m.userId) || [];
-      const otherMembers = memberIds.filter((id) => id !== currentUser.id);
-      const isRecipientOnline = otherMembers.some((id) => latestState.onlineUsers.has(id));
 
       const nowIso = new Date().toISOString();
-      const instantId = `msg_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+      const instantId = createMessageId();
       const instantMessage: MessageItem = {
         id: instantId,
         conversationId: targetConvId,
@@ -745,11 +910,12 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
         isStarred: false,
         isForwarded: Boolean(payload.isForwarded),
         isOptimistic: true,
+        ...(payload.mediaUrl ? { uploadProgress: 2 } : {}),
         createdAt: nowIso,
         updatedAt: nowIso,
         sender: currentUser,
         reactions: [],
-        status: (isRecipientOnline ? "DELIVERED" : "SENT") as any,
+        status: "SENT" as any,
       };
 
       // 1. Instantly render on screen & play sent chime (0ms latency!)
@@ -812,43 +978,48 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
     [currentUser, addMessage, emitSendMessage, postMessagePayload, readOutbox, writeOutbox]
   );
 
-  const handleSendMessage = (payload: {
-    content?: string;
-    type?: any;
-    replyToId?: string | null;
-    replyTo?: MessageItem | null;
-    mediaUrl?: string | null;
-    fileName?: string | null;
-    fileSize?: number | null;
-    voiceDuration?: number | null;
-    voiceWaveform?: string | null;
-    isForwarded?: boolean;
-  }) => {
-    if (!activeConversationId) return;
-    sendMessageToConversation(activeConversationId, payload);
-  };
+  const handleSendMessage = useCallback(
+    (payload: {
+      content?: string;
+      type?: any;
+      replyToId?: string | null;
+      replyTo?: MessageItem | null;
+      mediaUrl?: string | null;
+      fileName?: string | null;
+      fileSize?: number | null;
+      voiceDuration?: number | null;
+      voiceWaveform?: string | null;
+      isForwarded?: boolean;
+    }) => {
+      const convId = useChatStore.getState().activeConversationId;
+      if (!convId) return;
+      sendMessageToConversation(convId, payload);
+    },
+    [sendMessageToConversation]
+  );
 
   // Load older message history cleanly via cursor pagination
   const handleLoadMoreMessages = useCallback(async () => {
-    if (!activeConversationId || isLoadingMoreMessages) return;
-    const cursor = messageCursors[activeConversationId];
+    const convId = useChatStore.getState().activeConversationId;
+    if (!convId || isLoadingMoreMessages) return;
+    const cursor = useChatStore.getState().messageCursors[convId];
     if (!cursor) return;
 
     setIsLoadingMoreMessages(true);
     try {
       const res = await fetch(
-        `/api/conversations/${activeConversationId}/messages?limit=40&cursor=${encodeURIComponent(cursor)}`
+        `/api/conversations/${convId}/messages?limit=40&cursor=${encodeURIComponent(cursor)}`
       );
       if (res.ok) {
         const data = await res.json();
-        syncMessages(activeConversationId, data.messages || [], data.nextCursor ?? null, true);
+        syncMessages(convId, data.messages || [], data.nextCursor ?? null, true);
       }
     } catch (err) {
       console.error("Failed to load older messages:", err);
     } finally {
       setIsLoadingMoreMessages(false);
     }
-  }, [activeConversationId, isLoadingMoreMessages, messageCursors, syncMessages]);
+  }, [isLoadingMoreMessages, syncMessages]);
 
   // Search messages inside the active conversation via DB + local match
   useEffect(() => {
@@ -876,134 +1047,175 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
   }, [activeConversationId, chatSearchQuery]);
 
   // 4. Reactions
-  const handleReact = async (messageId: string, emoji: string) => {
-    if (!activeConversationId) return;
+  const handleReact = useCallback(
+    async (messageId: string, emoji: string) => {
+      const convId = useChatStore.getState().activeConversationId;
+      if (!convId || !currentUser?.id) return;
 
-    try {
-      const res = await fetch(`/api/messages/${messageId}/reactions`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ emoji }),
-      });
-
-      if (res.ok) {
-        const data = await res.json();
-        emitReaction({
-          conversationId: activeConversationId,
-          messageId,
-          emoji,
-          action: data.action,
-          reaction: data.reaction,
-          userId: currentUser.id,
+      try {
+        const res = await fetch(`/api/messages/${messageId}/reactions`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ emoji }),
         });
+
+        if (res.ok) {
+          const data = await res.json();
+          emitReaction({
+            conversationId: convId,
+            messageId,
+            emoji,
+            action: data.action,
+            reaction: data.reaction,
+            userId: currentUser.id,
+          });
+        }
+      } catch (err) {
+        console.error("Reaction error:", err);
       }
-    } catch (err) {
-      console.error("Reaction error:", err);
-    }
-  };
+    },
+    [currentUser?.id, emitReaction]
+  );
 
   // 5. Pin / Unpin
-  const handlePin = async (messageId: string) => {
-    if (!activeConversationId) return;
-    try {
-      const res = await fetch(`/api/messages/${messageId}/pin`, { method: "POST" });
-      if (res.ok) {
-        loadConversations();
+  const handlePin = useCallback(
+    async (messageId: string) => {
+      if (!useChatStore.getState().activeConversationId) return;
+      try {
+        const res = await fetch(`/api/messages/${messageId}/pin`, { method: "POST" });
+        if (res.ok) {
+          loadConversations();
+        }
+      } catch (err) {
+        console.error("Pin error:", err);
       }
-    } catch (err) {
-      console.error("Pin error:", err);
-    }
-  };
+    },
+    [loadConversations]
+  );
 
-  const handleUnpin = async (messageId: string) => {
-    if (!activeConversationId) return;
-    try {
-      const res = await fetch(`/api/messages/${messageId}/pin`, { method: "DELETE" });
-      if (res.ok) {
-        loadConversations();
+  const handleUnpin = useCallback(
+    async (messageId: string) => {
+      if (!useChatStore.getState().activeConversationId) return;
+      try {
+        const res = await fetch(`/api/messages/${messageId}/pin`, { method: "DELETE" });
+        if (res.ok) {
+          loadConversations();
+        }
+      } catch (err) {
+        console.error("Unpin error:", err);
       }
-    } catch (err) {
-      console.error("Unpin error:", err);
-    }
-  };
+    },
+    [loadConversations]
+  );
 
   // 6. Star
-  const handleStar = async (messageId: string) => {
-    try {
-      const res = await fetch(`/api/messages/${messageId}/star`, { method: "POST" });
-      if (res.ok) {
-        const data = await res.json();
-        if (activeConversationId) {
-          updateMessage(activeConversationId, messageId, { isStarred: data.isStarred });
+  const handleStar = useCallback(
+    async (messageId: string) => {
+      try {
+        const res = await fetch(`/api/messages/${messageId}/star`, { method: "POST" });
+        if (res.ok) {
+          const data = await res.json();
+          const convId = useChatStore.getState().activeConversationId;
+          if (convId) {
+            updateMessage(convId, messageId, { isStarred: data.isStarred });
+          }
         }
+      } catch (err) {
+        console.error("Star error:", err);
       }
-    } catch (err) {
-      console.error("Star error:", err);
-    }
-  };
+    },
+    [updateMessage]
+  );
 
   // 7. Edit message
-  const handleEdit = async (message: MessageItem) => {
-    const newContent = prompt("Edit message:", message.content || "");
-    if (!newContent || newContent === message.content) return;
+  const handleEdit = useCallback(
+    async (message: MessageItem) => {
+      const newContent = prompt("Edit message:", message.content || "");
+      if (!newContent || newContent === message.content) return;
 
-    try {
-      const res = await fetch(`/api/messages/${message.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ content: newContent }),
-      });
+      try {
+        const res = await fetch(`/api/messages/${message.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ content: newContent }),
+        });
 
-      if (res.ok) {
-        const data = await res.json();
-        if (activeConversationId) {
-          updateMessage(activeConversationId, message.id, {
-            content: data.message.content,
-            editedAt: data.message.editedAt,
-          });
-          emitMessageEdit(
-            activeConversationId,
-            message.id,
-            data.message.content,
-            data.message.editedAt
-          );
+        if (res.ok) {
+          const data = await res.json();
+          const convId = useChatStore.getState().activeConversationId;
+          if (convId) {
+            updateMessage(convId, message.id, {
+              content: data.message.content,
+              editedAt: data.message.editedAt,
+            });
+            emitMessageEdit(
+              convId,
+              message.id,
+              data.message.content,
+              data.message.editedAt
+            );
+          }
         }
+      } catch (err) {
+        console.error("Edit error:", err);
       }
-    } catch (err) {
-      console.error("Edit error:", err);
-    }
-  };
+    },
+    [updateMessage, emitMessageEdit]
+  );
 
   useEffect(() => {
     setSelectedMessageIds(new Set());
   }, [activeConversationId]);
 
   // 8. Delete message
-  const handleDelete = async (messageId: string, everyone: boolean) => {
-    try {
-      const res = await fetch(`/api/messages/${messageId}?everyone=${everyone}`, {
-        method: "DELETE",
-      });
+  const handleDelete = useCallback(
+    async (messageId: string, everyone: boolean) => {
+      try {
+        const res = await fetch(`/api/messages/${messageId}?everyone=${everyone}`, {
+          method: "DELETE",
+        });
 
-      if (res.ok) {
-        if (activeConversationId) {
-          if (everyone) {
-            updateMessage(activeConversationId, messageId, {
-              content: "This message was deleted",
-              deletedAt: new Date().toISOString(),
-              mediaUrl: null,
-              fileName: null,
-            });
-            emitMessageDelete(activeConversationId, messageId, true);
-          } else {
-            removeMessage(activeConversationId, messageId);
+        if (res.ok) {
+          const convId = useChatStore.getState().activeConversationId;
+          if (convId) {
+            if (everyone) {
+              updateMessage(convId, messageId, {
+                content: "This message was deleted",
+                deletedAt: new Date().toISOString(),
+                mediaUrl: null,
+                fileName: null,
+              });
+              emitMessageDelete(convId, messageId, true);
+            } else {
+              removeMessage(convId, messageId);
+            }
           }
         }
+      } catch (err) {
+        console.error("Delete error:", err);
       }
-    } catch (err) {
-      console.error("Delete error:", err);
-    }
-  };
+    },
+    [updateMessage, emitMessageDelete, removeMessage]
+  );
+
+  const handleReplyMessage = useCallback((msg: MessageItem) => {
+    setReplyingTo(msg);
+  }, [setReplyingTo]);
+
+  const handleToggleSelectMessage = useCallback((msgId: string) => {
+    setSelectedMessageIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(msgId)) next.delete(msgId);
+      else next.add(msgId);
+      return next;
+    });
+  }, []);
+
+  const handleForwardMessage = useCallback((msg: MessageItem) => {
+    setForwardModalMessages([msg]);
+    setForwardTargetIds(new Set());
+    setForwardSearch("");
+  }, []);
 
   // 9. Create 1-to-1 conversation
   const handleCreateDirectChat = async (recipientId: string) => {
@@ -1272,26 +1484,15 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
                   isGroup={activeConversation.isGroup}
                   typingNames={Array.from(typingUsers[activeConversation.id] || [])}
                   recordingNames={Array.from(recordingUsers[activeConversation.id] || [])}
-                  onReply={(msg) => setReplyingTo(msg)}
+                  onReply={handleReplyMessage}
                   onReact={handleReact}
                   onPin={handlePin}
                   onStar={handleStar}
                   onEdit={handleEdit}
                   onDelete={handleDelete}
                   selectedMessageIds={selectedMessageIds}
-                  onToggleSelect={(msgId) => {
-                    setSelectedMessageIds((prev) => {
-                      const next = new Set(prev);
-                      if (next.has(msgId)) next.delete(msgId);
-                      else next.add(msgId);
-                      return next;
-                    });
-                  }}
-                  onForward={(msg) => {
-                    setForwardModalMessages([msg]);
-                    setForwardTargetIds(new Set());
-                    setForwardSearch("");
-                  }}
+                  onToggleSelect={handleToggleSelectMessage}
+                  onForward={handleForwardMessage}
                 />
 
                 {selectedMessageIds.size > 0 ? (
@@ -1393,6 +1594,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
                   }}
                   droppedBatch={droppedBatch}
                   isDroppingFiles={isDroppingFiles}
+                  dropProgress={dropProgress}
                 />
                 )}
               </>
