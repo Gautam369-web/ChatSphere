@@ -652,6 +652,7 @@ public class MainActivity extends BridgeActivity {
 
     private class AndroidAppBridge {
         @JavascriptInterface
+        @SuppressWarnings("deprecation")
         public int getVersionCode() {
             try {
                 PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
@@ -691,11 +692,11 @@ public class MainActivity extends BridgeActivity {
                     return false;
                 }
 
-                String safeVersion =
-                    versionLabel != null && !versionLabel.trim().isEmpty()
+                String sanitizedVersion =
+                    versionLabel != null
                         ? versionLabel.trim().replaceAll("[^A-Za-z0-9._-]", "")
-                        : "latest";
-                if (safeVersion.isEmpty()) safeVersion = "latest";
+                        : "";
+                final String safeVersion = sanitizedVersion.isEmpty() ? "latest" : sanitizedVersion;
                 String filename = "ChatSphere-v" + safeVersion + ".apk";
 
                 DownloadManager.Request req = new DownloadManager.Request(targetUri);

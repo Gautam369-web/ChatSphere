@@ -16,10 +16,15 @@ android {
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
-    signingConfigs {
-        if (System.getenv("ANDROID_KEYSTORE_PATH") && file(System.getenv("ANDROID_KEYSTORE_PATH")).exists()) {
+    def customKeystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
+    def hasCustomKeystore =
+        customKeystorePath != null &&
+        !customKeystorePath.trim().isEmpty() &&
+        file(customKeystorePath).exists()
+    if (hasCustomKeystore) {
+        signingConfigs {
             custom {
-                storeFile file(System.getenv("ANDROID_KEYSTORE_PATH"))
+                storeFile file(customKeystorePath)
                 storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
                 keyAlias System.getenv("ANDROID_KEY_ALIAS")
                 keyPassword System.getenv("ANDROID_KEY_PASSWORD")
@@ -28,12 +33,12 @@ android {
     }
     buildTypes {
         debug {
-            if (signingConfigs.findByName("custom") != null) {
+            if (hasCustomKeystore) {
                 signingConfig signingConfigs.custom
             }
         }
         release {
-            if (signingConfigs.findByName("custom") != null) {
+            if (hasCustomKeystore) {
                 signingConfig signingConfigs.custom
             }
             minifyEnabled false
