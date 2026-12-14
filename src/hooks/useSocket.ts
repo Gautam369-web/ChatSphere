@@ -13,6 +13,8 @@ import {
   markConversationReadOnServer,
   scheduleDeliveredAck,
   hasActivePushSubscription,
+  isNativeAndroidApp,
+  isDeviceAppInForeground,
 } from "@/lib/notifications";
 
 let socketInstance: Socket | null = null;
@@ -189,7 +191,8 @@ export function useSocket() {
 
     const notifiedSocketIds = new Set<string>();
     const maybeShowSocketDeviceNotification = async (message: MessageItem) => {
-      if (!message?.id || typeof document === "undefined" || !document.hidden) return;
+      if (!message?.id || typeof document === "undefined") return;
+      if (!isNativeAndroidApp() && isDeviceAppInForeground()) return;
       if (isConversationMuted(message.conversationId)) return;
       if (notifiedSocketIds.has(message.id)) return;
       if (notifiedSocketIds.size > 500) notifiedSocketIds.clear();
@@ -247,8 +250,7 @@ export function useSocket() {
       const isViewing =
         state.activeConversationId === message.conversationId &&
         state.isChatVisible &&
-        typeof document !== "undefined" &&
-        !document.hidden;
+        isDeviceAppInForeground();
 
       if (isViewing) {
         const conv = state.conversations.find((c) => c.id === message.conversationId);
@@ -312,7 +314,11 @@ export function useSocket() {
           });
       }
 
-      if (state.activeConversationId !== message.conversationId || !state.isChatVisible || document.hidden) {
+      if (
+        state.activeConversationId !== message.conversationId ||
+        !state.isChatVisible ||
+        !isDeviceAppInForeground()
+      ) {
         if (!alreadyInStore) {
           if (!muted) sounds.playReceived();
           if (markDeliveredAcked(message.id)) {

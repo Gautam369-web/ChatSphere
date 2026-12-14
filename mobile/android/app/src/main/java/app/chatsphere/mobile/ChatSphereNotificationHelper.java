@@ -11,6 +11,7 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import androidx.core.app.NotificationCompat;
+import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.ContextCompat;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
@@ -32,6 +33,7 @@ final class ChatSphereNotificationHelper {
 
     private static final String PREFS_NAME = "chatsphere_notif_prefs";
     private static final String KEY_FCM_TOKEN = "fcm_token";
+    private static final String KEY_ASKED_NOTIF_PERM = "asked_notif_perm";
     private static final String KEY_BASE_ORIGIN = "base_origin";
     private static final String KEY_SEEN_IDS = "seen_message_ids";
     private static final String KEY_LINES_PREFIX = "lines_";
@@ -58,11 +60,28 @@ final class ChatSphereNotificationHelper {
     }
 
     static boolean hasPermission(Context context) {
+        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) {
+            return false;
+        }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true;
         return (
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
             PackageManager.PERMISSION_GRANTED
         );
+    }
+
+    static boolean wasPermissionAsked(Context context) {
+        return context
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_ASKED_NOTIF_PERM, false);
+    }
+
+    static void markPermissionAsked(Context context) {
+        context
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_ASKED_NOTIF_PERM, true)
+            .apply();
     }
 
     static void saveOrigin(Context context, String origin) {
@@ -175,11 +194,13 @@ final class ChatSphereNotificationHelper {
             context,
             NOTIFICATION_CHANNEL_ID
         )
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_chatsphere)
+            .setColor(0xFF9102E0)
             .setContentTitle(displayTitle)
             .setContentText(cleanBody)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setNumber(totalCount)
             .setAutoCancel(true)

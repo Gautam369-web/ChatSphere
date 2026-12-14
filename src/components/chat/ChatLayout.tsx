@@ -32,6 +32,7 @@ import {
   clearConversationNotifications,
   markConversationReadOnServer,
   warmOfflineAppShell,
+  isDeviceAppInForeground,
 } from "@/lib/notifications";
 import {
   loadAllOfflineMessagesForUser,
@@ -725,7 +726,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
   const syncReadStateIfNeeded = useCallback(
     (convId: string) => {
       if (!convId || !currentUser?.id) return;
-      if (typeof document !== "undefined" && document.hidden) return;
+      if (!isDeviceAppInForeground()) return;
       if (!useChatStore.getState().isChatVisible) return;
 
       const latestState = useChatStore.getState();

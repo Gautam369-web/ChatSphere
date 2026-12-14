@@ -19,6 +19,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.provider.MediaStore;
+import android.provider.Settings;
 import android.util.Base64;
 import android.view.ViewGroup;
 import android.webkit.CookieManager;
@@ -60,6 +61,24 @@ public class MainActivity extends BridgeActivity {
     private String pendingAuthCode = null;
     private ConnectivityManager.NetworkCallback networkCallback = null;
     private BroadcastReceiver fcmTokenReceiver = null;
+    private volatile boolean isAppInForeground = true;
+    private boolean jsInterfacesAttached = false;
+
+    @Override
+    protected void load() {
+        super.load();
+        attachJsInterfaces();
+    }
+
+    private void attachJsInterfaces() {
+        if (jsInterfacesAttached) return;
+        WebView webView = getBridge() != null ? getBridge().getWebView() : null;
+        if (webView == null) return;
+        webView.addJavascriptInterface(new AndroidNotificationBridge(), "AndroidNotifications");
+        webView.addJavascriptInterface(new AndroidAuthBridge(), "AndroidAuth");
+        webView.addJavascriptInterface(new AndroidAppBridge(), "AndroidApp");
+        jsInterfacesAttached = true;
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -100,9 +119,7 @@ public class MainActivity extends BridgeActivity {
                 return WindowInsetsCompat.CONSUMED;
             });
 
-            webView.addJavascriptInterface(new AndroidNotificationBridge(), "AndroidNotifications");
-            webView.addJavascriptInterface(new AndroidAuthBridge(), "AndroidAuth");
-            webView.addJavascriptInterface(new AndroidAppBridge(), "AndroidApp");
+            attachJsInterfaces();
 
             webView.setDownloadListener((url, userAgent, contentDisposition, mimetype, contentLength) ->
                 handleWebViewDownload(url, userAgent, contentDisposition, mimetype)
@@ -212,22 +229,41 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onResume() {
+        isAppInForeground = true;
         super.onResume();
         WebView webView = getBridge() != null ? getBridge().getWebView() : null;
         if (webView != null) {
             syncWebViewCacheMode(webView);
+            webView.post(() -> {
+                webView.evaluateJavascript(
+                    "window.dispatchEvent(new CustomEvent('chatsphere:push_status'));" +
+                        "window.dispatchEvent(new CustomEvent('chatsphere:app_visibility',{detail:{visible:true}}));",
+                    null
+                );
+            });
         }
     }
 
     @Override
     public void onPause() {
+        isAppInForeground = false;
         CookieManager.getInstance().flush();
         super.onPause();
     }
 
     @Override
     public void onStop() {
+        isAppInForeground = false;
         CookieManager.getInstance().flush();
+        WebView webView = getBridge() != null ? getBridge().getWebView() : null;
+        if (webView != null) {
+            webView.post(() ->
+                webView.evaluateJavascript(
+                    "window.dispatchEvent(new CustomEvent('chatsphere:app_visibility',{detail:{visible:false}}));",
+                    null
+                )
+            );
+        }
         super.onStop();
     }
 
@@ -436,11 +472,57 @@ public class MainActivity extends BridgeActivity {
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
                 PackageManager.PERMISSION_GRANTED
         ) {
+            ChatSphereNotificationHelper.markPermissionAsked(this);
             ActivityCompat.requestPermissions(
                 this,
                 new String[] { Manifest.permission.POST_NOTIFICATIONS },
                 REQUEST_POST_NOTIFICATIONS
             );
+        }
+    }
+
+    private void openNotificationPermissionOrSettings() {
+        if (ChatSphereNotificationHelper.hasPermission(this)) {
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            boolean alreadyGrantedRuntime =
+                ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
+                PackageManager.PERMISSION_GRANTED;
+            if (!alreadyGrantedRuntime) {
+                boolean wasAsked = ChatSphereNotificationHelper.wasPermissionAsked(this);
+                boolean canShowDialog =
+                    !wasAsked ||
+                    ActivityCompat.shouldShowRequestPermissionRationale(
+                        this,
+                        Manifest.permission.POST_NOTIFICATIONS
+                    );
+                if (canShowDialog) {
+                    requestNotificationsPermissionIfNeeded();
+                    return;
+                }
+            }
+        }
+        openAndroidNotificationSettings();
+    }
+
+    private void openAndroidNotificationSettings() {
+        try {
+            Intent intent = new Intent();
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                intent.setAction(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                intent.putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+            } else {
+                intent.setAction(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                intent.setData(Uri.fromParts("package", getPackageName(), null));
+            }
+            startActivity(intent);
+        } catch (Exception ex) {
+            try {
+                Intent fallback = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                fallback.setData(Uri.fromParts("package", getPackageName(), null));
+                startActivity(fallback);
+            } catch (Exception ignored) {}
         }
     }
 
@@ -570,7 +652,12 @@ public class MainActivity extends BridgeActivity {
 
         @JavascriptInterface
         public void requestPermission() {
-            runOnUiThread(MainActivity.this::requestNotificationsPermissionIfNeeded);
+            runOnUiThread(MainActivity.this::openNotificationPermissionOrSettings);
+        }
+
+        @JavascriptInterface
+        public boolean isAppInForeground() {
+            return isAppInForeground;
         }
 
         @JavascriptInterface
@@ -579,8 +666,8 @@ public class MainActivity extends BridgeActivity {
         }
 
         @JavascriptInterface
-        public void show(String title, String body, String conversationId) {
-            ChatSphereNotificationHelper.showStackedNotification(
+        public boolean show(String title, String body, String conversationId) {
+            return ChatSphereNotificationHelper.showStackedNotification(
                 MainActivity.this,
                 title,
                 title,
@@ -595,11 +682,11 @@ public class MainActivity extends BridgeActivity {
         }
 
         @JavascriptInterface
-        public void showRich(String payloadJson) {
-            if (payloadJson == null || payloadJson.trim().isEmpty()) return;
+        public boolean showRich(String payloadJson) {
+            if (payloadJson == null || payloadJson.trim().isEmpty()) return false;
             try {
                 JSONObject data = new JSONObject(payloadJson);
-                ChatSphereNotificationHelper.showStackedNotification(
+                return ChatSphereNotificationHelper.showStackedNotification(
                     MainActivity.this,
                     data.optString("title", "ChatSphere"),
                     data.optString("baseTitle", ""),
@@ -611,7 +698,9 @@ public class MainActivity extends BridgeActivity {
                     data.optString("readToken", ""),
                     getBaseOrigin()
                 );
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) {
+                return false;
+            }
         }
 
         @JavascriptInterface

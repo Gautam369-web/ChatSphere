@@ -11,6 +11,8 @@ import {
   subscribeToDevicePush,
   unsubscribeFromDevicePush,
   showDeviceNotification,
+  isNativeAndroidApp,
+  isAndroidFcmReady,
 } from "@/lib/notifications";
 import { SettingsSkeleton } from "@/components/ui/Skeleton";
 import { InstallAppPrompt } from "@/components/ui/InstallAppPrompt";
@@ -68,6 +70,8 @@ export function SettingsView() {
   const [showDeleteAccountModal, setShowDeleteAccountModal] = useState(false);
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
   const [deviceNotifPerm, setDeviceNotifPerm] = useState<string>("default");
+  const [isAndroidApk, setIsAndroidApk] = useState(false);
+  const [androidFcmReady, setAndroidFcmReady] = useState(false);
   const [currentPin, setCurrentPin] = useState("");
   const [newPin, setNewPin] = useState("");
   const [isUpdatingPin, setIsUpdatingPin] = useState(false);
@@ -76,11 +80,15 @@ export function SettingsView() {
   useEffect(() => {
     const syncPerm = () => {
       setDeviceNotifPerm(getDeviceNotificationPermission());
+      setIsAndroidApk(isNativeAndroidApp());
+      setAndroidFcmReady(isAndroidFcmReady());
     };
     syncPerm();
     window.addEventListener("chatsphere:push_status", syncPerm);
+    window.addEventListener("chatsphere:fcm_token", syncPerm);
     return () => {
       window.removeEventListener("chatsphere:push_status", syncPerm);
+      window.removeEventListener("chatsphere:fcm_token", syncPerm);
     };
   }, []);
 
@@ -374,9 +382,13 @@ export function SettingsView() {
               </p>
               <p className="text-xs text-slate-500 dark:text-slate-400 text-pretty">
                 {deviceNotifPerm === "granted"
-                  ? "Show alerts in your mobile/desktop notification tray even when ChatSphere is closed"
+                  ? isAndroidApk && !androidFcmReady
+                    ? "Android tray alerts are active while open or in background (Firebase FCM keys required for closed-app push)"
+                    : "Show alerts in your mobile/desktop notification tray even when ChatSphere is closed"
                   : deviceNotifPerm === "denied"
                   ? "Blocked by browser settings — allow notifications for this site to get OS alerts"
+                  : isAndroidApk
+                  ? "Allow Android notifications to get status-bar alerts, sound, and vibration"
                   : "Enable outside-app alerts and hardware vibration for new messages"}
               </p>
             </div>
@@ -386,15 +398,24 @@ export function SettingsView() {
                   size="sm"
                   material="tinted"
                   onClick={async () => {
-                    const hasNativeAndroid =
-                      typeof window !== "undefined" &&
-                      Boolean((window as { AndroidNotifications?: unknown }).AndroidNotifications);
-                    if (hasNativeAndroid) {
-                      await showDeviceNotification({
+                    if (isNativeAndroidApp()) {
+                      const shown = await showDeviceNotification({
                         title: "ChatSphere Alerts Active",
                         body: "Android notification bar & vibration are working.",
                       });
-                      setStatus({ type: "success", message: "Test alert sent to your Android notification tray!" });
+                      if (!shown) {
+                        setStatus({
+                          type: "error",
+                          message: "Android blocked the test notification — check App Notification Settings.",
+                        });
+                        return;
+                      }
+                      setStatus({
+                        type: "success",
+                        message: androidFcmReady
+                          ? "Test alert sent to your Android notification tray!"
+                          : "Test alert sent to your Android tray! (Live alerts work while open/backgrounded; add Firebase FCM for closed-app push.)",
+                      });
                       return;
                     }
                     await subscribeToDevicePush();

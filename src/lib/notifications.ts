@@ -16,8 +16,9 @@ const notificationTagLocks = new Map<string, Promise<void>>();
 interface AndroidNotificationBridge {
   hasPermission?: () => boolean;
   requestPermission?: () => void;
-  show?: (title: string, body: string, conversationId: string) => void;
-  showRich?: (payloadJson: string) => void;
+  isAppInForeground?: () => boolean;
+  show?: (title: string, body: string, conversationId: string) => boolean | void;
+  showRich?: (payloadJson: string) => boolean | void;
   clear?: (conversationId: string) => void;
   getFcmToken?: () => string;
 }
@@ -26,6 +27,27 @@ function getAndroidNotificationBridge(): AndroidNotificationBridge | null {
   if (typeof window === "undefined") return null;
   const bridge = (window as { AndroidNotifications?: AndroidNotificationBridge }).AndroidNotifications;
   return bridge && typeof bridge.show === "function" ? bridge : null;
+}
+
+export function isNativeAndroidApp(): boolean {
+  return Boolean(getAndroidNotificationBridge());
+}
+
+export function isAndroidFcmReady(): boolean {
+  const token = getAndroidNotificationBridge()?.getFcmToken?.()?.trim();
+  return Boolean(token);
+}
+
+export function isDeviceAppInForeground(): boolean {
+  if (typeof document === "undefined") return true;
+  if (document.hidden) return false;
+  const bridge = getAndroidNotificationBridge();
+  if (bridge && typeof bridge.isAppInForeground === "function") {
+    try {
+      return bridge.isAppInForeground() !== false;
+    } catch {}
+  }
+  return true;
 }
 
 export function getDeviceNotificationPermission(): NotificationPermission | "unsupported" {
@@ -441,17 +463,21 @@ export async function showDeviceNotification(params: {
   url?: string;
   conversationId?: string;
   messageId?: string;
-}): Promise<void> {
-  if (typeof window === "undefined") return;
+}): Promise<boolean> {
+  if (typeof window === "undefined") return false;
   const androidBridge = getAndroidNotificationBridge();
   const dedupeKey = params.messageId ? `id:${params.messageId}` : "";
 
   if (androidBridge) {
-    if (!androidBridge.hasPermission?.()) return;
-    if (!claimNotificationSlot(recentNotificationKeys, dedupeKey)) return;
+    if (!androidBridge.hasPermission?.()) {
+      window.dispatchEvent(new CustomEvent("chatsphere:push_status"));
+      return false;
+    }
+    if (!claimNotificationSlot(recentNotificationKeys, dedupeKey)) return false;
     try {
+      let shown: boolean | void = undefined;
       if (typeof androidBridge.showRich === "function") {
-        androidBridge.showRich(
+        shown = androidBridge.showRich(
           JSON.stringify({
             title: params.title,
             baseTitle: params.baseTitle || params.title,
@@ -462,14 +488,22 @@ export async function showDeviceNotification(params: {
           })
         );
       } else {
-        androidBridge.show?.(params.title, params.body, params.conversationId || "");
+        shown = androidBridge.show?.(params.title, params.body, params.conversationId || "");
       }
-    } catch {}
-    return;
+      if (shown === false) {
+        if (dedupeKey) recentNotificationKeys.delete(dedupeKey);
+        window.dispatchEvent(new CustomEvent("chatsphere:push_status"));
+        return false;
+      }
+      return true;
+    } catch {
+      if (dedupeKey) recentNotificationKeys.delete(dedupeKey);
+      return false;
+    }
   }
 
-  if (!("Notification" in window)) return;
-  if (Notification.permission !== "granted") return;
+  if (!("Notification" in window)) return false;
+  if (Notification.permission !== "granted") return false;
 
   const icon = params.icon || "/icons/icon-192x192.png";
   const uniqueTag = params.conversationId
@@ -479,6 +513,7 @@ export async function showDeviceNotification(params: {
   try {
     const registration = await registerNotificationServiceWorker();
     if (registration) {
+      let showed = false;
       await withDeviceTagLock(uniqueTag, async () => {
         let prevLines: string[] = [];
         let prevCount = 0;
@@ -533,13 +568,14 @@ export async function showDeviceNotification(params: {
             },
           } as NotificationOptions
         );
+        showed = true;
       });
-      return;
+      return showed;
     }
   } catch {}
 
   if (!claimNotificationSlot(recentNotificationKeys, dedupeKey)) {
-    return;
+    return false;
   }
 
   try {
@@ -555,7 +591,10 @@ export async function showDeviceNotification(params: {
         conversationId: params.conversationId || null,
       },
     });
-  } catch {}
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export async function warmOfflineAppShell(force = false): Promise<void> {

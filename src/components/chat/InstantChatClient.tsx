@@ -6,7 +6,11 @@ import { useSession } from "next-auth/react";
 import { io, Socket } from "socket.io-client";
 import { formatTime, syncTextareaHeight, formatPushPreview, createTypingEmitter, mergeMonotonicStatus } from "@/lib/utils";
 import { useMobileViewport } from "@/hooks/useMobileViewport";
-import { showDeviceNotification, registerNotificationServiceWorker } from "@/lib/notifications";
+import {
+  showDeviceNotification,
+  registerNotificationServiceWorker,
+  isDeviceAppInForeground,
+} from "@/lib/notifications";
 import { sounds } from "@/lib/sound";
 import { MessageListSkeleton, Skeleton } from "@/components/ui/Skeleton";
 import { AttachmentMenu } from "./AttachmentMenu";
@@ -328,13 +332,13 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
         sounds.playReceived();
         const roomCode = activeRoomIdRef.current;
         if (roomCode) {
-          if (typeof document !== "undefined" && !document.hidden) {
+          if (isDeviceAppInForeground()) {
             sock.emit("instant_messages_read", { roomId: roomCode, messageIds: [message.id] });
           } else {
             sock.emit("instant_message_delivered", { roomId: roomCode, messageId: message.id });
           }
         }
-        if (typeof document !== "undefined" && document.hidden) {
+        if (!isDeviceAppInForeground()) {
           showDeviceNotification({
             title: message.senderName || "Instant Room",
             body: formatPushPreview(message.type, message.content, message.fileName),
