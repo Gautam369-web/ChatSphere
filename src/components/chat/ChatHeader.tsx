@@ -20,6 +20,7 @@ import {
   AdaptiveGlassMenuItem,
   AdaptiveGlassMenuSeparator,
   AdaptiveGlassMenuTrigger,
+  AdaptiveGlassThemeMenuItem,
 } from "@/components/ui/AdaptiveGlass";
 import { ConversationItem } from "@/types";
 import {
@@ -370,6 +371,8 @@ export function ChatHeader({
               <RotateCw aria-hidden="true" />
               <span>Refresh messages</span>
             </AdaptiveGlassMenuItem>
+
+            <AdaptiveGlassThemeMenuItem />
 
             <AdaptiveGlassMenuSeparator />
 

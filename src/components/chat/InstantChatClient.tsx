@@ -27,6 +27,8 @@ import {
   AdaptiveGlassMenuSeparator,
   AdaptiveGlassMenuTrigger,
   AdaptiveGlassTabs,
+  AdaptiveGlassThemeButton,
+  AdaptiveGlassThemeMenuItem,
 } from "@/components/ui/AdaptiveGlass";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
 import {
@@ -713,16 +715,19 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
               <ArrowLeft className="w-4 h-4 shrink-0" />
               <span>{session?.user ? "Back to Chats" : "Back to Login"}</span>
             </Link>
-            <span
-              className={`macos-glass-pill text-[11px] font-semibold px-3 py-1 rounded-full flex items-center gap-1.5 tabular-nums ${
-                isConnected
-                  ? "text-emerald-700 dark:text-emerald-400"
-                  : "text-amber-700 dark:text-amber-400"
-              }`}
-            >
-              <span className={`w-1.5 h-1.5 rounded-full ${isConnected ? "bg-emerald-500" : "bg-amber-500 animate-ping"}`} />
-              {isConnected ? "Live Ready" : "Connecting..."}
-            </span>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <AdaptiveGlassThemeButton size="sm" />
+              <span
+                className={`macos-glass-pill text-[11px] font-semibold px-3 py-1 rounded-full flex items-center gap-1.5 tabular-nums ${
+                  isConnected
+                    ? "text-emerald-700 dark:text-emerald-400"
+                    : "text-amber-700 dark:text-amber-400"
+                }`}
+              >
+                <span className={`w-1.5 h-1.5 rounded-full ${isConnected ? "bg-emerald-500" : "bg-amber-500 animate-ping"}`} />
+                {isConnected ? "Live Ready" : "Connecting..."}
+              </span>
+            </div>
           </div>
 
           <div className="text-center space-y-2.5">
@@ -1038,6 +1043,8 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
                 <Share2 aria-hidden="true" />
                 <span>Copy invite link</span>
               </AdaptiveGlassMenuItem>
+
+              <AdaptiveGlassThemeMenuItem />
 
               <AdaptiveGlassMenuItem
                 onSelect={() => {

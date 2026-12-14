@@ -19,7 +19,11 @@ import {
   Sparkles,
 } from "lucide-react";
 import { GoogleButton } from "@/components/auth/GoogleButton";
-import { AdaptiveGlassButton, AdaptiveGlassCard } from "@/components/ui/AdaptiveGlass";
+import {
+  AdaptiveGlassButton,
+  AdaptiveGlassCard,
+  AdaptiveGlassThemeButton,
+} from "@/components/ui/AdaptiveGlass";
 import { clearPasscodeSessionLock } from "@/lib/logout";
 
 export default function RegisterPage() {
@@ -216,6 +220,9 @@ export default function RegisterPage() {
         className="w-full max-w-md relative z-10"
       >
         <AdaptiveGlassCard live tint={0.16} blur={0} className="p-6 sm:p-8 rounded-3xl">
+          <div className="flex justify-end -mt-1 mb-2">
+            <AdaptiveGlassThemeButton size="sm" showLabel />
+          </div>
           {/* Logo & Header */}
           <div className="flex flex-col items-center text-center mb-6">
             <img

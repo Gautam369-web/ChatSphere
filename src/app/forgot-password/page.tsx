@@ -4,7 +4,11 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { MessageSquare, Mail, ArrowRight, ArrowLeft, CheckCircle, AlertCircle } from "lucide-react";
-import { AdaptiveGlassButton, AdaptiveGlassCard } from "@/components/ui/AdaptiveGlass";
+import {
+  AdaptiveGlassButton,
+  AdaptiveGlassCard,
+  AdaptiveGlassThemeButton,
+} from "@/components/ui/AdaptiveGlass";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
@@ -54,6 +58,9 @@ export default function ForgotPasswordPage() {
         className="w-full max-w-md relative z-10"
       >
         <AdaptiveGlassCard live tint={0.16} blur={0} className="p-6 sm:p-8 rounded-3xl">
+          <div className="flex justify-end -mt-1 mb-2">
+            <AdaptiveGlassThemeButton size="sm" showLabel />
+          </div>
           <div className="text-center mb-6">
             <img
               src="/icons/logo.png"

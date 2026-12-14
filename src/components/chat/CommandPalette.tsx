@@ -23,7 +23,7 @@ interface CommandPaletteProps {
 
 export function CommandPalette({ isOpen, onClose, onOpenNewChat }: CommandPaletteProps) {
   const { data: session } = useSession();
-  const { theme, setTheme } = useTheme();
+  const { resolvedTheme, setTheme } = useTheme();
   const { conversations, setActiveConversationId } = useChatStore();
 
   useEffect(() => {
@@ -53,10 +53,10 @@ export function CommandPalette({ isOpen, onClose, onOpenNewChat }: CommandPalett
           },
           {
             value: "toggle-theme",
-            label: `Toggle theme (${theme === "dark" ? "Light" : "Dark"})`,
+            label: `Toggle theme (${resolvedTheme === "dark" ? "Light" : "Dark"})`,
             description: "Switch Light or Dark appearance",
             icon:
-              theme === "dark" ? (
+              resolvedTheme === "dark" ? (
                 <Sun className="w-4 h-4 text-amber-400" />
               ) : (
                 <Moon className="w-4 h-4 text-[#0a6cff]" />
@@ -89,7 +89,7 @@ export function CommandPalette({ isOpen, onClose, onOpenNewChat }: CommandPalett
         })),
       },
     ],
-    [conversations, theme]
+    [conversations, resolvedTheme]
   );
 
   return (
@@ -126,8 +126,10 @@ export function CommandPalette({ isOpen, onClose, onOpenNewChat }: CommandPalett
                 onOpenNewChat();
                 onClose();
               } else if (item.value === "toggle-theme") {
-                setTheme(theme === "dark" ? "light" : "dark");
                 onClose();
+                window.setTimeout(() => {
+                  setTheme(resolvedTheme === "dark" ? "light" : "dark");
+                }, 80);
               } else if (item.value === "sign-out") {
                 onClose();
                 fastLogout(session?.user?.id);

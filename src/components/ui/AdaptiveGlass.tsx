@@ -9,7 +9,7 @@ import React, {
   type ComponentProps,
   type CSSProperties,
 } from "react";
-import { ArrowRight, Check, ChevronRight, Loader2, Search, X } from "lucide-react";
+import { ArrowRight, Check, ChevronRight, Loader2, Moon, Search, Sun, X } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogBackdrop,
@@ -86,6 +86,7 @@ import { Switch, type SwitchProps } from "@/components/liquid-glass/controls/Swi
 import { GlassInput } from "@/components/liquid-glass/glass-input";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
 import { useAdaptiveGlass } from "@/lib/useDesktopGlass";
+import { useTheme } from "@/components/providers/ThemeProvider";
 
 const GroupWebGLCtx = createContext(false);
 const MenuWebGLCtx = createContext(false);
@@ -1419,5 +1420,62 @@ export function AdaptiveGlassInput({
         {...rest}
       />
     </div>
+  );
+}
+
+export function AdaptiveGlassThemeButton({
+  size = "sm",
+  showLabel = false,
+  className = "",
+}: {
+  size?: "sm" | "md";
+  showLabel?: boolean;
+  className?: string;
+}) {
+  const { resolvedTheme, setTheme } = useTheme();
+  const isDark = resolvedTheme === "dark";
+  const label = isDark ? "Light" : "Dark";
+
+  return (
+    <AdaptiveGlassButton
+      size={size}
+      material="tinted"
+      onClick={(e) => setTheme(isDark ? "light" : "dark", e.currentTarget)}
+      aria-label={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
+      title={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
+      className={`${showLabel ? "px-3" : "!w-9 !px-0"} ${className}`}
+    >
+      {isDark ? (
+        <Sun className="w-4 h-4 text-amber-400 shrink-0" aria-hidden="true" />
+      ) : (
+        <Moon className="w-4 h-4 text-[#0a6cff] shrink-0" aria-hidden="true" />
+      )}
+      {showLabel && <span className="text-xs font-semibold">{label}</span>}
+    </AdaptiveGlassButton>
+  );
+}
+
+export function AdaptiveGlassThemeMenuItem() {
+  const { resolvedTheme, setTheme } = useTheme();
+  const isDark = resolvedTheme === "dark";
+  return (
+    <AdaptiveGlassMenuItem
+      onSelect={() => {
+        const origin = {
+          x: typeof window !== "undefined" ? Math.max(0, window.innerWidth - 34) : 0,
+          y: 30,
+        };
+        window.setTimeout(() => {
+          setTheme(isDark ? "light" : "dark", origin);
+        }, 120);
+      }}
+    >
+      {isDark ? (
+        <Sun className="text-amber-400" aria-hidden="true" />
+      ) : (
+        <Moon className="text-[#0a6cff]" aria-hidden="true" />
+      )}
+      <span>{isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}</span>
+    </AdaptiveGlassMenuItem>
   );
 }

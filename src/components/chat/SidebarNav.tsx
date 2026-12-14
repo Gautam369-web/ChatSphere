@@ -29,7 +29,7 @@ interface SidebarNavProps {
 
 export function SidebarNav({ currentTab, onTabChange, unreadTotal, isChatOpen }: SidebarNavProps) {
   const { data: session } = useSession();
-  const { theme, setTheme } = useTheme();
+  const { resolvedTheme, setTheme } = useTheme();
   const adaptiveGlass = useAdaptiveGlass();
   const canGlass = adaptiveGlass.ready && canUseInteractiveWebGLLens(adaptiveGlass);
   const enableMobileGlassLens = canGlass && adaptiveGlass.isMobileViewport;
@@ -37,9 +37,10 @@ export function SidebarNav({ currentTab, onTabChange, unreadTotal, isChatOpen }:
 
   const user = session?.user;
   const isAdmin = user?.role === "ADMIN";
+  const isDark = resolvedTheme === "dark";
 
-  const handleToggleTheme = () => {
-    setTheme(theme === "dark" ? "light" : "dark");
+  const handleToggleTheme = (e: React.MouseEvent<HTMLElement>) => {
+    setTheme(isDark ? "light" : "dark", e.currentTarget);
   };
 
   const navTabTextClass = (active: boolean) =>
@@ -154,11 +155,11 @@ export function SidebarNav({ currentTab, onTabChange, unreadTotal, isChatOpen }:
             material="clear"
             tint={0.14}
             onClick={handleToggleTheme}
-            aria-label={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
-            title={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
+            aria-label={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
+            title={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
             className="size-10 !px-0 text-slate-700 hover:text-slate-950 dark:text-slate-200 dark:hover:text-white"
           >
-            {theme === "dark" ? <Sun className="w-4 h-4 text-amber-400" aria-hidden="true" /> : <Moon className="w-4 h-4 text-slate-700" aria-hidden="true" />}
+            {isDark ? <Sun className="w-4 h-4 text-amber-400" aria-hidden="true" /> : <Moon className="w-4 h-4 text-slate-700" aria-hidden="true" />}
           </AdaptiveGlassButton>
         </div>
       </aside>
@@ -231,15 +232,15 @@ export function SidebarNav({ currentTab, onTabChange, unreadTotal, isChatOpen }:
             size="sm"
             material="tinted"
             onClick={handleToggleTheme}
-            aria-label={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
+            aria-label={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
             className="!h-[46px] !px-3 bg-white/80 dark:bg-white/10 text-slate-700 dark:text-slate-200 flex-col !gap-0.5 shrink-0"
           >
-            {theme === "dark" ? (
+            {isDark ? (
               <Sun className="w-4 h-4 text-amber-400" aria-hidden="true" />
             ) : (
               <Moon className="w-4 h-4 text-slate-700" aria-hidden="true" />
             )}
-            <span className="text-[10px] font-semibold leading-none">{theme === "dark" ? "Light" : "Dark"}</span>
+            <span className="text-[10px] font-semibold leading-none">{isDark ? "Light" : "Dark"}</span>
           </AdaptiveGlassButton>
         </nav>
       )}

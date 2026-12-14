@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useSession } from "next-auth/react";
 import { useTheme } from "@/components/providers/ThemeProvider";
 import { fastLogout } from "@/lib/logout";
@@ -46,6 +46,7 @@ export function SettingsView() {
   const { data: session, update } = useSession();
   const { theme, setTheme } = useTheme();
   const adaptiveGlass = useAdaptiveGlass();
+  const appearanceTabsRef = useRef<HTMLDivElement>(null);
 
   const [formData, setFormData] = useState({
     name: "",
@@ -291,18 +292,22 @@ export function SettingsView() {
             <span>Appearance & Theme</span>
           </h2>
 
-          <AdaptiveGlassTabs
-            size="md"
-            aria-label="Theme appearance mode"
-            value={theme}
-            onValueChange={(value) => setTheme(value as "dark" | "light" | "system")}
-            className="w-full"
-            options={[
-              { value: "dark", label: "Dark Mode", icon: <Moon className="w-4 h-4" /> },
-              { value: "light", label: "Light Mode", icon: <Sun className="w-4 h-4" /> },
-              { value: "system", label: "System Sync", icon: <Laptop className="w-4 h-4" /> },
-            ]}
-          />
+          <div ref={appearanceTabsRef}>
+            <AdaptiveGlassTabs
+              size="md"
+              aria-label="Theme appearance mode"
+              value={theme}
+              onValueChange={(value) =>
+                setTheme(value as "dark" | "light" | "system", appearanceTabsRef.current)
+              }
+              className="w-full"
+              options={[
+                { value: "dark", label: "Dark Mode", icon: <Moon className="w-4 h-4" /> },
+                { value: "light", label: "Light Mode", icon: <Sun className="w-4 h-4" /> },
+                { value: "system", label: "System Sync", icon: <Laptop className="w-4 h-4" /> },
+              ]}
+            />
+          </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl bg-slate-50/70 dark:bg-slate-950/50 border border-slate-200/80 dark:border-white/10 text-xs">
             <div className="min-w-0">

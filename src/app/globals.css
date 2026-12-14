@@ -291,6 +291,24 @@ textarea {
   transform: scale(0.96);
 }
 
+/* Instant style snapshot boundary & fallback radial reveal for Dark/Light theme wave */
+html[data-theme-switching] *,
+html[data-theme-switching] *::before,
+html[data-theme-switching] *::after {
+  transition-duration: 0s !important;
+}
+html[data-theme-wave]::view-transition-old(root),
+html[data-theme-wave]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+html[data-theme-wave]::view-transition-old(root) {
+  z-index: 1;
+}
+html[data-theme-wave]::view-transition-new(root) {
+  z-index: 2;
+}
+
 /* Automatic battery & low-memory mobile protection: drops heavy backdrop-blur compositor passes */
 html[data-glass-tier="light"] .glass-panel,
 html[data-glass-tier="light"] .glass-dropdown,
