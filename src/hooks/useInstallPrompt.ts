@@ -20,22 +20,30 @@ export function useInstallPrompt() {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(
     () => cachedInstallEvent
   );
-  const [isStandalone, setIsStandalone] = useState(false);
+  // Default true until client mount so installed PWAs and APK WebViews never flash an install banner
+  const [isStandalone, setIsStandalone] = useState(true);
   const [platform, setPlatform] = useState<"ios" | "android" | "desktop">("desktop");
 
   useEffect(() => {
     if (typeof window === "undefined") return;
 
+    const ua = window.navigator.userAgent;
     const isCapacitorNative = Boolean(
       (window as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.()
     );
+    const hasAndroidBridge = Boolean(
+      (window as { AndroidNotifications?: unknown; AndroidAuth?: unknown }).AndroidNotifications ||
+        (window as { AndroidAuth?: unknown }).AndroidAuth
+    );
+    const isAndroidWebView = /\bAndroid\b/i.test(ua) && /\bwv\b/i.test(ua);
     const standalone =
       isCapacitorNative ||
+      hasAndroidBridge ||
+      isAndroidWebView ||
       window.matchMedia("(display-mode: standalone)").matches ||
       (window.navigator as { standalone?: boolean }).standalone === true;
     setIsStandalone(standalone);
 
-    const ua = window.navigator.userAgent;
     if (/iPad|iPhone|iPod/.test(ua) || (ua.includes("Mac") && navigator.maxTouchPoints > 1)) {
       setPlatform("ios");
     } else if (/Android/i.test(ua)) {

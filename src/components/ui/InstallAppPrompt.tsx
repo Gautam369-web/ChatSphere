@@ -18,6 +18,7 @@ export function InstallAppPrompt({
   className = "",
 }: InstallAppPromptProps) {
   const { isStandalone, platform, canNativeInstall, triggerInstall } = useInstallPrompt();
+  const [ready, setReady] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const [showManualSteps, setShowManualSteps] = useState(false);
 
@@ -25,9 +26,10 @@ export function InstallAppPrompt({
     if (!alwaysShow && typeof window !== "undefined" && localStorage.getItem(dismissKey) === "1") {
       setDismissed(true);
     }
+    setReady(true);
   }, [alwaysShow, dismissKey]);
 
-  if (isStandalone || (!alwaysShow && dismissed)) {
+  if (!ready || isStandalone || (!alwaysShow && dismissed)) {
     return null;
   }
 

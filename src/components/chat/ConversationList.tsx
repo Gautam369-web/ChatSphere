@@ -15,7 +15,6 @@ import {
 } from "@/lib/notifications";
 import { useChatStore } from "@/store/useChatStore";
 import { ConversationItem } from "@/types";
-import { InstallAppPrompt } from "@/components/ui/InstallAppPrompt";
 import {
   AdaptiveGlassButton,
   AdaptiveGlassCounter,
@@ -673,7 +672,6 @@ export function ConversationList({
             )}
           </div>
         )}
-        <InstallAppPrompt />
         {showArchived ? (
           <button
             type="button"
