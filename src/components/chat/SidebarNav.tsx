@@ -5,6 +5,7 @@ import Image from "next/image";
 import { signOut, useSession } from "next-auth/react";
 import { useTheme } from "@/components/providers/ThemeProvider";
 import { GlassLens } from "@/components/liquid-glass";
+import { AdaptiveGlassButton } from "@/components/ui/AdaptiveGlass";
 import { useAdaptiveGlass } from "@/lib/useDesktopGlass";
 import { canUseInteractiveWebGLLens } from "@/lib/utils";
 import {
@@ -127,7 +128,7 @@ export function SidebarNav({ currentTab, onTabChange, unreadTotal, isChatOpen }:
                     <span
                       aria-hidden="true"
                       data-glass-highlight=""
-                      className="absolute inset-0 rounded-2xl bg-[#D9FDD3] dark:bg-[#103629] [[data-glass-moving]_&]:opacity-0"
+                      className="absolute inset-0 rounded-2xl bg-[#D9FDD3] dark:bg-[#103629] shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] border border-emerald-500/20 dark:border-emerald-400/25 [[data-glass-moving]_&]:opacity-0"
                     />
                   )}
                   <Icon className="relative z-20 w-5 h-5" aria-hidden="true" />
@@ -147,15 +148,17 @@ export function SidebarNav({ currentTab, onTabChange, unreadTotal, isChatOpen }:
 
         {/* Bottom Controls: Theme Toggle */}
         <div className="flex flex-col items-center gap-3">
-          <button
-            type="button"
+          <AdaptiveGlassButton
+            size="sm"
+            material="clear"
+            tint={0.14}
             onClick={handleToggleTheme}
             aria-label={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
             title={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
-            className="size-10 flex items-center justify-center rounded-full macos-glass-pill text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white transition-colors cursor-pointer"
+            className="size-10 !px-0 text-slate-700 hover:text-slate-950 dark:text-slate-200 dark:hover:text-white"
           >
             {theme === "dark" ? <Sun className="w-4 h-4 text-amber-400" aria-hidden="true" /> : <Moon className="w-4 h-4 text-slate-700" aria-hidden="true" />}
-          </button>
+          </AdaptiveGlassButton>
         </div>
       </aside>
 
@@ -201,7 +204,7 @@ export function SidebarNav({ currentTab, onTabChange, unreadTotal, isChatOpen }:
                     <span
                       aria-hidden="true"
                       data-glass-highlight=""
-                      className="absolute inset-0 rounded-full bg-[#D9FDD3] dark:bg-[#103629] [[data-glass-moving]_&]:opacity-0"
+                      className="absolute inset-0 rounded-full bg-[#D9FDD3] dark:bg-[#103629] shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] border border-emerald-500/20 dark:border-emerald-400/25 [[data-glass-moving]_&]:opacity-0"
                     />
                   )}
                   <Icon className="relative z-20 w-4 h-4" aria-hidden="true" />

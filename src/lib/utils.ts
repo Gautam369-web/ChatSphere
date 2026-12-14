@@ -631,7 +631,7 @@ export function resolveAdaptiveGlassProfile(
   if (unplugged && batteryLevel !== null && batteryLevel <= 0.35) {
     return {
       tier: "frosted",
-      enableWebGL: false,
+      enableWebGL: true,
       enableLiveBackdrop: false,
       blurPx: 12,
       reason: "low-battery",
@@ -641,7 +641,7 @@ export function resolveAdaptiveGlassProfile(
   if (mem !== null && mem <= 4) {
     return {
       tier: "frosted",
-      enableWebGL: false,
+      enableWebGL: true,
       enableLiveBackdrop: false,
       blurPx: 12,
       reason: "low-memory",

@@ -53,7 +53,7 @@ export default function ForgotPasswordPage() {
         transition={{ duration: 0.18 }}
         className="w-full max-w-md relative z-10"
       >
-        <AdaptiveGlassCard tint={0.34} blur={2.5} className="p-6 sm:p-8 rounded-3xl">
+        <AdaptiveGlassCard live tint={0.16} blur={0} className="p-6 sm:p-8 rounded-3xl">
           <div className="text-center mb-6">
             <img
               src="/icons/logo.png"

@@ -215,7 +215,7 @@ export default function RegisterPage() {
         transition={{ duration: 0.2 }}
         className="w-full max-w-md relative z-10"
       >
-        <AdaptiveGlassCard tint={0.34} blur={2.5} className="p-6 sm:p-8 rounded-3xl">
+        <AdaptiveGlassCard live tint={0.16} blur={0} className="p-6 sm:p-8 rounded-3xl">
           {/* Logo & Header */}
           <div className="flex flex-col items-center text-center mb-6">
             <img

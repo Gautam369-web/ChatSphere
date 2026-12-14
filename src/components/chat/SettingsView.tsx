@@ -313,6 +313,8 @@ export function SettingsView() {
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
                 {adaptiveGlass.tier === "full"
                   ? "Full WebGL2 optical glass enabled for your display"
+                  : adaptiveGlass.enableWebGL
+                  ? "WebGL2 optical glass enabled (static snapshotting to save RAM/battery)"
                   : adaptiveGlass.reason === "low-battery"
                   ? "Low battery detected — adapted glass to save battery"
                   : adaptiveGlass.reason === "low-memory"
@@ -336,7 +338,7 @@ export function SettingsView() {
               )}
               <span
                 className={`px-2 py-0.5 rounded-full font-semibold ${
-                  adaptiveGlass.tier === "full"
+                  adaptiveGlass.enableWebGL
                     ? "bg-[#25D366]/15 text-[#15803d] dark:text-[#25D366]"
                     : adaptiveGlass.tier === "frosted"
                     ? "bg-indigo-500/15 text-indigo-600 dark:text-indigo-300"
@@ -345,6 +347,8 @@ export function SettingsView() {
               >
                 {adaptiveGlass.tier === "full"
                   ? "WebGL Clear"
+                  : adaptiveGlass.enableWebGL
+                  ? "WebGL Eco"
                   : adaptiveGlass.tier === "frosted"
                   ? "Frosted"
                   : "Eco Mode"}

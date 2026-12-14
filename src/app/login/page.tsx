@@ -151,7 +151,7 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="relative isolate min-h-dvh w-full flex items-center justify-center p-4 transition-colors duration-200 overflow-hidden">
+    <div className="relative isolate min-h-dvh w-full flex items-center justify-center p-4 py-6 transition-colors duration-200 overflow-y-auto">
       <div className="liquid-backdrop">
         <div className="liquid-backdrop-grid" />
       </div>
@@ -161,7 +161,7 @@ export default function LoginPage() {
         transition={{ duration: 0.2 }}
         className="w-full max-w-md relative z-10"
       >
-        <AdaptiveGlassCard tint={0.34} blur={2.5} className="p-6 sm:p-8 rounded-3xl">
+        <AdaptiveGlassCard live tint={0.16} blur={0} className="p-6 sm:p-8 rounded-3xl">
           {/* Logo & Header */}
           <div className="flex flex-col items-center text-center mb-6">
             <img
@@ -196,15 +196,12 @@ export default function LoginPage() {
           {!showOtpPrompt && (
             <div className="mb-5">
               <GoogleButton text="Continue with Google" callbackUrl="/chat" />
-              <div className="relative my-4">
-                <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t border-slate-200 dark:border-slate-800" />
-                </div>
-                <div className="relative flex justify-center text-[11px] uppercase">
-                  <span className="bg-white dark:bg-slate-900 px-2.5 text-slate-500 dark:text-slate-400 tracking-wider font-medium">
-                    or continue with email
-                  </span>
-                </div>
+              <div className="flex items-center gap-3 my-4 text-[11px] uppercase">
+                <div className="flex-1 border-t border-black/10 dark:border-white/15" />
+                <span className="text-slate-600 dark:text-slate-300 tracking-wider font-medium">
+                  or continue with email
+                </span>
+                <div className="flex-1 border-t border-black/10 dark:border-white/15" />
               </div>
             </div>
           )}

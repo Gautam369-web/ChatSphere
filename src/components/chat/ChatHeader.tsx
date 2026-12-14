@@ -6,7 +6,7 @@ import { useSession } from "next-auth/react";
 import { formatLastSeen } from "@/lib/utils";
 import { useChatStore } from "@/store/useChatStore";
 import { useSocket } from "@/hooks/useSocket";
-import { AdaptiveGlassButtonGroup, AdaptiveGlassButtonGroupItem } from "@/components/ui/AdaptiveGlass";
+import { AdaptiveGlassButton, AdaptiveGlassButtonGroup, AdaptiveGlassButtonGroupItem } from "@/components/ui/AdaptiveGlass";
 import { ConversationItem } from "@/types";
 import {
   Phone,
@@ -240,7 +240,7 @@ export function ChatHeader({
 
   return (
     <>
-    <header className="h-16 px-2.5 sm:px-4 border-b border-slate-200/70 dark:border-white/10 glass-panel rounded-none flex items-center justify-between gap-1 z-30 shrink-0 sticky top-0 w-full transition-colors duration-200">
+    <header className="h-16 px-2.5 sm:px-4 border-b border-black/[0.06] dark:border-white/[0.08] bg-white/55 dark:bg-[#0d1620]/55 backdrop-blur-md rounded-none flex items-center justify-between gap-1 z-30 shrink-0 sticky top-0 w-full transition-colors duration-200">
       <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 flex-1 mr-1">
         {/* Mobile Back Button */}
         {onBackMobile && (
@@ -299,22 +299,24 @@ export function ChatHeader({
       </div>
 
       {/* Action Buttons: Refresh, Audio Call, Video Call, More Options */}
-      <div className="flex items-center gap-1 shrink-0">
+      <div className="flex items-center gap-1.5 shrink-0">
         {/* Refresh button */}
-        <button
-          type="button"
+        <AdaptiveGlassButton
+          size="sm"
+          material="clear"
+          tint={0.14}
           onClick={handleRefresh}
           disabled={isRefreshing}
           aria-label="Refresh messages and status"
           title="Refresh Messages & Status"
-          className="size-9 flex items-center justify-center rounded-full macos-glass-pill text-slate-600 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white active:scale-95 transition-colors disabled:opacity-50 cursor-pointer"
+          className="size-9 !px-0 text-slate-700 hover:text-slate-950 dark:text-slate-200 dark:hover:text-white"
         >
           <RotateCw className={`w-4 h-4 ${isRefreshing ? "animate-spin text-[#25D366]" : ""}`} aria-hidden="true" />
-        </button>
+        </AdaptiveGlassButton>
 
         {/* 1-to-1 Calls */}
         {!conversation.isGroup && otherUser && (
-          <AdaptiveGlassButtonGroup size="sm" aria-label="Call controls">
+          <AdaptiveGlassButtonGroup size="sm" material="clear" tint={0.14} aria-label="Call controls">
             <AdaptiveGlassButtonGroupItem
               onClick={() => onInitiateCall("audio")}
               aria-label={`Voice call ${title}`}

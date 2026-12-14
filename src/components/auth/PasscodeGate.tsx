@@ -209,7 +209,7 @@ export function PasscodeGate({ initialUser, hasPasscode }: PasscodeGateProps) {
       <div className="liquid-backdrop">
         <div className="liquid-backdrop-grid" />
       </div>
-      <AdaptiveGlassCard tint={0.34} blur={2.5} className="w-full max-w-sm rounded-3xl p-6 space-y-5 relative z-10">
+      <AdaptiveGlassCard live tint={0.16} blur={0} className="w-full max-w-sm rounded-3xl p-6 space-y-5 relative z-10">
         {/* User & Brand Header */}
         <div className="flex flex-col items-center text-center gap-2">
           <div className="relative">

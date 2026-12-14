@@ -13,7 +13,7 @@ import { requestAndEnableDeviceNotifications } from "@/lib/notifications";
 import { useChatStore } from "@/store/useChatStore";
 import { ConversationItem } from "@/types";
 import { InstallAppPrompt } from "@/components/ui/InstallAppPrompt";
-import { AdaptiveGlassTabs } from "@/components/ui/AdaptiveGlass";
+import { AdaptiveGlassButton, AdaptiveGlassTabs } from "@/components/ui/AdaptiveGlass";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
 import {
   Search,
@@ -397,7 +397,7 @@ export function ConversationList({
   const isHeroVideo = Boolean(heroMedia && /\.(mp4|webm|mov)(\?|$)/i.test(heroMedia));
 
   return (
-    <div className="w-full md:w-80 lg:w-96 h-full bg-[#f6f7f8] dark:bg-[#0b141a] border-r border-slate-200/80 dark:border-white/10 flex flex-col shrink-0 transition-colors duration-200">
+    <div className="w-full md:w-80 lg:w-96 h-full bg-white/60 dark:bg-[#0b141a]/65 backdrop-blur-xl border-r border-black/[0.06] dark:border-white/[0.08] flex flex-col shrink-0 transition-colors duration-200">
       {/* iOS Full-Width Hero Header with Floating Glass Controls */}
       <div className="relative overflow-hidden shrink-0">
         {heroMedia && (
@@ -409,57 +409,62 @@ export function ConversationList({
               muted
               playsInline
               aria-hidden="true"
-              className="absolute inset-0 w-full h-full object-cover opacity-35 dark:opacity-30 pointer-events-none"
+              className="absolute inset-0 w-full h-full object-cover opacity-40 dark:opacity-35 pointer-events-none"
             />
           ) : (
             <img
               src={heroMedia}
               alt=""
               aria-hidden="true"
-              className="absolute inset-0 w-full h-full object-cover opacity-25 dark:opacity-25 scale-105 pointer-events-none !outline-none"
+              className="absolute inset-0 w-full h-full object-cover opacity-30 dark:opacity-30 scale-105 pointer-events-none !outline-none"
             />
           )
         )}
         <div
           aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-b from-white/55 via-white/80 to-[#f6f7f8] dark:from-black/45 dark:via-[#0b141a]/80 dark:to-[#0b141a] backdrop-blur-[2px] pointer-events-none"
+          className="absolute inset-0 bg-gradient-to-b from-white/30 via-white/55 to-transparent dark:from-black/30 dark:via-[#0b141a]/55 dark:to-transparent backdrop-blur-[2px] pointer-events-none"
         />
 
         <div className="relative z-10 px-4 pt-[max(0.875rem,env(safe-area-inset-top))] pb-3 flex flex-col gap-3">
           {/* Top Floating Glass Circle Controls */}
           <div className="flex items-center justify-between gap-2">
-            <button
-              type="button"
+            <AdaptiveGlassButton
+              size="sm"
+              material="clear"
+              tint={0.14}
               onClick={() => setShowDirectIdDrawer((v) => !v)}
               aria-expanded={showDirectIdDrawer}
               aria-label={`Direct ID ${myConnectCode}`}
-              className="min-h-[38px] px-3 rounded-full macos-glass-pill flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-white transition-colors cursor-pointer"
+              className="min-h-[36px] px-3 text-xs font-semibold text-slate-800 dark:text-white"
               title="Tap to share or connect by Direct ID"
             >
               <KeyRound className="w-3.5 h-3.5 text-[#15803d] dark:text-[#25D366]" aria-hidden="true" />
               <span className="font-mono tabular-nums">{myConnectCode}</span>
-            </button>
+            </AdaptiveGlassButton>
 
             <div className="flex items-center gap-2">
-              <button
-                type="button"
+              <AdaptiveGlassButton
+                size="sm"
+                material="clear"
+                tint={0.14}
                 onClick={handleRefresh}
                 disabled={isRefreshing}
                 aria-label="Refresh conversations and messages"
-                className="size-10 rounded-full macos-glass-pill text-slate-800 dark:text-white flex items-center justify-center transition-colors active:scale-95 disabled:opacity-50 cursor-pointer"
+                className="size-9 !px-0 text-slate-800 dark:text-white"
                 title="Refresh messages and status"
               >
                 <RotateCw className={`w-4 h-4 ${isRefreshing ? "animate-spin text-[#25D366]" : ""}`} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
+              </AdaptiveGlassButton>
+              <AdaptiveGlassButton
+                size="sm"
+                material="tinted"
                 onClick={onOpenNewChatModal}
                 aria-label="Start new chat or group"
-                className="size-10 rounded-full bg-[#25D366] hover:bg-[#1DAB61] text-[#042f1a] shadow-sm flex items-center justify-center transition-colors active:scale-95 cursor-pointer"
+                className="size-9 !px-0 bg-[#25D366] hover:bg-[#1DAB61] text-[#042f1a]"
                 title="New Chat or Group"
               >
                 <Plus className="w-5 h-5 stroke-[2.5]" aria-hidden="true" />
-              </button>
+              </AdaptiveGlassButton>
             </div>
           </div>
 

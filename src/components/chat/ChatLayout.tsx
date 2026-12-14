@@ -13,7 +13,7 @@ import { MessageList } from "./MessageList";
 import { ChatInput } from "./ChatInput";
 import { MessageItem, UserSummary } from "@/types";
 import { MessageSquare, Sparkles, X, Bell, Forward, Copy, Trash2, Check, Search, Send, Users, WifiOff, RefreshCw } from "lucide-react";
-import { AdaptiveGlassCard } from "@/components/ui/AdaptiveGlass";
+import { AdaptiveGlassButton, AdaptiveGlassCard } from "@/components/ui/AdaptiveGlass";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
 import {
   enqueueOutboxEntry,
@@ -1061,8 +1061,11 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
             }
           : undefined
       }
-      className="fixed inset-0 flex w-full overflow-hidden bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans transition-colors duration-200 select-none"
+      className="fixed inset-0 isolate flex w-full overflow-hidden bg-transparent text-slate-900 dark:text-slate-100 font-sans transition-colors duration-200 select-none"
     >
+      <div className="liquid-backdrop">
+        <div className="liquid-backdrop-grid" />
+      </div>
       {/* 1-Tap Device Notification Prompt (when inside a chat on mobile or desktop) */}
       {showNotifPrompt && !liveNotification && activeConversationId && (
         <SurfaceCard className="fixed bottom-16 md:bottom-5 right-4 z-50 max-w-xs !rounded-2xl p-3 flex items-center gap-2.5">
@@ -1200,7 +1203,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
             onDrop={handleChatDrop}
             className={`${
               !activeConversationId ? "hidden md:flex" : "flex w-full"
-            } flex-1 flex-col h-full min-h-0 overflow-hidden bg-slate-100/50 dark:bg-slate-950 min-w-0 relative`}
+            } flex-1 flex-col h-full min-h-0 overflow-hidden bg-transparent min-w-0 relative`}
           >
             <DropzoneOverlay visible={isDragOver} accent="indigo" />
             {activeConversation ? (
@@ -1385,8 +1388,8 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
                 </div>
                 <AdaptiveGlassCard
                   live
-                  tint={0.32}
-                  blur={2.5}
+                  tint={0.16}
+                  blur={0}
                   className="relative z-10 w-full max-w-sm rounded-3xl p-7 flex flex-col items-center text-center"
                 >
                   <img
@@ -1398,13 +1401,16 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
                   <p className="text-sm text-slate-600 dark:text-slate-300 mt-1 max-w-sm">
                     Choose a chat from the sidebar or click the plus button to start a new direct message or group channel.
                   </p>
-                  <button
+                  <AdaptiveGlassButton
+                    material="tinted"
+                    size="md"
                     onClick={() => setIsNewChatModalOpen(true)}
-                    className="mt-5 px-5 py-2.5 rounded-full bg-[#25D366] hover:bg-[#1DAB61] text-[#042f1a] text-xs font-semibold shadow-xs transition-colors active:scale-95 flex items-center gap-2 cursor-pointer"
+                    className="mt-5 px-5 bg-[#25D366] hover:bg-[#1DAB61] text-[#042f1a]"
+                    icon={<Sparkles className="w-4 h-4" />}
+                    iconPosition="start"
                   >
-                    <Sparkles className="w-4 h-4" />
-                    <span>Start a New Chat</span>
-                  </button>
+                    Start a New Chat
+                  </AdaptiveGlassButton>
                 </AdaptiveGlassCard>
               </div>
             )}

@@ -19,26 +19,63 @@ const PILL_SURFACE =
   "macos-glass-pill text-slate-800 dark:text-slate-100 hover:brightness-[1.03] transition-[filter,transform]";
 
 /**
- * macOS Tahoe-inspired optical tuning: crisp optical refraction, luminous rim highlight,
- * gentle dispersion, and crystal-clear face readability.
+ * macOS Tahoe-inspired optical tuning: true 3D bezel bending, chromatic dispersion,
+ * Fresnel rim specular, top glass reflection, and live cursor rim light.
+ * Note: GlassCard sets light: 0 and cursorLight: false by default, so we explicitly
+ * re-enable optical lighting here for genuine WebGL Liquid Glass sheen.
  */
 export const MACOS_CLEAR_OPTICS: GlassOptics = {
+  bendMode: "bezel",
+  bendDepth: 0.18,
+  refraction: 2.15,
+  zoom: 1.015,
+  dispersion: 0.65,
+  saturation: 1.75,
+  light: 1,
+  cursorLight: true,
+  rim: 1.35,
+  rimWidth: 1.25,
+  rimShine: 0.65,
+  fresnel: 1.25,
+  inner: 0.75,
+  reflection: 1.15,
+  caustic: 1.15,
   borderColor: "#ffffff",
-  borderAlpha: 0.65,
+  borderAlpha: 0.58,
   borderWidth: 1,
   outlineColor: "#000000",
   outlineAlpha: 0.08,
   outlineWidth: 0.5,
-  saturation: 1.55,
-  refraction: 1.15,
-  dispersion: 0.22,
   dark: {
-    tintColor: "#141d26",
-    tint: 0.36,
+    tintColor: "#111a24",
+    tint: 0.28,
     borderColor: "#ffffff",
-    borderAlpha: 0.28,
+    borderAlpha: 0.34,
     outlineColor: "#000000",
     outlineAlpha: 0.22,
+  },
+};
+
+export const MACOS_CONTROL_OPTICS: GlassOptics = {
+  refraction: 1.45,
+  dispersion: 0.48,
+  saturation: 1.65,
+  light: 1.15,
+  cursorLight: true,
+  rim: 1.35,
+  rimWidth: 1.15,
+  fresnel: 1.25,
+  inner: 0.9,
+  reflection: 1.1,
+  caustic: 1.15,
+  borderColor: "#ffffff",
+  borderAlpha: 0.55,
+  borderWidth: 0.9,
+  dark: {
+    tintColor: "#17222d",
+    tint: 0.22,
+    borderColor: "#ffffff",
+    borderAlpha: 0.3,
   },
 };
 
@@ -54,8 +91,8 @@ export interface AdaptiveGlassCardProps
 export function AdaptiveGlassCard({
   children,
   className = "",
-  tint = 0.34,
-  blur = 2.5,
+  tint = 0.18,
+  blur = 0,
   live = false,
   material = "clear",
   ...rest
@@ -96,7 +133,7 @@ export interface AdaptiveButtonProps
 export function AdaptiveGlassButton({
   size = "md",
   material = "clear",
-  tint = 0.26,
+  tint = 0.14,
   icon,
   iconPosition = "start",
   className = "",
@@ -219,12 +256,14 @@ export function AdaptiveGlassTabs<T extends string>({
 export function AdaptiveGlassButtonGroup({
   size = "md",
   material = "clear",
+  tint = 0.14,
   className = "",
   "aria-label": ariaLabel,
   children,
 }: {
   size?: "sm" | "md" | "lg";
   material?: "clear" | "tinted";
+  tint?: number;
   className?: string;
   "aria-label"?: string;
   children: React.ReactNode;
@@ -237,6 +276,7 @@ export function AdaptiveGlassButtonGroup({
           aria-label={ariaLabel}
           size={size}
           material={material}
+          tint={material === "clear" ? tint : undefined}
           className={className}
         >
           {children}

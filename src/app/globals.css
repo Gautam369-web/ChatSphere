@@ -220,26 +220,28 @@ textarea {
 }
 
 .macos-glass-pill {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.76) 0%, rgba(255, 255, 255, 0.54) 100%);
-  backdrop-filter: blur(12px) saturate(170%);
-  -webkit-backdrop-filter: blur(12px) saturate(170%);
-  border: 1px solid rgba(255, 255, 255, 0.82);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0.48) 100%);
+  backdrop-filter: blur(14px) saturate(185%);
+  -webkit-backdrop-filter: blur(14px) saturate(185%);
+  border: 1px solid rgba(255, 255, 255, 0.88);
   box-shadow:
-    0 4px 16px rgba(15, 23, 42, 0.06),
-    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+    0 6px 20px rgba(15, 23, 42, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.98),
+    inset 0 -1px 0 rgba(15, 23, 42, 0.05);
 }
 
 .dark .macos-glass-pill {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.05) 100%);
-  backdrop-filter: blur(12px) saturate(160%);
-  -webkit-backdrop-filter: blur(12px) saturate(160%);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.06) 100%);
+  backdrop-filter: blur(14px) saturate(175%);
+  -webkit-backdrop-filter: blur(14px) saturate(175%);
+  border: 1px solid rgba(255, 255, 255, 0.2);
   box-shadow:
-    0 6px 20px rgba(0, 0, 0, 0.36),
-    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    0 8px 24px rgba(0, 0, 0, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.18);
 }
 
-/* Subtle macOS refraction backdrop for Auth, Welcome Hero & Floating Chrome */
+/* Luminous macOS refraction backdrop for Auth, Welcome Hero & Floating Chrome */
 .liquid-backdrop {
   position: absolute;
   inset: 0;
@@ -247,35 +249,37 @@ textarea {
   pointer-events: none;
   overflow: hidden;
   background:
-    radial-gradient(ellipse 46% 62% at 12% 24%, rgba(37, 211, 102, 0.14), rgba(56, 189, 248, 0.1) 48%, transparent 78%),
-    radial-gradient(ellipse 68% 46% at 88% 12%, rgba(99, 102, 241, 0.1), rgba(16, 185, 129, 0.08) 45%, transparent 75%),
-    linear-gradient(180deg, #ffffff 0%, #f5f7fb 52%, #edf2f7 100%);
+    radial-gradient(ellipse 48% 58% at 14% 22%, rgba(37, 211, 102, 0.26), rgba(56, 189, 248, 0.18) 46%, transparent 76%),
+    radial-gradient(ellipse 58% 48% at 86% 18%, rgba(99, 102, 241, 0.2), rgba(16, 185, 129, 0.15) 48%, transparent 76%),
+    radial-gradient(ellipse 46% 42% at 52% 84%, rgba(56, 189, 248, 0.16), transparent 74%),
+    linear-gradient(180deg, #ffffff 0%, #eef3fb 52%, #e6edf8 100%);
 }
 
 .dark .liquid-backdrop {
   background:
-    radial-gradient(ellipse 46% 62% at 12% 24%, rgba(37, 211, 102, 0.16), rgba(56, 189, 248, 0.11) 48%, transparent 78%),
-    radial-gradient(ellipse 68% 46% at 88% 12%, rgba(99, 102, 241, 0.12), rgba(16, 185, 129, 0.08) 45%, transparent 75%),
-    linear-gradient(180deg, #0d1621 0%, #091018 52%, #070b11 100%);
+    radial-gradient(ellipse 48% 58% at 14% 22%, rgba(37, 211, 102, 0.28), rgba(56, 189, 248, 0.2) 46%, transparent 76%),
+    radial-gradient(ellipse 58% 48% at 86% 18%, rgba(99, 102, 241, 0.24), rgba(16, 185, 129, 0.15) 48%, transparent 76%),
+    radial-gradient(ellipse 46% 42% at 52% 84%, rgba(14, 165, 233, 0.16), transparent 74%),
+    linear-gradient(180deg, #0d1621 0%, #091018 52%, #060a10 100%);
 }
 
 .liquid-backdrop-grid {
   position: absolute;
   inset: 0;
   background-image:
-    linear-gradient(to right, rgba(15, 23, 42, 0.045) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(15, 23, 42, 0.045) 1px, transparent 1px),
-    linear-gradient(to right, rgba(15, 23, 42, 0.07) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(15, 23, 42, 0.07) 1px, transparent 1px);
+    linear-gradient(to right, rgba(15, 23, 42, 0.075) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 23, 42, 0.075) 1px, transparent 1px),
+    linear-gradient(to right, rgba(37, 99, 235, 0.1) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(37, 99, 235, 0.1) 1px, transparent 1px);
   background-size: 48px 48px, 48px 48px, 240px 240px, 240px 240px;
 }
 
 .dark .liquid-backdrop-grid {
   background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.032) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.032) 1px, transparent 1px),
-    linear-gradient(to right, rgba(37, 211, 102, 0.05) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(37, 211, 102, 0.05) 1px, transparent 1px);
+    linear-gradient(to right, rgba(255, 255, 255, 0.065) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.065) 1px, transparent 1px),
+    linear-gradient(to right, rgba(37, 211, 102, 0.11) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(37, 211, 102, 0.11) 1px, transparent 1px);
   background-size: 48px 48px, 48px 48px, 240px 240px, 240px 240px;
 }
 

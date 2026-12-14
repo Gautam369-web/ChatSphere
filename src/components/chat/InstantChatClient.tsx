@@ -702,11 +702,14 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
   // Entry Screen (Create or Join by ID without Login)
   if (!activeRoomId) {
     return (
-      <div className="min-h-[100dvh] w-full flex items-center justify-center p-4 sm:p-6 liquid-backdrop relative overflow-y-auto">
-        <div className="liquid-backdrop-grid" aria-hidden="true" />
+      <div className="relative isolate min-h-[100dvh] w-full flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
+        <div className="liquid-backdrop">
+          <div className="liquid-backdrop-grid" aria-hidden="true" />
+        </div>
         <AdaptiveGlassCard
-          tint={0.34}
-          blur={2.5}
+          live
+          tint={0.16}
+          blur={0}
           className="relative z-10 w-full max-w-md rounded-[30px] p-6 sm:p-8 space-y-6"
         >
           <div className="flex items-center justify-between gap-2">
