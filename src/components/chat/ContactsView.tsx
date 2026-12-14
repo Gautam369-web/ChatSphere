@@ -18,6 +18,7 @@ import {
   AdaptiveGlassDialogTitle,
   AdaptiveGlassTabs,
 } from "@/components/ui/AdaptiveGlass";
+import { AvatarImage } from "@/components/ui/AvatarImage";
 import {
   Users,
   UserPlus,
@@ -210,9 +211,10 @@ export function ContactsView({ onStartChat }: ContactsViewProps) {
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <div className="relative w-11 h-11 rounded-2xl overflow-hidden bg-slate-200 dark:bg-slate-800 shrink-0">
-                        <img
-                          src={u.image || `https://api.dicebear.com/7.x/initials/svg?seed=${u.name || "U"}`}
+                        <AvatarImage
+                          src={u.image}
                           alt={u.name || "User"}
+                          fallbackName={u.name || u.username || "User"}
                           className="w-full h-full object-cover"
                         />
                         <span
@@ -274,9 +276,10 @@ export function ContactsView({ onStartChat }: ContactsViewProps) {
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="w-10 h-10 rounded-2xl overflow-hidden bg-slate-200 dark:bg-slate-800 shrink-0">
-                    <img
-                      src={req.sender.image || `https://api.dicebear.com/7.x/initials/svg?seed=${req.sender.name || "U"}`}
+                    <AvatarImage
+                      src={req.sender.image}
                       alt={req.sender.name || "User"}
+                      fallbackName={req.sender.name || req.sender.username || "User"}
                       className="w-full h-full object-cover"
                     />
                   </div>
@@ -328,9 +331,10 @@ export function ContactsView({ onStartChat }: ContactsViewProps) {
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="w-10 h-10 rounded-2xl overflow-hidden bg-slate-200 dark:bg-slate-800 shrink-0">
-                    <img
-                      src={req.receiver.image || `https://api.dicebear.com/7.x/initials/svg?seed=${req.receiver.name || "U"}`}
+                    <AvatarImage
+                      src={req.receiver.image}
                       alt={req.receiver.name || "User"}
+                      fallbackName={req.receiver.name || req.receiver.username || "User"}
                       className="w-full h-full object-cover"
                     />
                   </div>

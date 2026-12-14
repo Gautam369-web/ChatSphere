@@ -672,3 +672,35 @@ export function canUseInteractiveWebGLLens(
 ): boolean {
   return profile.tier !== "light";
 }
+
+const AVATAR_PALETTE = [
+  ["#0a6cff", "#5aa9ff"],
+  ["#15803d", "#25D366"],
+  ["#0284c7", "#38bdf8"],
+  ["#7c3aed", "#a78bfa"],
+  ["#d97706", "#fbbf24"],
+  ["#db2777", "#f472b6"],
+] as const;
+
+export function isGeneratedPlaceholderAvatar(url?: string | null): boolean {
+  if (!url) return false;
+  return url.includes("api.dicebear.com") || url.startsWith("data:image/svg+xml");
+}
+
+export function buildInitialsAvatarDataUri(name?: string | null): string {
+  const clean = (name || "User").trim() || "User";
+  const parts = clean.split(/\s+/).filter(Boolean);
+  const initials =
+    parts.length >= 2
+      ? `${parts[0][0]}${parts[1][0]}`.toUpperCase()
+      : clean.slice(0, 2).toUpperCase();
+
+  let hash = 0;
+  for (let i = 0; i < clean.length; i++) {
+    hash = (hash * 31 + clean.charCodeAt(i)) >>> 0;
+  }
+  const [c1, c2] = AVATAR_PALETTE[hash % AVATAR_PALETTE.length];
+  const safeInitials = initials.replace(/[<>&"']/g, "");
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${c1}"/><stop offset="100%" stop-color="${c2}"/></linearGradient></defs><rect width="80" height="80" fill="url(#g)"/><text x="50%" y="53%" dominant-baseline="middle" text-anchor="middle" fill="#ffffff" font-family="system-ui,-apple-system,sans-serif" font-size="30" font-weight="700">${safeInitials}</text></svg>`;
+  return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
+}

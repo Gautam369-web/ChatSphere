@@ -22,6 +22,7 @@ import {
   AdaptiveGlassMenuTrigger,
   AdaptiveGlassThemeMenuItem,
 } from "@/components/ui/AdaptiveGlass";
+import { AvatarImage } from "@/components/ui/AvatarImage";
 import { ConversationItem } from "@/types";
 import {
   Phone,
@@ -260,7 +261,7 @@ export function ChatHeader({
         >
           <div className="relative shrink-0">
             <div className="w-10 h-10 rounded-full overflow-hidden bg-slate-200 dark:bg-slate-800 ring-1 ring-black/5 dark:ring-white/10">
-              <img src={avatar} alt={title} className="w-full h-full object-cover" />
+              <AvatarImage src={avatar} alt={title} className="w-full h-full object-cover" />
             </div>
             {!conversation.isGroup && (
               <span

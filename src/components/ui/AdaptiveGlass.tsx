@@ -402,11 +402,15 @@ export function AdaptiveGlassButtonGroup({
   }
 
   const effectiveMaterial = enableWebGL ? material : "tinted";
+  const hasExplicitBg = /\bbg-/.test(className);
   const mobileClearCoerced =
-    !enableWebGL && material === "clear" && !/\bbg-/.test(className);
-  const resolvedClass = mobileClearCoerced
-    ? `${TINTED_CLEAR_MOBILE_BG} ${className}`
-    : className;
+    !enableWebGL && material === "clear" && !hasExplicitBg;
+  const resolvedClass =
+    effectiveMaterial === "tinted" && !hasExplicitBg
+      ? `${TINTED_NEUTRAL_BG} ${className}`
+      : mobileClearCoerced
+      ? `${TINTED_CLEAR_MOBILE_BG} ${className}`
+      : className;
 
   if (enableWebGLControls) {
     return (
@@ -428,9 +432,9 @@ export function AdaptiveGlassButtonGroup({
   const h = size === "sm" ? "h-8" : size === "lg" ? "h-12" : "h-10";
   const surface =
     material === "tinted"
-      ? /\bbg-/.test(className)
+      ? hasExplicitBg
         ? "shadow-sm"
-        : "bg-white text-neutral-900 shadow-sm border border-black/8"
+        : `${TINTED_NEUTRAL_BG} shadow-sm`
       : PILL_SURFACE;
   return (
     <GroupWebGLCtx.Provider value={false}>

@@ -12,6 +12,7 @@ import {
   AdaptiveGlassMenuSeparator,
   AdaptiveGlassMenuTrigger,
 } from "@/components/ui/AdaptiveGlass";
+import { AvatarImage } from "@/components/ui/AvatarImage";
 import {
   Check,
   CheckCheck,
@@ -242,12 +243,10 @@ export function MessageBubble({
       {/* Sender Avatar in Group Chats (Left side) */}
       {!isMine && isGroup && (
         <div className="w-8 h-8 rounded-xl overflow-hidden bg-slate-800 shrink-0 mt-1 ring-1 ring-white/10">
-          <img
-            src={
-              message.sender?.image ||
-              `https://api.dicebear.com/7.x/initials/svg?seed=${message.sender?.name || "U"}`
-            }
+          <AvatarImage
+            src={message.sender?.image}
             alt={message.sender?.name || "User"}
+            fallbackName={message.sender?.name || message.sender?.username || "User"}
             className="w-full h-full object-cover"
           />
         </div>

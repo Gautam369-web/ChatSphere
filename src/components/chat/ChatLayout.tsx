@@ -14,6 +14,7 @@ import { ChatInput } from "./ChatInput";
 import { MessageItem, UserSummary } from "@/types";
 import { MessageSquare, Sparkles, X, Bell, Forward, Copy, Trash2, Check, Search, Send, Users, WifiOff, RefreshCw } from "lucide-react";
 import { AdaptiveGlassButton, AdaptiveGlassCard } from "@/components/ui/AdaptiveGlass";
+import { AvatarImage } from "@/components/ui/AvatarImage";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
 import {
   enqueueOutboxEntry,
@@ -385,6 +386,22 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
       setIsCommandPaletteOpen(false);
     }
   }, []);
+
+  // Global Ctrl+K / Cmd+K Quick Jump toggle
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        if (isCommandPaletteOpen) {
+          handleCloseCommandPalette();
+        } else {
+          setIsCommandPaletteOpen(true);
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isCommandPaletteOpen, handleCloseCommandPalette]);
 
   // 1. Instant 0ms SWR hydration from localStorage + background network sync + prefetch top chats
   useEffect(() => {
@@ -1118,12 +1135,10 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
           <div className="flex items-center gap-3 min-w-0 flex-1">
             <div className="relative shrink-0">
               <div className="size-10 rounded-full overflow-hidden bg-slate-200 dark:bg-slate-700 ring-2 ring-[#25D366]/60">
-                <img
-                  src={
-                    liveNotification.sender?.image ||
-                    `https://api.dicebear.com/7.x/initials/svg?seed=${liveNotification.sender?.name || "U"}`
-                  }
+                <AvatarImage
+                  src={liveNotification.sender?.image}
                   alt={liveNotification.sender?.name || "User"}
+                  fallbackName={liveNotification.sender?.name || liveNotification.sender?.username || "User"}
                   className="w-full h-full object-cover"
                 />
               </div>
@@ -1169,7 +1184,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
           }
         }}
         unreadTotal={unreadTotal}
-        isChatOpen={Boolean(activeConversationId)}
+        isChatOpen={(currentTab === "chats" || currentTab === "groups") && Boolean(activeConversationId)}
       />
 
       {/* 2. Middle Views based on tab */}
@@ -1521,7 +1536,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
                           {c.isGroup && !c.avatar ? (
                             <Users className="w-4 h-4 text-[#25D366]" />
                           ) : (
-                            <img src={avatar} alt={label} className="w-full h-full object-cover" />
+                            <AvatarImage src={avatar} alt={label} className="w-full h-full object-cover" />
                           )}
                         </div>
                         <span className="text-sm font-semibold text-slate-900 dark:text-white truncate">

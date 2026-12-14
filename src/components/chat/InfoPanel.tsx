@@ -17,6 +17,7 @@ import {
   AdaptiveGlassDialogTitle,
   AdaptiveGlassTabs,
 } from "@/components/ui/AdaptiveGlass";
+import { AvatarImage } from "@/components/ui/AvatarImage";
 import {
   X,
   ArrowLeft,
@@ -137,7 +138,7 @@ export function InfoPanel({
         {/* Profile Card */}
         <div className="flex flex-col items-center text-center pt-2">
           <div className="relative w-24 h-24 rounded-full overflow-hidden bg-slate-100 dark:bg-slate-800 ring-2 ring-emerald-500/30 mb-3 shadow-lg">
-            <img src={avatar} alt={title} className="w-full h-full object-cover" />
+            <AvatarImage src={avatar} alt={title} className="w-full h-full object-cover" />
           </div>
           <h4 className="font-bold text-lg text-slate-900 dark:text-white">{title}</h4>
           {!conversation.isGroup && otherUser?.username && (
@@ -255,9 +256,10 @@ export function InfoPanel({
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <div className="relative w-8 h-8 rounded-xl overflow-hidden bg-slate-700 shrink-0">
-                      <img
-                        src={u.image || `https://api.dicebear.com/7.x/initials/svg?seed=${u.name || "U"}`}
+                      <AvatarImage
+                        src={u.image}
                         alt={u.name || "User"}
+                        fallbackName={u.name || u.username || "User"}
                         className="w-full h-full object-cover"
                       />
                       <span

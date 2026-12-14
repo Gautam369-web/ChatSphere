@@ -183,7 +183,7 @@ export function SettingsView() {
   };
 
   return (
-    <div className="flex-1 h-full overflow-y-auto overflow-x-hidden bg-slate-50/70 dark:bg-slate-950/60 p-4 md:p-10 max-w-4xl mx-auto pb-28 md:pb-10 transition-colors duration-200">
+    <div className="flex-1 w-full h-full overflow-y-auto overflow-x-hidden bg-slate-50/70 dark:bg-slate-950/60 p-4 sm:p-6 md:p-10 max-w-4xl mx-auto pb-28 md:pb-10 transition-colors duration-200">
       <div className="mb-8">
         <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Settings & Preferences</h1>
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
@@ -213,7 +213,7 @@ export function SettingsView() {
       ) : (
       <form onSubmit={handleSubmit} className="space-y-6">
         {/* Profile Details Card */}
-        <SurfaceCard className="p-6 rounded-3xl space-y-4">
+        <SurfaceCard className="p-4 sm:p-6 rounded-3xl space-y-4">
           <h2 className="text-sm font-bold uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-2">
             <User className="w-4 h-4" />
             <span>Public Profile</span>
@@ -286,25 +286,25 @@ export function SettingsView() {
         </SurfaceCard>
 
         {/* Theme & Display Section */}
-        <SurfaceCard className="p-6 rounded-3xl space-y-4">
+        <SurfaceCard className="p-4 sm:p-6 rounded-3xl space-y-4 overflow-hidden">
           <h2 className="text-sm font-bold uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-2">
             <Sun className="w-4 h-4" />
             <span>Appearance & Theme</span>
           </h2>
 
-          <div ref={appearanceTabsRef}>
+          <div ref={appearanceTabsRef} className="w-full max-w-full">
             <AdaptiveGlassTabs
-              size="md"
+              size="sm"
               aria-label="Theme appearance mode"
               value={theme}
               onValueChange={(value) =>
                 setTheme(value as "dark" | "light" | "system", appearanceTabsRef.current)
               }
-              className="w-full"
+              className="w-full max-w-full [&_[role=tab]]:flex-1 [&_[role=radio]]:flex-1 [&_[role=tab]]:min-w-0 [&_[role=radio]]:min-w-0 [&_[role=tab]]:px-2 sm:[&_[role=tab]]:px-3.5 [&_[role=radio]]:px-2 sm:[&_[role=radio]]:px-3.5"
               options={[
-                { value: "dark", label: "Dark Mode", icon: <Moon className="w-4 h-4" /> },
-                { value: "light", label: "Light Mode", icon: <Sun className="w-4 h-4" /> },
-                { value: "system", label: "System Sync", icon: <Laptop className="w-4 h-4" /> },
+                { value: "dark", label: "Dark", "aria-label": "Dark Mode", icon: <Moon className="w-3.5 h-3.5" /> },
+                { value: "light", label: "Light", "aria-label": "Light Mode", icon: <Sun className="w-3.5 h-3.5" /> },
+                { value: "system", label: "System", "aria-label": "System Sync", icon: <Laptop className="w-3.5 h-3.5" /> },
               ]}
             />
           </div>
@@ -362,7 +362,7 @@ export function SettingsView() {
         </SurfaceCard>
 
         {/* Privacy & Security Section */}
-        <SurfaceCard className="p-6 rounded-3xl space-y-4">
+        <SurfaceCard className="p-4 sm:p-6 rounded-3xl space-y-4">
           <h2 className="text-sm font-bold uppercase tracking-wider text-[#0a6cff] dark:text-[#5aa9ff] flex items-center gap-2">
             <Shield className="w-4 h-4" />
             <span>Notifications &amp; Privacy</span>
@@ -497,41 +497,6 @@ export function SettingsView() {
                 onChange={(e) => setNewPin(e.target.value.replace(/\D/g, "").slice(0, 4))}
                 placeholder="New 4 digits"
                 className="w-28 min-h-[38px] px-3 rounded-xl bg-white/80 dark:bg-white/[0.06] border border-black/[0.09] dark:border-white/[0.12] text-xs font-mono text-center tracking-widest text-slate-900 dark:text-white focus:outline-none focus:border-[#3291FF]"
-              />
-              <button
-                type="button"
-                disabled={isUpdatingPin}
-                onClick={async () => {
-                  if (!/^\d{4}$/.test(currentPin) || !/^\d{4}$/.test(newPin)) {
-                    setStatus({ type: "error", message: "Enter 4 digits for both Current and New PIN." });
-                    return;
-                  }
-                  setIsUpdatingPin(true);
-                  setStatus(null);
-                  try {
-                    const res = await fetch("/api/auth/passcode", {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({
-                        action: "setup",
-                        currentPasscode: currentPin,
-                        passcode: newPin,
-                      }),
-                    });
-                    const data = await res.json().catch(() => ({}));
-                    if (res.ok) {
-                      setCurrentPin("");
-                      setNewPin("");
-                      setStatus({ type: "success", message: "4-digit security PIN updated!" });
-                    } else {
-                      setStatus({ type: "error", message: data.error || "Failed to update PIN" });
-                    }
-                  } catch {
-                    setStatus({ type: "error", message: "Network error while updating PIN" });
-                  } finally {
-                    setIsUpdatingPin(false);
-                  }
-                }}
               />
               <AdaptiveGlassButton
                 size="sm"

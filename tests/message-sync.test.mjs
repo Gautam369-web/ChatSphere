@@ -19,6 +19,8 @@ import {
   shouldOfferAppUpdate,
   resolveAdaptiveGlassProfile,
   canUseInteractiveWebGLLens,
+  isGeneratedPlaceholderAvatar,
+  buildInitialsAvatarDataUri,
 } from "../src/lib/utils.ts";
 
 test("sync preserves unsent optimistic and newer real-time messages while deduplicating matched DB rows", () => {
@@ -412,4 +414,23 @@ test("resolveAdaptiveGlassProfile adapts glass tier cleanly for RAM, battery, mo
   assert.equal(canUseInteractiveWebGLLens({ tier: "full" }), true);
   assert.equal(canUseInteractiveWebGLLens({ tier: "frosted" }), true);
   assert.equal(canUseInteractiveWebGLLens({ tier: "light" }), false);
+});
+
+test("avatar fallback detects placeholder URLs and builds safe local SVG initials", () => {
+  assert.equal(
+    isGeneratedPlaceholderAvatar("https://api.dicebear.com/7.x/initials/svg?seed=Test"),
+    true
+  );
+  assert.equal(
+    isGeneratedPlaceholderAvatar("https://lh3.googleusercontent.com/a/photo=s96-c"),
+    false
+  );
+  assert.equal(isGeneratedPlaceholderAvatar(null), false);
+
+  const uri = buildInitialsAvatarDataUri("Dairy Farm");
+  assert.ok(uri.startsWith("data:image/svg+xml;charset=UTF-8,"));
+  assert.ok(decodeURIComponent(uri).includes(">DF<"));
+
+  const escaped = buildInitialsAvatarDataUri("<Test>");
+  assert.ok(!decodeURIComponent(escaped).includes("<Test>"));
 });

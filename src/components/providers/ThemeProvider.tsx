@@ -141,7 +141,10 @@ export function ThemeProvider({
           applyThemeClass(newTheme);
         });
         void root.offsetHeight;
-        root.removeAttribute("data-theme-switching");
+        // Keep transitions suppressed across the ViewTransition post-state frame capture
+        requestAnimationFrame(() => {
+          root.removeAttribute("data-theme-switching");
+        });
       };
 
       if (!root || nextDark === currentDark || root.hasAttribute("data-sweep")) {

@@ -26,6 +26,7 @@ import {
   AdaptiveGlassTabs,
 } from "@/components/ui/AdaptiveGlass";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
+import { AvatarImage, isGeneratedPlaceholderAvatar } from "@/components/ui/AvatarImage";
 import {
   Search,
   Plus,
@@ -96,6 +97,7 @@ export function ConversationList({
   const [connectInput, setConnectInput] = useState("");
   const [isConnecting, setIsConnecting] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [heroFailed, setHeroFailed] = useState(false);
   const [connectStatus, setConnectStatus] = useState<string | null>(null);
   const [showDirectIdDrawer, setShowDirectIdDrawer] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -404,8 +406,14 @@ export function ConversationList({
     .map((c) => ({ conv: c, ...getConversationDetails(c) }));
 
   const waitingPeople = unreadWaiting.length > 0 ? unreadWaiting : onlineWaiting;
-  const heroMedia = session?.user?.image || null;
+  const rawHero = session?.user?.image || null;
+  const heroMedia =
+    rawHero && !isGeneratedPlaceholderAvatar(rawHero) && !heroFailed ? rawHero : null;
   const isHeroVideo = Boolean(heroMedia && /\.(mp4|webm|mov)(\?|$)/i.test(heroMedia));
+
+  useEffect(() => {
+    setHeroFailed(false);
+  }, [rawHero]);
 
   return (
     <div className="w-full md:w-80 lg:w-96 h-full bg-white/60 dark:bg-[#0b141a]/65 backdrop-blur-xl border-r border-black/[0.06] dark:border-white/[0.08] flex flex-col shrink-0 transition-colors duration-200">
@@ -427,6 +435,7 @@ export function ConversationList({
               src={heroMedia}
               alt=""
               aria-hidden="true"
+              onError={() => setHeroFailed(true)}
               className="absolute inset-0 w-full h-full object-cover opacity-30 dark:opacity-30 scale-105 pointer-events-none !outline-none"
             />
           )
@@ -504,7 +513,7 @@ export function ConversationList({
                         title={`Open chat with ${person.title}`}
                         className="size-6 rounded-full overflow-hidden ring-2 ring-white dark:ring-[#0b141a] bg-slate-200 dark:bg-slate-800 cursor-pointer transition-transform hover:scale-105"
                       >
-                        <img src={person.avatar} alt={person.title} className="w-full h-full object-cover" />
+                        <AvatarImage src={person.avatar} alt={person.title} className="w-full h-full object-cover" />
                       </button>
                     ))}
                   </div>
@@ -779,7 +788,7 @@ export function ConversationList({
                 {/* Circular iOS Avatar with Presence Indicator */}
                 <div className="relative shrink-0">
                   <div className="size-12 rounded-full overflow-hidden bg-slate-200 dark:bg-slate-800 ring-1 ring-black/5 dark:ring-white/10">
-                    <img
+                    <AvatarImage
                       src={details.avatar}
                       alt={details.title}
                       className="w-full h-full object-cover"
@@ -884,7 +893,7 @@ export function ConversationList({
             <div className="p-4 border-b border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between">
               <div className="flex items-center gap-3 min-w-0">
                 <div className="w-10 h-10 rounded-full overflow-hidden bg-slate-200 dark:bg-slate-700 shrink-0">
-                  <img
+                  <AvatarImage
                     src={getConversationDetails(selectedConvForMenu).avatar}
                     alt={getConversationDetails(selectedConvForMenu).title}
                     className="w-full h-full object-cover"

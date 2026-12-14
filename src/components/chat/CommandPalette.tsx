@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo } from "react";
+import React, { useMemo } from "react";
 import { useSession } from "next-auth/react";
 import { useTheme } from "@/components/providers/ThemeProvider";
 import { useChatStore } from "@/store/useChatStore";
@@ -25,17 +25,6 @@ export function CommandPalette({ isOpen, onClose, onOpenNewChat }: CommandPalett
   const { data: session } = useSession();
   const { resolvedTheme, setTheme } = useTheme();
   const { conversations, setActiveConversationId } = useChatStore();
-
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === "k") {
-        e.preventDefault();
-        if (isOpen) onClose();
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onClose]);
 
   const layers = useMemo<GlassSearchLayer[]>(
     () => [

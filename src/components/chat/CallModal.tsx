@@ -7,6 +7,7 @@ import { useChatStore, ActiveCallState } from "@/store/useChatStore";
 import { useSocket } from "@/hooks/useSocket";
 import { callSounds } from "@/lib/callSounds";
 import { formatCallLogContent } from "@/lib/utils";
+import { AvatarImage } from "@/components/ui/AvatarImage";
 import {
   captureVideoFrameJpeg,
   downsampleFloat32ToInt16,
@@ -1426,12 +1427,10 @@ export function CallModal({
               <div className="flex flex-col items-center justify-center p-6 text-center z-10 space-y-4">
                 <div className="relative">
                   <div className="w-24 h-24 sm:w-32 sm:h-32 rounded-full overflow-hidden ring-4 ring-emerald-500/40 shadow-2xl bg-slate-800">
-                    <img
-                      src={
-                        activeCall.caller.image ||
-                        `https://api.dicebear.com/7.x/initials/svg?seed=${activeCall.caller.name || "User"}`
-                      }
+                    <AvatarImage
+                      src={activeCall.caller.image}
                       alt={activeCall.caller.name || "User"}
+                      fallbackName={activeCall.caller.name || activeCall.caller.username || "User"}
                       className="w-full h-full object-cover"
                     />
                   </div>
@@ -1477,12 +1476,10 @@ export function CallModal({
           <div className="flex-1 flex flex-col items-center justify-center p-6 text-center z-10 space-y-5 my-auto">
             <div className="relative">
               <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-full overflow-hidden ring-4 ring-emerald-500/40 shadow-2xl bg-slate-800">
-                <img
-                  src={
-                    activeCall.caller.image ||
-                    `https://api.dicebear.com/7.x/initials/svg?seed=${activeCall.caller.name || "User"}`
-                  }
+                <AvatarImage
+                  src={activeCall.caller.image}
                   alt={activeCall.caller.name || "User"}
+                  fallbackName={activeCall.caller.name || activeCall.caller.username || "User"}
                   className="w-full h-full object-cover"
                 />
               </div>

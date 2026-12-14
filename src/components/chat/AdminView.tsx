@@ -14,6 +14,7 @@ import {
 import { AdminSkeleton } from "@/components/ui/Skeleton";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
 import { AdaptiveGlassButton, AdaptiveGlassTabs } from "@/components/ui/AdaptiveGlass";
+import { AvatarImage } from "@/components/ui/AvatarImage";
 
 export function AdminView() {
   const [stats, setStats] = useState<any>(null);
@@ -179,9 +180,10 @@ export function AdminView() {
                 <tr key={u.id} className="hover:bg-black/[0.025] dark:hover:bg-white/[0.03] transition-colors">
                   <td className="p-3.5 flex items-center gap-2.5">
                     <div className="w-8 h-8 rounded-xl overflow-hidden bg-slate-200 dark:bg-slate-800 shrink-0">
-                      <img
-                        src={u.image || `https://api.dicebear.com/7.x/initials/svg?seed=${u.name || "U"}`}
+                      <AvatarImage
+                        src={u.image}
                         alt={u.name || "User"}
+                        fallbackName={u.name || u.username || "User"}
                         className="w-full h-full object-cover"
                       />
                     </div>

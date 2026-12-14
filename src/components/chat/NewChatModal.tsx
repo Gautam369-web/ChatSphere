@@ -11,6 +11,7 @@ import {
   AdaptiveGlassDialogContent,
   AdaptiveGlassTabs,
 } from "@/components/ui/AdaptiveGlass";
+import { AvatarImage } from "@/components/ui/AvatarImage";
 import {
   X,
   Search,
@@ -248,9 +249,10 @@ export function NewChatModal({
                   >
                     <div className="flex items-center gap-3">
                       <div className="w-9 h-9 rounded-xl overflow-hidden bg-slate-800 shrink-0">
-                        <img
-                          src={u.image || `https://api.dicebear.com/7.x/initials/svg?seed=${u.name || "U"}`}
+                        <AvatarImage
+                          src={u.image}
                           alt={u.name || "User"}
+                          fallbackName={u.name || u.username || "User"}
                           className="w-full h-full object-cover"
                         />
                       </div>
@@ -337,9 +339,10 @@ export function NewChatModal({
                   >
                     <div className="flex items-center gap-2.5">
                       <div className="w-7 h-7 rounded-lg overflow-hidden bg-slate-800 shrink-0">
-                        <img
-                          src={u.image || `https://api.dicebear.com/7.x/initials/svg?seed=${u.name || "U"}`}
+                        <AvatarImage
+                          src={u.image}
                           alt={u.name || "User"}
+                          fallbackName={u.name || u.username || "User"}
                           className="w-full h-full object-cover"
                         />
                       </div>

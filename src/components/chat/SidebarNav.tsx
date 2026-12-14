@@ -6,6 +6,7 @@ import { signOut, useSession } from "next-auth/react";
 import { useTheme } from "@/components/providers/ThemeProvider";
 import { GlassLens } from "@/components/liquid-glass";
 import { AdaptiveGlassButton, AdaptiveGlassCounter } from "@/components/ui/AdaptiveGlass";
+import { AvatarImage } from "@/components/ui/AvatarImage";
 import { useAdaptiveGlass } from "@/lib/useDesktopGlass";
 import { canUseInteractiveWebGLLens } from "@/lib/utils";
 import {
@@ -75,17 +76,12 @@ export function SidebarNav({ currentTab, onTabChange, unreadTotal, isChatOpen }:
             className="relative group cursor-pointer rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#25D366]"
           >
             <div className="size-10 rounded-full overflow-hidden ring-2 ring-white/70 dark:ring-white/15 bg-white dark:bg-slate-800 shadow-xs group-hover:ring-[#25D366] transition-colors">
-              {user?.image ? (
-                <img
-                  src={user.image}
-                  alt={user.name || "User"}
-                  className="w-full h-full object-cover rounded-full"
-                />
-              ) : (
-                <div className="w-full h-full bg-[#1DAB61] rounded-full flex items-center justify-center text-white font-bold text-sm">
-                  {user?.name?.[0]?.toUpperCase() || "U"}
-                </div>
-              )}
+              <AvatarImage
+                src={user?.image}
+                alt={user?.name || "User"}
+                fallbackName={user?.name || user?.username || "User"}
+                className="w-full h-full object-cover rounded-full"
+              />
             </div>
             <span className="absolute bottom-0 right-0 size-3 rounded-full bg-[#25D366] ring-2 ring-white dark:ring-[#0b141a]" />
           </button>

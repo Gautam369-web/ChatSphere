@@ -5,6 +5,7 @@ import { Lock, ShieldAlert, Eye, EyeOff, Delete, LogOut, ArrowRight } from "luci
 import { ChatLayout } from "@/components/chat/ChatLayout";
 import { PASSCODE_UNLOCK_PREFIX, fastLogout } from "@/lib/logout";
 import { AdaptiveGlassButton, AdaptiveGlassCard } from "@/components/ui/AdaptiveGlass";
+import { AvatarImage } from "@/components/ui/AvatarImage";
 import { UserSummary } from "@/types";
 
 interface PasscodeGateProps {
@@ -213,12 +214,10 @@ export function PasscodeGate({ initialUser, hasPasscode }: PasscodeGateProps) {
         {/* User & Brand Header */}
         <div className="flex flex-col items-center text-center gap-2">
           <div className="relative">
-            <img
-              src={
-                initialUser.image ||
-                `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(initialUser.name || initialUser.username)}`
-              }
+            <AvatarImage
+              src={initialUser.image}
               alt={initialUser.name || initialUser.username}
+              fallbackName={initialUser.name || initialUser.username}
               className="w-16 h-16 rounded-full object-cover border-2 border-[#25D366]/60 shadow-md"
             />
             <span className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-[#25D366] text-slate-950 flex items-center justify-center shadow-sm">
