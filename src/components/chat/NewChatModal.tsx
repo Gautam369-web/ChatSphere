@@ -208,6 +208,7 @@ export function NewChatModal({
             <div className="w-full pt-3 border-t border-slate-800">
               <Link
                 href="/instant?create=1"
+                prefetch={false}
                 onClick={onClose}
                 className="w-full py-2.5 px-3 rounded-xl font-semibold text-xs text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 transition flex items-center justify-center gap-2"
               >

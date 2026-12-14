@@ -846,3 +846,16 @@ export function compactMessagesForCache<
     };
   });
 }
+
+/** Skips redundant background /messages fetches when cached IndexedDB/store already holds the latest conversation message. */
+export function shouldPrefetchConversationMessages(params: {
+  cachedMessages?: Array<{ id: string }>;
+  latestServerMessageId?: string | null;
+  unreadCount?: number;
+}): boolean {
+  const cached = params.cachedMessages || [];
+  if (cached.length === 0) return true;
+  if ((params.unreadCount || 0) > 0) return true;
+  if (!params.latestServerMessageId) return false;
+  return !cached.some((m) => m.id === params.latestServerMessageId);
+}

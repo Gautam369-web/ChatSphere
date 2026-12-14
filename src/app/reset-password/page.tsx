@@ -145,6 +145,7 @@ function ResetPasswordForm() {
       <div className="text-center mt-6">
         <Link
           href="/login"
+          prefetch={false}
           className="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors"
         >
           <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />

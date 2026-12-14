@@ -263,6 +263,7 @@ export default function LoginPage() {
                     </label>
                     <Link
                       href="/forgot-password"
+                      prefetch={false}
                       className="text-xs font-medium text-[#0a6cff] dark:text-[#5aa9ff] hover:underline transition-colors"
                     >
                       Forgot?
@@ -392,12 +393,14 @@ export default function LoginPage() {
             <div className="grid grid-cols-2 gap-2 pt-0.5">
               <Link
                 href="/instant"
+                prefetch={false}
                 className="macos-glass-pill glass-spring-press py-2 px-3 rounded-full text-xs font-semibold text-center text-slate-800 dark:text-slate-100"
               >
                 Join by ID
               </Link>
               <Link
                 href="/instant?create=1"
+                prefetch={false}
                 className="glass-spring-press py-2 px-3 rounded-full text-xs font-semibold text-center bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 hover:opacity-90 shadow-xs"
               >
                 Create Instant ID
@@ -412,6 +415,7 @@ export default function LoginPage() {
             Don&apos;t have an account?{" "}
             <Link
               href="/register"
+              prefetch={false}
               className="text-[#0a6cff] dark:text-[#5aa9ff] font-semibold hover:underline transition-colors"
             >
               Sign Up with OTP

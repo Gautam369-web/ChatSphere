@@ -93,23 +93,28 @@ async function warmAppShell(extraUrls = []) {
 
     const runtimeCache = await caches.open(RUNTIME_CACHE);
 
-    // Cache authenticated /chat shell cleanly as non-redirected HTTP 200
-    const chatRes = await fetch("/chat", {
-      credentials: "same-origin",
-      redirect: "follow",
-    });
-    const chatFinalUrl = new URL(chatRes.url);
-    if (chatRes.ok && chatFinalUrl.pathname === "/chat") {
-      const clean = await toNonRedirectedResponse(chatRes);
-      const html = await clean.clone().text();
-      await runtimeCache.put("/chat", clean);
-      await cacheNextStaticFromHtml(html);
+    // Only fetch /chat or /api/auth/session if not already cached in RUNTIME_CACHE
+    const hasChatShell = await runtimeCache.match("/chat");
+    if (!hasChatShell) {
+      const chatRes = await fetch("/chat", {
+        credentials: "same-origin",
+        redirect: "follow",
+      });
+      const chatFinalUrl = new URL(chatRes.url);
+      if (chatRes.ok && chatFinalUrl.pathname === "/chat") {
+        const clean = await toNonRedirectedResponse(chatRes);
+        const html = await clean.clone().text();
+        await runtimeCache.put("/chat", clean);
+        await cacheNextStaticFromHtml(html);
+      }
     }
 
-    // Cache current NextAuth session so client hooks know who is signed in offline
-    const sessionRes = await fetch("/api/auth/session", { credentials: "same-origin" });
-    if (sessionRes.ok) {
-      await runtimeCache.put("/api/auth/session", sessionRes);
+    const hasSession = await runtimeCache.match("/api/auth/session");
+    if (!hasSession) {
+      const sessionRes = await fetch("/api/auth/session", { credentials: "same-origin" });
+      if (sessionRes.ok) {
+        await runtimeCache.put("/api/auth/session", sessionRes);
+      }
     }
   } catch {}
 }

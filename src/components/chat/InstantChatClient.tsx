@@ -845,6 +845,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
           <div className="flex items-center justify-between gap-2">
             <Link
               href={session?.user ? "/chat" : "/login"}
+              prefetch={false}
               className="macos-glass-pill min-h-[38px] px-3 rounded-full text-xs text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white flex items-center gap-1.5 font-medium transition-colors"
             >
               <ArrowLeft className="w-4 h-4 shrink-0" />
@@ -1030,6 +1031,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
             <div className="pt-3 border-t border-black/[0.07] dark:border-white/[0.08] text-center">
               <Link
                 href="/login"
+                prefetch={false}
                 className="text-xs text-[#0a6cff] dark:text-[#5aa9ff] hover:underline inline-flex items-center gap-1.5 font-medium"
               >
                 <LogIn className="w-3.5 h-3.5" />

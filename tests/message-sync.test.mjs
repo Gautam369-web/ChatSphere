@@ -25,6 +25,7 @@ import {
   resolveMessageStatus,
   buildSlimSocketMessage,
   compactMessagesForCache,
+  shouldPrefetchConversationMessages,
 } from "../src/lib/utils.ts";
 import { buildZipBlob, getSendingProgressLabel } from "../src/lib/fileSharing.ts";
 import {
@@ -626,4 +627,39 @@ test("offline PBKDF2 PIN verifier saves hashed pin, validates offline matches/mi
     Object.keys = origKeys;
     globalThis.localStorage = prevStorage;
   }
+});
+
+test("shouldPrefetchConversationMessages skips synced chats and fetches missing or behind chats", () => {
+  assert.equal(
+    shouldPrefetchConversationMessages({
+      cachedMessages: [{ id: "m1" }, { id: "m2" }],
+      latestServerMessageId: "m2",
+      unreadCount: 0,
+    }),
+    false
+  );
+  assert.equal(
+    shouldPrefetchConversationMessages({
+      cachedMessages: [{ id: "m1" }],
+      latestServerMessageId: "m2",
+      unreadCount: 0,
+    }),
+    true
+  );
+  assert.equal(
+    shouldPrefetchConversationMessages({
+      cachedMessages: [{ id: "m1" }],
+      latestServerMessageId: "m1",
+      unreadCount: 2,
+    }),
+    true
+  );
+  assert.equal(
+    shouldPrefetchConversationMessages({
+      cachedMessages: [],
+      latestServerMessageId: "m1",
+      unreadCount: 0,
+    }),
+    true
+  );
 });

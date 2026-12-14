@@ -10,8 +10,9 @@ import { shouldOfferAppUpdate } from "@/lib/utils";
 const UPDATE_WAVE_BLUE = ["#0b3fb8", "#0a6cff", "#5aa9ff", "#d6e9ff"] as const;
 
 const DISMISSED_VERSION_KEY = "chatsphere_dismissed_update_id";
-const VERSION_CHECK_INTERVAL_MS = 15 * 60 * 1000;
-const MIN_RECHECK_GAP_MS = 5 * 60 * 1000;
+const LAST_CHECK_STORAGE_KEY = "chatsphere_last_version_check_at";
+const VERSION_CHECK_INTERVAL_MS = 30 * 60 * 1000;
+const MIN_RECHECK_GAP_MS = 30 * 60 * 1000;
 
 const CLIENT_BUILD_ID = process.env.NEXT_PUBLIC_APP_BUILD_ID || "";
 const CLIENT_VERSION = process.env.NEXT_PUBLIC_APP_VERSION || "1.0.0";
@@ -61,10 +62,20 @@ export function AppUpdatePrompt() {
       if (typeof navigator !== "undefined" && !navigator.onLine) return;
 
       const now = Date.now();
-      if (!force && now - lastCheckAtRef.current < MIN_RECHECK_GAP_MS) {
+      let persistedCheckAt = lastCheckAtRef.current;
+      try {
+        const saved = Number(sessionStorage.getItem(LAST_CHECK_STORAGE_KEY) || "0");
+        if (Number.isFinite(saved) && saved > persistedCheckAt) {
+          persistedCheckAt = saved;
+        }
+      } catch {}
+      if (!force && now - persistedCheckAt < MIN_RECHECK_GAP_MS) {
         return;
       }
       lastCheckAtRef.current = now;
+      try {
+        sessionStorage.setItem(LAST_CHECK_STORAGE_KEY, String(now));
+      } catch {}
 
       let fetchedBuildId: string | null = null;
       try {
@@ -147,10 +158,10 @@ export function AppUpdatePrompt() {
 
     void bindServiceWorkerWatcher();
 
-    // Defer initial version check slightly so primary route hydration settles first
+    // Defer initial version check slightly; skips repeat hits across route changes within 30 min
     const initialTimer = window.setTimeout(() => {
-      void checkForUpdates(true);
-    }, 2000);
+      void checkForUpdates(false);
+    }, 3000);
 
     const intervalId = window.setInterval(() => {
       if (!document.hidden) {

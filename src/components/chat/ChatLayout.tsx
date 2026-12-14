@@ -22,6 +22,7 @@ import {
   OfflineOutboxEntry,
   createMessageId,
   compactMessagesForCache,
+  shouldPrefetchConversationMessages,
 } from "@/lib/utils";
 import { sounds } from "@/lib/sound";
 import { fastLogout } from "@/lib/logout";
@@ -154,6 +155,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
   const outboxRef = React.useRef<OfflineOutboxEntry[]>([]);
   const lastSavedMsgSigRef = React.useRef<Record<string, string>>({});
   const prefetchInFlightRef = React.useRef(false);
+  const wasOfflineRef = React.useRef(false);
 
   // Open deep-linked conversation (?c=...) when launched from an OS tray notification
   useEffect(() => {
@@ -641,7 +643,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
           setActiveConversationId(convs[0].id);
         }
 
-        // Background prefetch recent messages + media for top 12 chats so offline browsing is preloaded
+        // Background delta prefetch for top 12 chats ONLY when cached history is missing or behind server
         if (
           currentUser?.id &&
           !prefetchInFlightRef.current &&
@@ -651,9 +653,19 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
           (async () => {
             try {
               const targets = convs.slice(0, 12);
+              const cachedMessagesMap = useChatStore.getState().messages;
               for (const conv of targets) {
                 if (typeof navigator !== "undefined" && !navigator.onLine) break;
                 if (lastMessageFetchRef.current[conv.id]) continue;
+                const needsFetch = shouldPrefetchConversationMessages({
+                  cachedMessages: cachedMessagesMap[conv.id],
+                  latestServerMessageId: conv.messages?.[0]?.id,
+                  unreadCount: conv.unreadCount,
+                });
+                if (!needsFetch) {
+                  lastMessageFetchRef.current[conv.id] = Date.now();
+                  continue;
+                }
                 try {
                   const mRes = await fetch(`/api/conversations/${conv.id}/messages?limit=35`);
                   if (mRes.ok) {
@@ -741,10 +753,21 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
     syncReadStateIfNeeded(activeConversationId);
 
     let isMounted = true;
-    const hasCachedMsgs = (useChatStore.getState().messages[activeConversationId]?.length || 0) > 0;
+    const latestState = useChatStore.getState();
+    const cachedMsgs = latestState.messages[activeConversationId] || [];
+    const hasCachedMsgs = cachedMsgs.length > 0;
+    const latestServerMsgId = latestState.conversations.find(
+      (c) => c.id === activeConversationId
+    )?.messages?.[0]?.id;
+    const hasLatestFromServer = Boolean(
+      latestServerMsgId && cachedMsgs.some((m) => m.id === latestServerMsgId)
+    );
     const lastFetchedAt = lastMessageFetchRef.current[activeConversationId] || 0;
-    const freshnessWindow = socket?.connected ? 60_000 : 15_000;
-    const isFresh = hasCachedMsgs && Date.now() - lastFetchedAt < freshnessWindow;
+    const freshnessWindow = socket?.connected ? 5 * 60_000 : 15_000;
+    const isFresh =
+      hasCachedMsgs &&
+      (Date.now() - lastFetchedAt < freshnessWindow ||
+        (Boolean(socket?.connected) && hasLatestFromServer));
 
     if (!isFresh) {
       if (!hasCachedMsgs) {
@@ -968,24 +991,43 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
       });
     }
 
-    const handleOnline = () => {
+    const handleNetworkRestored = () => {
+      const recoveredFromOffline = wasOfflineRef.current;
+      wasOfflineRef.current = false;
       setIsBrowserOnline(true);
-      void flushOutbox();
-      void loadConversations();
-      void warmOfflineAppShell();
+      if (outboxRef.current.length > 0) {
+        void flushOutbox();
+      }
+      if (recoveredFromOffline) {
+        void loadConversations();
+      }
+    };
+    const handleSocketReconnect = () => {
+      if (outboxRef.current.length > 0) {
+        void flushOutbox();
+      }
+      if (wasOfflineRef.current) {
+        wasOfflineRef.current = false;
+        setIsBrowserOnline(true);
+        void loadConversations();
+      }
     };
     const handleOffline = () => {
+      wasOfflineRef.current = true;
       setIsBrowserOnline(false);
     };
-    window.addEventListener("online", handleOnline);
+    if (!navigator.onLine) {
+      wasOfflineRef.current = true;
+    }
+    window.addEventListener("online", handleNetworkRestored);
     window.addEventListener("offline", handleOffline);
-    socket?.on("connect", handleOnline);
+    socket?.on("connect", handleSocketReconnect);
 
     return () => {
       mounted = false;
-      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("online", handleNetworkRestored);
       window.removeEventListener("offline", handleOffline);
-      socket?.off("connect", handleOnline);
+      socket?.off("connect", handleSocketReconnect);
     };
   }, [addMessage, currentUser, flushOutbox, loadConversations, readOutbox, socket]);
 

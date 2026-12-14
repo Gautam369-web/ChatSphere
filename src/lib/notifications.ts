@@ -136,6 +136,9 @@ export function markConversationReadOnServer(conversationId: string, delayMs = 6
 let swRegistrationPromise: Promise<ServiceWorkerRegistration | null> | null = null;
 let autoPermissionRequested = false;
 let syncListenersBound = false;
+let lastPushResyncAt = 0;
+let didWarmShell = false;
+const PUSH_RESYNC_COOLDOWN_MS = 15 * 60 * 1000;
 
 export function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
@@ -166,10 +169,7 @@ export async function registerNotificationServiceWorker(): Promise<ServiceWorker
   if (!swRegistrationPromise) {
     swRegistrationPromise = navigator.serviceWorker
       .register("/sw.js", { scope: "/" })
-      .then((reg) => {
-        reg.update().catch(() => {});
-        return navigator.serviceWorker.ready;
-      })
+      .then(() => navigator.serviceWorker.ready)
       .catch(() => {
         swRegistrationPromise = null;
         return null;
@@ -282,14 +282,18 @@ export async function unsubscribeFromDevicePush(): Promise<void> {
 
 export async function syncPushSubscriptionOnLoad(): Promise<void> {
   await registerNotificationServiceWorker();
+  if (getAndroidNotificationBridge()) {
+    window.dispatchEvent(new CustomEvent("chatsphere:push_status"));
+    return;
+  }
   if (typeof window === "undefined" || !("Notification" in window)) return;
 
   if (!syncListenersBound) {
     syncListenersBound = true;
     const resync = () => {
-      registerNotificationServiceWorker()
-        .then((r) => r?.update().catch(() => {}))
-        .catch(() => {});
+      const now = Date.now();
+      if (now - lastPushResyncAt < PUSH_RESYNC_COOLDOWN_MS) return;
+      lastPushResyncAt = now;
       if (Notification.permission === "granted") {
         subscribeToDevicePush().catch(() => {});
       }
@@ -301,6 +305,7 @@ export async function syncPushSubscriptionOnLoad(): Promise<void> {
     });
   }
 
+  lastPushResyncAt = Date.now();
   if (Notification.permission === "granted") {
     await subscribeToDevicePush();
     window.dispatchEvent(new CustomEvent("chatsphere:push_status"));
@@ -479,9 +484,11 @@ export async function showDeviceNotification(params: {
   } catch {}
 }
 
-export async function warmOfflineAppShell(): Promise<void> {
+export async function warmOfflineAppShell(force = false): Promise<void> {
   if (typeof window === "undefined" || !("serviceWorker" in navigator)) return;
   if (typeof navigator.onLine === "boolean" && !navigator.onLine) return;
+  if (didWarmShell && !force) return;
+  didWarmShell = true;
   try {
     const reg =
       (await registerNotificationServiceWorker()) ||

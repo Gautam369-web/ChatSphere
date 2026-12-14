@@ -489,6 +489,7 @@ export default function RegisterPage() {
             Already have an account?{" "}
             <Link
               href="/login"
+              prefetch={false}
               className="text-[#0a6cff] dark:text-[#5aa9ff] font-semibold hover:opacity-80 transition-colors"
             >
               Sign In
