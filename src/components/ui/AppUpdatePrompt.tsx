@@ -1,15 +1,16 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { RefreshCw, Sparkles, X } from "lucide-react";
+import { Download, RefreshCw, Sparkles, X } from "lucide-react";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
 import { AdaptiveGlassActionButton } from "@/components/ui/AdaptiveGlass";
 import { registerNotificationServiceWorker } from "@/lib/notifications";
-import { shouldOfferAppUpdate } from "@/lib/utils";
+import { shouldOfferAndroidApkUpdate, shouldOfferAppUpdate } from "@/lib/utils";
 
 const UPDATE_WAVE_VIOLET = ["#2E0260", "#6002A1", "#9102E0", "#BC25FA"] as const;
 
 const DISMISSED_VERSION_KEY = "chatsphere_dismissed_update_id";
+const DISMISSED_APK_KEY = "chatsphere_dismissed_apk_code";
 const LAST_CHECK_STORAGE_KEY = "chatsphere_last_version_check_at";
 const VERSION_CHECK_INTERVAL_MS = 30 * 60 * 1000;
 const MIN_RECHECK_GAP_MS = 30 * 60 * 1000;
@@ -17,11 +18,31 @@ const MIN_RECHECK_GAP_MS = 30 * 60 * 1000;
 const CLIENT_BUILD_ID = process.env.NEXT_PUBLIC_APP_BUILD_ID || "";
 const CLIENT_VERSION = process.env.NEXT_PUBLIC_APP_VERSION || "1.0.0";
 
+interface AndroidAppBridge {
+  getVersionCode?: () => number;
+  getVersionName?: () => string;
+  downloadApkUpdate?: (url: string, versionLabel?: string) => boolean;
+}
+
+interface AndroidBridgeWindow {
+  AndroidApp?: AndroidAppBridge;
+  AndroidNotifications?: unknown;
+  AndroidAuth?: unknown;
+}
+
+interface AndroidApkUpdatePayload {
+  versionCode: number;
+  versionName: string;
+  apkUrl: string;
+}
+
 export function AppUpdatePrompt() {
   const [updateAvailable, setUpdateAvailable] = useState(false);
   const [latestVersion, setLatestVersion] = useState<string>(CLIENT_VERSION);
   const [latestBuildId, setLatestBuildId] = useState<string>("");
   const [isUpdating, setIsUpdating] = useState(false);
+  const [apkUpdate, setApkUpdate] = useState<AndroidApkUpdatePayload | null>(null);
+  const [isDownloadingApk, setIsDownloadingApk] = useState(false);
 
   const waitingWorkerRef = useRef<ServiceWorker | null>(null);
   const lastCheckAtRef = useRef<number>(0);
@@ -31,6 +52,16 @@ export function AppUpdatePrompt() {
     try {
       return typeof window !== "undefined"
         ? sessionStorage.getItem(DISMISSED_VERSION_KEY)
+        : null;
+    } catch {
+      return null;
+    }
+  };
+
+  const readDismissedApkCode = (): string | null => {
+    try {
+      return typeof window !== "undefined"
+        ? sessionStorage.getItem(DISMISSED_APK_KEY)
         : null;
     } catch {
       return null;
@@ -89,6 +120,35 @@ export function AppUpdatePrompt() {
             fetchedBuildId = data.buildId;
             latestBuildIdRef.current = data.buildId;
             setLatestBuildId(data.buildId);
+          }
+          const androidPayload = data?.android;
+          if (
+            androidPayload &&
+            typeof androidPayload.versionCode === "number" &&
+            typeof androidPayload.versionName === "string" &&
+            typeof androidPayload.apkUrl === "string"
+          ) {
+            const win = window as AndroidBridgeWindow;
+            const isAndroidApp = Boolean(
+              win.AndroidApp || win.AndroidNotifications || win.AndroidAuth
+            );
+            const installedVersionCode =
+              typeof win.AndroidApp?.getVersionCode === "function"
+                ? win.AndroidApp.getVersionCode()
+                : null;
+            const showApk = shouldOfferAndroidApkUpdate({
+              isAndroidApp,
+              installedVersionCode,
+              latestVersionCode: androidPayload.versionCode,
+              dismissedApkCode: readDismissedApkCode(),
+            });
+            if (showApk) {
+              setApkUpdate({
+                versionCode: androidPayload.versionCode,
+                versionName: androidPayload.versionName,
+                apkUrl: androidPayload.apkUrl,
+              });
+            }
           }
         }
       } catch {
@@ -251,7 +311,92 @@ export function AppUpdatePrompt() {
     setUpdateAvailable(false);
   };
 
-  if (!updateAvailable) return null;
+  const handleDownloadApk = async () => {
+    if (!apkUpdate || isDownloadingApk) return;
+    setIsDownloadingApk(true);
+    try {
+      const bridge = (window as AndroidBridgeWindow).AndroidApp;
+      const startedNative =
+        typeof bridge?.downloadApkUpdate === "function" &&
+        bridge.downloadApkUpdate(apkUpdate.apkUrl, apkUpdate.versionName);
+      if (!startedNative) {
+        const popup = window.open(apkUpdate.apkUrl, "_blank", "noopener,noreferrer");
+        if (!popup) {
+          window.location.assign(apkUpdate.apkUrl);
+        }
+      }
+    } finally {
+      window.setTimeout(() => {
+        setIsDownloadingApk(false);
+        setApkUpdate(null);
+      }, 1400);
+    }
+  };
+
+  const handleDismissApk = () => {
+    if (apkUpdate) {
+      try {
+        sessionStorage.setItem(DISMISSED_APK_KEY, String(apkUpdate.versionCode));
+      } catch {}
+    }
+    setApkUpdate(null);
+  };
+
+  if (!apkUpdate && !updateAvailable) return null;
+
+  if (apkUpdate) {
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        className="fixed top-[max(0.75rem,env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-[120] w-[calc(100%-1.5rem)] max-w-md animate-in slide-in-from-top-3 fade-in duration-200"
+      >
+        <SurfaceCard className="rounded-2xl p-3 flex items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="size-9 rounded-xl bg-[#9102E0]/12 text-[#9102E0] dark:text-[#BC25FA] flex items-center justify-center shrink-0">
+              <Download className="w-4 h-4" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <p className="text-xs sm:text-sm font-bold text-neutral-900 dark:text-white truncate">
+                  Android update available
+                </p>
+                <span className="px-1.5 py-0.5 rounded-full bg-black/[0.05] dark:bg-white/10 text-[10px] font-mono text-neutral-600 dark:text-neutral-300 shrink-0">
+                  v{apkUpdate.versionName}
+                </span>
+              </div>
+              <p className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate">
+                Tap Update APK and open the download notification
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            <AdaptiveGlassActionButton
+              size="sm"
+              material="tinted"
+              className="bg-[#9102E0] hover:bg-[#7C02C0] text-[#FAFAFB]"
+              pendingLabel="Starting"
+              successLabel="Downloading"
+              icon={<Download className="w-3.5 h-3.5" aria-hidden="true" />}
+              onAction={handleDownloadApk}
+            >
+              Update APK
+            </AdaptiveGlassActionButton>
+
+            <button
+              type="button"
+              aria-label="Dismiss Android update notification"
+              onClick={handleDismissApk}
+              className="macos-glass-pill size-8 rounded-full flex items-center justify-center text-neutral-500 hover:text-neutral-900 dark:text-neutral-300 dark:hover:text-white transition-colors cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        </SurfaceCard>
+      </div>
+    );
+  }
 
   return (
     <div

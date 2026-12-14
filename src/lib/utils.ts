@@ -581,6 +581,54 @@ export function shouldOfferAppUpdate(params: {
   return dismissedId !== serverId;
 }
 
+export interface AndroidApkReleaseInfo {
+  tag: string;
+  versionName: string;
+  versionCode: number;
+}
+
+export function parseAndroidApkReleaseTag(
+  rawTagOrUrl?: string | null
+): AndroidApkReleaseInfo | null {
+  const input = (rawTagOrUrl || "").trim();
+  if (!input) return null;
+
+  const match = input.match(/(?:^|\/)(apk-v([0-9]+(?:\.[0-9]+)*)-b([0-9]+))\/?$/i);
+  if (!match) return null;
+
+  const versionCode = Number.parseInt(match[3], 10);
+  if (!Number.isFinite(versionCode) || versionCode <= 0) return null;
+
+  return {
+    tag: match[1],
+    versionName: match[2],
+    versionCode,
+  };
+}
+
+export function shouldOfferAndroidApkUpdate(params: {
+  isAndroidApp: boolean;
+  installedVersionCode?: number | null;
+  latestVersionCode?: number | null;
+  dismissedApkCode?: string | null;
+  minBridgeVersionCode?: number;
+}): boolean {
+  if (!params.isAndroidApp) return false;
+
+  const latest = Number(params.latestVersionCode || 0);
+  if (!Number.isFinite(latest) || latest <= 0) return false;
+
+  const dismissed = (params.dismissedApkCode || "").trim();
+  if (dismissed && dismissed === String(latest)) return false;
+
+  const installed = params.installedVersionCode;
+  if (typeof installed === "number" && Number.isFinite(installed) && installed > 0) {
+    return latest > installed;
+  }
+
+  return latest >= (params.minBridgeVersionCode ?? 6);
+}
+
 
 export type GlassTier = "full" | "frosted" | "light";
 export type GlassAdaptationReason =

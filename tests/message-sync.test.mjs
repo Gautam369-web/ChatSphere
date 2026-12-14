@@ -17,6 +17,8 @@ import {
   enqueueOutboxEntry,
   removeOutboxEntry,
   shouldOfferAppUpdate,
+  parseAndroidApkReleaseTag,
+  shouldOfferAndroidApkUpdate,
   resolveAdaptiveGlassProfile,
   canUseInteractiveWebGLLens,
   isGeneratedPlaceholderAvatar,
@@ -340,6 +342,62 @@ test("shouldOfferAppUpdate handles waiting SW, build mismatches, dev skips, and 
     shouldOfferAppUpdate({
       hasWaitingSw: true,
       dismissedBuildId: "sw-waiting",
+    }),
+    false
+  );
+});
+
+test("parseAndroidApkReleaseTag and shouldOfferAndroidApkUpdate validate tags and version upgrades", () => {
+  assert.deepEqual(
+    parseAndroidApkReleaseTag(
+      "https://github.com/Gautam369-web/ChatSphere/releases/tag/apk-v1.0.5-b6"
+    ),
+    {
+      tag: "apk-v1.0.5-b6",
+      versionName: "1.0.5",
+      versionCode: 6,
+    }
+  );
+  assert.equal(parseAndroidApkReleaseTag("https://github.com/Gautam369-web/ChatSphere/releases"), null);
+
+  assert.equal(
+    shouldOfferAndroidApkUpdate({
+      isAndroidApp: false,
+      installedVersionCode: 4,
+      latestVersionCode: 6,
+    }),
+    false
+  );
+  assert.equal(
+    shouldOfferAndroidApkUpdate({
+      isAndroidApp: true,
+      installedVersionCode: 6,
+      latestVersionCode: 6,
+    }),
+    false
+  );
+  assert.equal(
+    shouldOfferAndroidApkUpdate({
+      isAndroidApp: true,
+      installedVersionCode: 5,
+      latestVersionCode: 6,
+    }),
+    true
+  );
+  assert.equal(
+    shouldOfferAndroidApkUpdate({
+      isAndroidApp: true,
+      installedVersionCode: 0,
+      latestVersionCode: 6,
+    }),
+    true
+  );
+  assert.equal(
+    shouldOfferAndroidApkUpdate({
+      isAndroidApp: true,
+      installedVersionCode: 5,
+      latestVersionCode: 6,
+      dismissedApkCode: "6",
     }),
     false
   );

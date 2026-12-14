@@ -8,6 +8,7 @@ import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.media.MediaScannerConnection;
 import android.net.ConnectivityManager;
@@ -101,6 +102,7 @@ public class MainActivity extends BridgeActivity {
 
             webView.addJavascriptInterface(new AndroidNotificationBridge(), "AndroidNotifications");
             webView.addJavascriptInterface(new AndroidAuthBridge(), "AndroidAuth");
+            webView.addJavascriptInterface(new AndroidAppBridge(), "AndroidApp");
 
             webView.setDownloadListener((url, userAgent, contentDisposition, mimetype, contentLength) ->
                 handleWebViewDownload(url, userAgent, contentDisposition, mimetype)
@@ -645,6 +647,88 @@ public class MainActivity extends BridgeActivity {
                     }
                 }
             });
+        }
+    }
+
+    private class AndroidAppBridge {
+        @JavascriptInterface
+        public int getVersionCode() {
+            try {
+                PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
+                long code = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+                    ? info.getLongVersionCode()
+                    : info.versionCode;
+                return (int) code;
+            } catch (Exception ex) {
+                return 0;
+            }
+        }
+
+        @JavascriptInterface
+        public String getVersionName() {
+            try {
+                PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
+                return info.versionName != null ? info.versionName : "1.0.0";
+            } catch (Exception ex) {
+                return "1.0.0";
+            }
+        }
+
+        @JavascriptInterface
+        public boolean downloadApkUpdate(String rawUrl, String versionLabel) {
+            if (rawUrl == null || rawUrl.trim().isEmpty()) return false;
+            try {
+                Uri targetUri = Uri.parse(rawUrl.trim());
+                String scheme = targetUri.getScheme();
+                String host = targetUri.getHost() != null ? targetUri.getHost().toLowerCase() : "";
+                String baseHost = Uri.parse(getBaseOrigin()).getHost();
+                boolean allowedHost =
+                    "github.com".equals(host) ||
+                    "objects.githubusercontent.com".equals(host) ||
+                    "release-assets.githubusercontent.com".equals(host) ||
+                    (baseHost != null && baseHost.equalsIgnoreCase(host));
+                if (!"https".equalsIgnoreCase(scheme) || !allowedHost) {
+                    return false;
+                }
+
+                String safeVersion =
+                    versionLabel != null && !versionLabel.trim().isEmpty()
+                        ? versionLabel.trim().replaceAll("[^A-Za-z0-9._-]", "")
+                        : "latest";
+                if (safeVersion.isEmpty()) safeVersion = "latest";
+                String filename = "ChatSphere-v" + safeVersion + ".apk";
+
+                DownloadManager.Request req = new DownloadManager.Request(targetUri);
+                req.setMimeType("application/vnd.android.package-archive");
+                req.setTitle("ChatSphere v" + safeVersion);
+                req.setDescription("Downloading ChatSphere Android update");
+                req.setNotificationVisibility(
+                    DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED
+                );
+                req.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, filename);
+
+                DownloadManager dm = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
+                if (dm != null) {
+                    dm.enqueue(req);
+                    runOnUiThread(() ->
+                        Toast.makeText(
+                            MainActivity.this,
+                            "Downloading ChatSphere v" + safeVersion + " — tap notification when complete to update",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    );
+                    return true;
+                }
+
+                Intent browserIntent = new Intent(Intent.ACTION_VIEW, targetUri);
+                startActivity(browserIntent);
+                return true;
+            } catch (Exception ex) {
+                runOnUiThread(() ->
+                    Toast.makeText(MainActivity.this, "Unable to start APK download", Toast.LENGTH_SHORT).show()
+                );
+                return false;
+            }
         }
     }
 }
