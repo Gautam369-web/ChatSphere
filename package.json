@@ -17,7 +17,11 @@
     "prisma:generate": "prisma generate",
     "prisma:push": "prisma db push",
     "prisma:seed": "node prisma/seed.mjs",
-    "test": "node --test"
+    "test": "node --test",
+    "android:sync": "npm --prefix mobile run cap:sync",
+    "android:open": "npm --prefix mobile run cap:open",
+    "android:debug": "npm --prefix mobile run android:debug",
+    "android:release": "npm --prefix mobile run android:release"
   },
   "dependencies": {
     "@next-auth/prisma-adapter": "^1.0.7",

@@ -26,7 +26,11 @@ export function useInstallPrompt() {
   useEffect(() => {
     if (typeof window === "undefined") return;
 
+    const isCapacitorNative = Boolean(
+      (window as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.()
+    );
     const standalone =
+      isCapacitorNative ||
       window.matchMedia("(display-mode: standalone)").matches ||
       (window.navigator as { standalone?: boolean }).standalone === true;
     setIsStandalone(standalone);

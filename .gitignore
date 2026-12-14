@@ -37,3 +37,12 @@ next-env.d.ts
 
 # Local agent & tool artifacts
 .gemini/
+
+# Capacitor / Android native wrapper build & keystore artifacts
+/mobile/node_modules
+/mobile/android/.gradle
+/mobile/android/build
+/mobile/android/app/build
+/mobile/android/local.properties
+*.keystore
+*.jks
