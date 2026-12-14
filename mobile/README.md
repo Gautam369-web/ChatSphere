@@ -4,7 +4,7 @@ Thin Capacitor v7 Android shell (`app.chatsphere.mobile`) wrapping the live host
 
 ## Prerequisites
 - **Node.js** >= 20
-- **Java JDK 17 or 21** (`JAVA_HOME` set; Gradle 8 does not support JDK 25 cleanly)
+- **Java JDK 21** (`JAVA_HOME` set; Capacitor 7 targets `JavaVersion.VERSION_21`)
 - **Android SDK / Android Studio** (`ANDROID_HOME` configured, Platform SDK 35 + Build Tools)
 
 ## Configure & Sync Server URL
