@@ -26,9 +26,22 @@ interface SidebarNavProps {
   onTabChange: (tab: "chats" | "groups" | "contacts" | "settings" | "admin") => void;
   unreadTotal: number;
   isChatOpen?: boolean;
+  fallbackUser?: {
+    id?: string;
+    name?: string | null;
+    username?: string | null;
+    image?: string | null;
+    role?: string;
+  } | null;
 }
 
-export function SidebarNav({ currentTab, onTabChange, unreadTotal, isChatOpen }: SidebarNavProps) {
+export function SidebarNav({
+  currentTab,
+  onTabChange,
+  unreadTotal,
+  isChatOpen,
+  fallbackUser,
+}: SidebarNavProps) {
   const { data: session } = useSession();
   const { resolvedTheme, setTheme } = useTheme();
   const adaptiveGlass = useAdaptiveGlass();
@@ -36,7 +49,7 @@ export function SidebarNav({ currentTab, onTabChange, unreadTotal, isChatOpen }:
   const enableMobileGlassLens = canGlass && adaptiveGlass.isMobileViewport;
   const enableDesktopGlassLens = canGlass && !adaptiveGlass.isMobileViewport;
 
-  const user = session?.user;
+  const user = session?.user || fallbackUser || undefined;
   const isAdmin = user?.role === "ADMIN";
   const isDark = resolvedTheme === "dark";
 

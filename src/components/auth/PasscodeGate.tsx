@@ -4,6 +4,8 @@ import React, { useState, useEffect, useCallback, useRef } from "react";
 import { Lock, ShieldAlert, Eye, EyeOff, Delete, LogOut, ArrowRight } from "lucide-react";
 import { ChatLayout } from "@/components/chat/ChatLayout";
 import { PASSCODE_UNLOCK_PREFIX, fastLogout } from "@/lib/logout";
+import { saveOfflinePinVerifier, verifyOfflinePin } from "@/lib/offlinePin";
+import { warmOfflineAppShell } from "@/lib/notifications";
 import { AdaptiveGlassButton, AdaptiveGlassCard } from "@/components/ui/AdaptiveGlass";
 import { AvatarImage } from "@/components/ui/AvatarImage";
 import { UserSummary } from "@/types";
@@ -28,7 +30,27 @@ export function PasscodeGate({ initialUser, hasPasscode }: PasscodeGateProps) {
   const [showDigits, setShowDigits] = useState(false);
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isOffline, setIsOffline] = useState(false);
   const isSubmittingRef = useRef(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    setIsOffline(!navigator.onLine);
+    const onOnline = () => {
+      setIsOffline(false);
+      void warmOfflineAppShell();
+    };
+    const onOffline = () => setIsOffline(true);
+    if (navigator.onLine) {
+      void warmOfflineAppShell();
+    }
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+    return () => {
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+    };
+  }, []);
 
   useEffect(() => {
     if (!hasPasscode) {
@@ -69,14 +91,44 @@ export function PasscodeGate({ initialUser, hasPasscode }: PasscodeGateProps) {
       setError("");
 
       try {
+        if (typeof navigator !== "undefined" && !navigator.onLine) {
+          const offlineResult = await verifyOfflinePin(initialUser.id, candidate);
+          if (offlineResult === "matched") {
+            markUnlocked();
+            return;
+          }
+          setPin("");
+          setError(
+            offlineResult === "invalid"
+              ? "Incorrect 4-digit passcode"
+              : "Connect online once on this device to enable offline PIN unlock."
+          );
+          return;
+        }
+
         const res = await fetch("/api/auth/passcode", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ action: "verify", passcode: candidate }),
         });
+        if (res.status === 503) {
+          const offlineResult = await verifyOfflinePin(initialUser.id, candidate);
+          if (offlineResult === "matched") {
+            markUnlocked();
+            return;
+          }
+          setPin("");
+          setError(
+            offlineResult === "invalid"
+              ? "Incorrect 4-digit passcode"
+              : "Connect online once on this device to enable offline PIN unlock."
+          );
+          return;
+        }
         const data = await res.json().catch(() => ({}));
 
         if (res.ok && data.success) {
+          void saveOfflinePinVerifier(initialUser.id, candidate);
           markUnlocked();
           return;
         }
@@ -93,8 +145,17 @@ export function PasscodeGate({ initialUser, hasPasscode }: PasscodeGateProps) {
         setPin("");
         setError(data?.error || "Incorrect 4-digit passcode");
       } catch {
+        const offlineResult = await verifyOfflinePin(initialUser.id, candidate);
+        if (offlineResult === "matched") {
+          markUnlocked();
+          return;
+        }
         setPin("");
-        setError("Unable to verify passcode. Check connection and retry.");
+        setError(
+          offlineResult === "invalid"
+            ? "Incorrect 4-digit passcode"
+            : "Unable to verify passcode offline. Connect once online and retry."
+        );
       } finally {
         isSubmittingRef.current = false;
         setIsSubmitting(false);
@@ -181,6 +242,7 @@ export function PasscodeGate({ initialUser, hasPasscode }: PasscodeGateProps) {
         setError(data?.error || "Failed to save 4-digit passcode");
         return;
       }
+      void saveOfflinePinVerifier(initialUser.id, pin);
       markUnlocked();
     } catch {
       setError("Network error while saving passcode. Please retry.");
@@ -231,6 +293,11 @@ export function PasscodeGate({ initialUser, hasPasscode }: PasscodeGateProps) {
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               {initialUser.name || initialUser.username} ({initialUser.email})
             </p>
+            {isOffline && (
+              <span className="inline-flex items-center gap-1 mt-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300">
+                Offline mode
+              </span>
+            )}
           </div>
         </div>
 

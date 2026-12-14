@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { useSession } from "next-auth/react";
 import { useTheme } from "@/components/providers/ThemeProvider";
 import { fastLogout } from "@/lib/logout";
+import { saveOfflinePinVerifier } from "@/lib/offlinePin";
 import {
   getDeviceNotificationPermission,
   requestAndEnableDeviceNotifications,
@@ -529,6 +530,9 @@ export function SettingsView() {
                     });
                     const data = await res.json().catch(() => ({}));
                     if (res.ok) {
+                      if (session?.user?.id) {
+                        void saveOfflinePinVerifier(session.user.id, newPin);
+                      }
                       setCurrentPin("");
                       setNewPin("");
                       setStatus({ type: "success", message: "4-digit security PIN updated!" });

@@ -30,7 +30,16 @@ import {
   requestAndEnableDeviceNotifications,
   clearConversationNotifications,
   markConversationReadOnServer,
+  warmOfflineAppShell,
 } from "@/lib/notifications";
+import {
+  loadAllOfflineMessagesForUser,
+  loadOfflineConversationsSnapshot,
+  loadOfflineOutbox,
+  saveOfflineConversationsSnapshot,
+  saveOfflineMessagesBatch,
+  saveOfflineOutbox,
+} from "@/lib/offlineDb";
 import { DropzoneOverlay } from "./DropzoneOverlay";
 import {
   AttachmentPrepProgress,
@@ -142,6 +151,9 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
     Array<{ conversationId: string; messageId: string; senderId: string }>
   >([]);
   const hadConnectedOnceRef = React.useRef(false);
+  const outboxRef = React.useRef<OfflineOutboxEntry[]>([]);
+  const lastSavedMsgSigRef = React.useRef<Record<string, string>>({});
+  const prefetchInFlightRef = React.useRef(false);
 
   // Open deep-linked conversation (?c=...) when launched from an OS tray notification
   useEffect(() => {
@@ -469,9 +481,11 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [isCommandPaletteOpen, handleCloseCommandPalette]);
 
-  // 1. Instant 0ms SWR hydration from localStorage + background network sync + prefetch top chats
+  // 1. Instant 0ms SWR hydration from localStorage + full IndexedDB restore + SW shell warmup
   useEffect(() => {
     if (!currentUser?.id || typeof window === "undefined") return;
+    let cancelled = false;
+
     try {
       const cached = localStorage.getItem(`chatsphere_cache_${currentUser.id}`);
       if (cached) {
@@ -492,12 +506,63 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
         }
       }
     } catch {}
-  }, [currentUser?.id, setConversations, setMessages, setActiveConversationId]);
 
-  // Persist compact snapshot to localStorage (debounced, stripped of heavy inline data URIs)
+    // Hydrate full conversations + offline photos/voice/docs from IndexedDB
+    (async () => {
+      const [idbConvs, idbMsgs] = await Promise.all([
+        loadOfflineConversationsSnapshot(currentUser.id),
+        loadAllOfflineMessagesForUser(currentUser.id),
+      ]);
+      if (cancelled) return;
+
+      if (idbConvs && idbConvs.length > 0 && useChatStore.getState().conversations.length === 0) {
+        setConversations(idbConvs);
+        if (!useChatStore.getState().activeConversationId && window.innerWidth > 768) {
+          setActiveConversationId(idbConvs[0].id);
+        }
+        setIsInitialConversationsLoading(false);
+      }
+
+      const entries = Object.entries(idbMsgs);
+      for (const [convId, bucket] of entries) {
+        if (Array.isArray(bucket.messages) && bucket.messages.length > 0) {
+          syncMessages(convId, bucket.messages, bucket.nextCursor ?? null);
+        }
+      }
+    })();
+
+    void warmOfflineAppShell();
+    const onControllerChange = () => void warmOfflineAppShell();
+    navigator.serviceWorker?.addEventListener?.("controllerchange", onControllerChange);
+
+    return () => {
+      cancelled = true;
+      navigator.serviceWorker?.removeEventListener?.("controllerchange", onControllerChange);
+    };
+  }, [currentUser?.id, setConversations, setMessages, syncMessages, setActiveConversationId]);
+
+  // Persist compact localStorage snapshot + full IndexedDB conversations & chat media
   useEffect(() => {
     if (!currentUser?.id || typeof window === "undefined" || conversations.length === 0) return;
     const timer = setTimeout(() => {
+      void saveOfflineConversationsSnapshot(currentUser.id, conversations);
+
+      const messageCursorsMap = useChatStore.getState().messageCursors;
+      Object.entries(messages).forEach(([convId, list]) => {
+        if (!Array.isArray(list) || list.length === 0) return;
+        const tail = list[list.length - 1];
+        const sig = `${list.length}:${tail?.id || ""}:${tail?.status || ""}:${tail?.updatedAt || ""}:${tail?.deletedAt || ""}`;
+        if (lastSavedMsgSigRef.current[convId] !== sig) {
+          lastSavedMsgSigRef.current[convId] = sig;
+          void saveOfflineMessagesBatch(
+            currentUser.id,
+            convId,
+            list,
+            messageCursorsMap[convId] ?? null
+          );
+        }
+      });
+
       try {
         const topIds = conversations.slice(0, 6).map((c) => c.id);
         const cachedMessages: Record<string, MessageItem[]> = {};
@@ -511,7 +576,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
           JSON.stringify({ conversations: conversations.slice(0, 25), messages: cachedMessages })
         );
       } catch {}
-    }, 2000);
+    }, 1200);
     return () => clearTimeout(timer);
   }, [currentUser?.id, conversations, messages]);
 
@@ -575,13 +640,44 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
         if (convs.length > 0 && !currentActive && typeof window !== "undefined" && window.innerWidth > 768) {
           setActiveConversationId(convs[0].id);
         }
+
+        // Background prefetch recent messages + media for top 12 chats so offline browsing is preloaded
+        if (
+          currentUser?.id &&
+          !prefetchInFlightRef.current &&
+          (typeof navigator === "undefined" || navigator.onLine)
+        ) {
+          prefetchInFlightRef.current = true;
+          (async () => {
+            try {
+              const targets = convs.slice(0, 12);
+              for (const conv of targets) {
+                if (typeof navigator !== "undefined" && !navigator.onLine) break;
+                if (lastMessageFetchRef.current[conv.id]) continue;
+                try {
+                  const mRes = await fetch(`/api/conversations/${conv.id}/messages?limit=35`);
+                  if (mRes.ok) {
+                    const mData = await mRes.json();
+                    if (Array.isArray(mData?.messages)) {
+                      lastMessageFetchRef.current[conv.id] = Date.now();
+                      syncMessages(conv.id, mData.messages, mData.nextCursor ?? null);
+                    }
+                  }
+                } catch {}
+                await new Promise((r) => setTimeout(r, 180));
+              }
+            } finally {
+              prefetchInFlightRef.current = false;
+            }
+          })();
+        }
       }
     } catch (err) {
       console.error("Failed to load conversations:", err);
     } finally {
       setIsInitialConversationsLoading(false);
     }
-  }, [currentUser?.id, setConversations, setActiveConversationId, socket, emitDeliveredBatch]);
+  }, [currentUser?.id, setConversations, setActiveConversationId, socket, emitDeliveredBatch, syncMessages]);
 
   useEffect(() => {
     loadConversations();
@@ -693,11 +789,16 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
   const outboxStorageKey = currentUser?.id ? `chatsphere_outbox_${currentUser.id}` : null;
 
   const readOutbox = useCallback((): OfflineOutboxEntry[] => {
+    if (outboxRef.current.length > 0) return outboxRef.current;
     if (typeof window === "undefined" || !outboxStorageKey) return [];
     try {
       const raw = localStorage.getItem(outboxStorageKey);
       const parsed = raw ? JSON.parse(raw) : [];
-      return Array.isArray(parsed) ? parsed : [];
+      if (Array.isArray(parsed)) {
+        outboxRef.current = parsed;
+        return parsed;
+      }
+      return [];
     } catch {
       return [];
     }
@@ -705,19 +806,24 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
 
   const writeOutbox = useCallback(
     (entries: OfflineOutboxEntry[]) => {
-      if (typeof window === "undefined" || !outboxStorageKey) return;
+      outboxRef.current = entries;
+      setOutboxCount(entries.length);
+      if (typeof window === "undefined") return;
+      if (currentUser?.id) {
+        void saveOfflineOutbox(currentUser.id, entries);
+      }
+      if (!outboxStorageKey) return;
       try {
         if (entries.length === 0) {
           localStorage.removeItem(outboxStorageKey);
         } else {
           localStorage.setItem(outboxStorageKey, JSON.stringify(entries));
         }
-        setOutboxCount(entries.length);
       } catch {
-        setOutboxCount(entries.length);
+        // Large offline media queues stay safely persisted inside IndexedDB even if localStorage is full
       }
     },
-    [outboxStorageKey]
+    [currentUser?.id, outboxStorageKey]
   );
 
   const postMessagePayload = useCallback(
@@ -810,49 +916,63 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
+    let mounted = true;
     setIsBrowserOnline(navigator.onLine);
 
-    if (currentUser?.id) {
-      const pending = readOutbox();
+    const hydrateAndRenderOutbox = (pending: OfflineOutboxEntry[]) => {
       setOutboxCount(pending.length);
-      if (pending.length > 0) {
-        const currentMessagesMap = useChatStore.getState().messages;
-        for (const entry of pending) {
-          const convMsgs = currentMessagesMap[entry.conversationId] || [];
-          if (!convMsgs.some((m) => m.id === entry.clientId)) {
-            addMessage(entry.conversationId, {
-              id: entry.clientId,
-              conversationId: entry.conversationId,
-              senderId: currentUser.id,
-              content: entry.payload.content || null,
-              type: (entry.payload.type as any) || "TEXT",
-              replyToId: entry.payload.replyToId || null,
-              mediaUrl: entry.payload.mediaUrl || null,
-              fileName: entry.payload.fileName || null,
-              fileSize: entry.payload.fileSize || null,
-              voiceDuration: entry.payload.voiceDuration || null,
-              voiceWaveform: entry.payload.voiceWaveform || null,
-              isPinned: false,
-              isStarred: false,
-              isForwarded: Boolean(entry.payload.isForwarded),
-              isOptimistic: true,
-              createdAt: entry.createdAt,
-              updatedAt: entry.createdAt,
-              sender: currentUser,
-              reactions: [],
-              status: "SENT" as any,
-            });
-          }
-        }
-        if (navigator.onLine) {
-          void flushOutbox();
+      if (!currentUser?.id || pending.length === 0) return;
+      const currentMessagesMap = useChatStore.getState().messages;
+      for (const entry of pending) {
+        const convMsgs = currentMessagesMap[entry.conversationId] || [];
+        if (!convMsgs.some((m) => m.id === entry.clientId)) {
+          addMessage(entry.conversationId, {
+            id: entry.clientId,
+            conversationId: entry.conversationId,
+            senderId: currentUser.id,
+            content: entry.payload.content || null,
+            type: (entry.payload.type as any) || "TEXT",
+            replyToId: entry.payload.replyToId || null,
+            mediaUrl: entry.payload.mediaUrl || null,
+            fileName: entry.payload.fileName || null,
+            fileSize: entry.payload.fileSize || null,
+            voiceDuration: entry.payload.voiceDuration || null,
+            voiceWaveform: entry.payload.voiceWaveform || null,
+            isPinned: false,
+            isStarred: false,
+            isForwarded: Boolean(entry.payload.isForwarded),
+            isOptimistic: true,
+            createdAt: entry.createdAt,
+            updatedAt: entry.createdAt,
+            sender: currentUser,
+            reactions: [],
+            status: "SENT" as any,
+          });
         }
       }
+      if (navigator.onLine) {
+        void flushOutbox();
+      }
+    };
+
+    if (currentUser?.id) {
+      hydrateAndRenderOutbox(readOutbox());
+      void loadOfflineOutbox(currentUser.id).then((idbEntries) => {
+        if (!mounted || !idbEntries || idbEntries.length === 0) return;
+        let merged = readOutbox();
+        for (const entry of idbEntries) {
+          merged = enqueueOutboxEntry(merged, entry, 200);
+        }
+        outboxRef.current = merged;
+        hydrateAndRenderOutbox(merged);
+      });
     }
 
     const handleOnline = () => {
       setIsBrowserOnline(true);
       void flushOutbox();
+      void loadConversations();
+      void warmOfflineAppShell();
     };
     const handleOffline = () => {
       setIsBrowserOnline(false);
@@ -862,11 +982,12 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
     socket?.on("connect", handleOnline);
 
     return () => {
+      mounted = false;
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
       socket?.off("connect", handleOnline);
     };
-  }, [addMessage, currentUser, flushOutbox, readOutbox, socket]);
+  }, [addMessage, currentUser, flushOutbox, loadConversations, readOutbox, socket]);
 
   // 3. Shared message sender (used by ChatInput, CallModal call logs, Forward, and Outbox retry)
   const sendMessageToConversation = useCallback(
@@ -1397,6 +1518,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
         }}
         unreadTotal={unreadTotal}
         isChatOpen={(currentTab === "chats" || currentTab === "groups") && Boolean(activeConversationId)}
+        fallbackUser={currentUser}
       />
 
       {/* 2. Middle Views based on tab */}

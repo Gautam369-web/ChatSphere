@@ -74,7 +74,8 @@ export function ConversationList({
   onOpenCommandPalette,
 }: ConversationListProps) {
   const { data: session } = useSession();
-  const currentUserId = session?.user?.id;
+  const storeCurrentUserId = useChatStore((s) => s.currentUserId);
+  const currentUserId = session?.user?.id || storeCurrentUserId || undefined;
 
   const {
     conversations,

@@ -27,6 +27,11 @@ import {
   compactMessagesForCache,
 } from "../src/lib/utils.ts";
 import { buildZipBlob, getSendingProgressLabel } from "../src/lib/fileSharing.ts";
+import {
+  saveOfflinePinVerifier,
+  verifyOfflinePin,
+  clearOfflinePinVerifiers,
+} from "../src/lib/offlinePin.ts";
 
 test("sync preserves unsent optimistic and newer real-time messages while deduplicating matched DB rows", () => {
   const existing = [
@@ -569,4 +574,56 @@ test("buildZipBlob reports folder zipping progress and getSendingProgressLabel c
   assert.equal(getSendingProgressLabel("VIDEO", "Sent clip.mp4", "clip.mp4"), "Sending video");
   assert.equal(getSendingProgressLabel("VOICE", "Voice note", "voice.webm"), "Sending audio");
   assert.equal(getSendingProgressLabel("FILE", "Sent spec.pdf", "spec.pdf"), "Sending file");
+});
+
+test("compactMessagesForCache keeps media under generous IndexedDB limit", () => {
+  const largeDataUrl = `data:image/png;base64,${"A".repeat(25_000)}`;
+  const sample = [{ id: "m1", mediaUrl: largeDataUrl, content: "pic" }];
+  const idbCompacted = compactMessagesForCache(sample, 120, 6 * 1024 * 1024);
+  assert.equal(idbCompacted[0].mediaUrl, largeDataUrl);
+});
+
+test("offline PBKDF2 PIN verifier saves hashed pin, validates offline matches/mismatches, and clears cleanly", async () => {
+  const store = new Map();
+  const prevStorage = globalThis.localStorage;
+  globalThis.localStorage = {
+    get length() {
+      return store.size;
+    },
+    key(i) {
+      return Array.from(store.keys())[i] ?? null;
+    },
+    getItem(k) {
+      return store.has(k) ? store.get(k) : null;
+    },
+    setItem(k, v) {
+      store.set(k, String(v));
+    },
+    removeItem(k) {
+      store.delete(k);
+    },
+    clear() {
+      store.clear();
+    },
+  };
+  const origKeys = Object.keys;
+  Object.keys = (obj) =>
+    obj === globalThis.localStorage ? Array.from(store.keys()) : origKeys(obj);
+
+  try {
+    assert.equal(await verifyOfflinePin("u1", "7739"), "unavailable");
+    const saved = await saveOfflinePinVerifier("u1", "7739");
+    assert.equal(saved, true);
+    const rawStored = globalThis.localStorage.getItem("chatsphere_offline_pin_u1");
+    assert.ok(rawStored && !rawStored.includes("7739"));
+
+    assert.equal(await verifyOfflinePin("u1", "7739"), "matched");
+    assert.equal(await verifyOfflinePin("u1", "0000"), "invalid");
+
+    clearOfflinePinVerifiers("u1");
+    assert.equal(await verifyOfflinePin("u1", "7739"), "unavailable");
+  } finally {
+    Object.keys = origKeys;
+    globalThis.localStorage = prevStorage;
+  }
 });

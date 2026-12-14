@@ -1,30 +1,145 @@
-const STATIC_ASSET_CACHE = "chatsphere-static-v6";
+const STATIC_ASSET_CACHE = "chatsphere-static-v7";
+const RUNTIME_CACHE = "chatsphere-runtime-v3";
 const PRECACHE_ASSETS = [
   "/icons/logo.png",
   "/icons/badge-96x96.png",
   "/icons/icon-192x192.png",
   "/icons/icon-512x512.png",
   "/favicon.ico",
+  "/manifest.json",
 ];
 
+function isCacheableStaticPath(pathname) {
+  return (
+    pathname.startsWith("/_next/static/") ||
+    pathname.startsWith("/icons/") ||
+    pathname === "/favicon.ico" ||
+    pathname === "/manifest.json"
+  );
+}
+
+function isCacheablePagePath(pathname) {
+  return (
+    pathname === "/chat" ||
+    pathname === "/login" ||
+    pathname === "/register" ||
+    pathname === "/instant"
+  );
+}
+
+function isCacheableApiPath(pathname) {
+  return (
+    pathname === "/api/auth/session" ||
+    pathname === "/api/conversations" ||
+    pathname === "/api/contacts" ||
+    /^\/api\/conversations\/[^/]+\/messages$/.test(pathname)
+  );
+}
+
+async function toNonRedirectedResponse(res) {
+  if (!res.redirected) return res;
+  const body = await res.arrayBuffer();
+  const headers = new Headers(res.headers);
+  headers.delete("content-encoding");
+  headers.delete("content-length");
+  headers.delete("transfer-encoding");
+  return new Response(body, {
+    status: res.status,
+    statusText: res.statusText,
+    headers,
+  });
+}
+
+async function cacheNextStaticFromHtml(html) {
+  if (!html) return;
+  const assetMatches = html.match(/\/_next\/static\/[^"'\s<>)]+/g) || [];
+  const uniqueUrls = Array.from(new Set(assetMatches));
+  if (uniqueUrls.length === 0) return;
+
+  const cache = await caches.open(STATIC_ASSET_CACHE);
+  await Promise.all(
+    uniqueUrls.map(async (assetUrl) => {
+      try {
+        const existing = await cache.match(assetUrl);
+        if (existing) return;
+        const assetRes = await fetch(assetUrl, { credentials: "same-origin" });
+        if (assetRes.ok) {
+          await cache.put(assetUrl, assetRes);
+        }
+      } catch {}
+    })
+  );
+}
+
+async function warmAppShell(extraUrls = []) {
+  try {
+    const staticCache = await caches.open(STATIC_ASSET_CACHE);
+    await Promise.all(
+      extraUrls.map(async (rawUrl) => {
+        try {
+          const parsed = new URL(rawUrl, self.location.origin);
+          if (parsed.origin !== self.location.origin || !isCacheableStaticPath(parsed.pathname)) {
+            return;
+          }
+          const existing = await staticCache.match(parsed.href);
+          if (existing) return;
+          const res = await fetch(parsed.href, { credentials: "same-origin" });
+          if (res.ok) {
+            await staticCache.put(parsed.href, res);
+          }
+        } catch {}
+      })
+    );
+
+    const runtimeCache = await caches.open(RUNTIME_CACHE);
+
+    // Cache authenticated /chat shell cleanly as non-redirected HTTP 200
+    const chatRes = await fetch("/chat", {
+      credentials: "same-origin",
+      redirect: "follow",
+    });
+    const chatFinalUrl = new URL(chatRes.url);
+    if (chatRes.ok && chatFinalUrl.pathname === "/chat") {
+      const clean = await toNonRedirectedResponse(chatRes);
+      const html = await clean.clone().text();
+      await runtimeCache.put("/chat", clean);
+      await cacheNextStaticFromHtml(html);
+    }
+
+    // Cache current NextAuth session so client hooks know who is signed in offline
+    const sessionRes = await fetch("/api/auth/session", { credentials: "same-origin" });
+    if (sessionRes.ok) {
+      await runtimeCache.put("/api/auth/session", sessionRes);
+    }
+  } catch {}
+}
+
 self.addEventListener("install", (event) => {
-  const isFirstInstall = !self.registration.active;
   event.waitUntil(
     caches
       .open(STATIC_ASSET_CACHE)
       .then((cache) => cache.addAll(PRECACHE_ASSETS))
       .catch(() => {})
-      .finally(() => {
-        if (isFirstInstall) {
-          return self.skipWaiting();
-        }
-      })
+      .then(() => self.skipWaiting())
   );
 });
 
 self.addEventListener("message", (event) => {
-  if (event.data && event.data.type === "SKIP_WAITING") {
+  const msg = event.data;
+  if (!msg || !msg.type) return;
+
+  if (msg.type === "SKIP_WAITING") {
     self.skipWaiting();
+    return;
+  }
+
+  if (msg.type === "WARM_APP_SHELL") {
+    event.waitUntil(warmAppShell(Array.isArray(msg.urls) ? msg.urls : []));
+    return;
+  }
+
+  if (msg.type === "CLEAR_USER_CACHE") {
+    event.waitUntil(caches.delete(RUNTIME_CACHE));
   }
 });
 
@@ -34,7 +149,7 @@ self.addEventListener("activate", (event) => {
       caches.keys().then((keys) =>
         Promise.all(
           keys
-            .filter((k) => k !== STATIC_ASSET_CACHE)
+            .filter((k) => k !== STATIC_ASSET_CACHE && k !== RUNTIME_CACHE)
             .map((k) => caches.delete(k))
         )
       ),
@@ -47,31 +162,86 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("fetch", (event) => {
+  if (event.request.method !== "GET") return;
   const url = new URL(event.request.url);
-  if (
-    event.request.method === "GET" &&
-    url.origin === self.location.origin &&
-    (url.pathname.startsWith("/icons/") || url.pathname === "/favicon.ico")
-  ) {
+  if (url.origin !== self.location.origin) return;
+
+  // 1. Static assets & Next.js hashed JS/CSS chunks -> Cache-First
+  if (isCacheableStaticPath(url.pathname)) {
     event.respondWith(
-      caches.match(event.request).then(
-        (cached) =>
-          cached ||
-          fetch(event.request).then((res) => {
-            if (res.ok) {
-              const copy = res.clone();
-              caches.open(STATIC_ASSET_CACHE).then((c) => c.put(event.request, copy));
-            }
-            return res;
-          })
-      )
+      caches.open(STATIC_ASSET_CACHE).then(async (cache) => {
+        const cached = await cache.match(event.request);
+        if (cached) return cached;
+        const res = await fetch(event.request);
+        if (res.ok) {
+          await cache.put(event.request, res.clone());
+        }
+        return res;
+      })
     );
     return;
   }
 
-  if (event.request.mode === "navigate" && event.preloadResponse) {
+  // 2. HTML Navigations -> Network-First with Offline App Shell Fallback
+  if (event.request.mode === "navigate") {
     event.respondWith(
-      event.preloadResponse.then((res) => res || fetch(event.request)).catch(() => fetch(event.request))
+      (async () => {
+        try {
+          const preload = event.preloadResponse ? await event.preloadResponse : null;
+          const res = preload || (await fetch(event.request));
+          if (res && res.ok && !res.redirected) {
+            const finalPath = new URL(res.url || event.request.url).pathname;
+            if (isCacheablePagePath(finalPath)) {
+              const cache = await caches.open(RUNTIME_CACHE);
+              await cache.put(finalPath, res.clone());
+            }
+          }
+          return res;
+        } catch {
+          const runtimeCache = await caches.open(RUNTIME_CACHE);
+          if (url.pathname === "/" || url.pathname === "/chat") {
+            const chatHit =
+              (await runtimeCache.match("/chat")) || (await runtimeCache.match("/login"));
+            if (chatHit) return toNonRedirectedResponse(chatHit);
+          }
+          const directHit =
+            (await runtimeCache.match(event.request)) ||
+            (await runtimeCache.match(url.pathname)) ||
+            (await runtimeCache.match("/chat")) ||
+            (await runtimeCache.match("/login"));
+          if (directHit) {
+            return toNonRedirectedResponse(directHit);
+          }
+          return new Response(
+            "<!doctype html><html><body style='background:#0b141a;color:#fff;font-family:system-ui;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:24px;text-align:center'><div><h2>You are offline</h2><p>Open ChatSphere once while connected so offline mode can sync your workspace.</p></div></body></html>",
+            { status: 503, headers: { "Content-Type": "text/html; charset=utf-8" } }
+          );
+        }
+      })()
+    );
+    return;
+  }
+
+  // 3. Authenticated Read APIs -> Network-First with Offline Cache Fallback
+  if (isCacheableApiPath(url.pathname)) {
+    event.respondWith(
+      (async () => {
+        const cache = await caches.open(RUNTIME_CACHE);
+        try {
+          const res = await fetch(event.request);
+          if (res.ok && !res.redirected) {
+            await cache.put(event.request, res.clone());
+          }
+          return res;
+        } catch {
+          const cached = await cache.match(event.request);
+          if (cached) return cached;
+          return new Response(JSON.stringify({ offline: true }), {
+            status: 503,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+      })()
     );
   }
 });

@@ -478,3 +478,32 @@ export async function showDeviceNotification(params: {
     });
   } catch {}
 }
+
+export async function warmOfflineAppShell(): Promise<void> {
+  if (typeof window === "undefined" || !("serviceWorker" in navigator)) return;
+  if (typeof navigator.onLine === "boolean" && !navigator.onLine) return;
+  try {
+    const reg =
+      (await registerNotificationServiceWorker()) ||
+      (await navigator.serviceWorker.getRegistration());
+    const worker = navigator.serviceWorker.controller || reg?.active;
+    if (!worker) return;
+    const urls =
+      typeof performance !== "undefined" && performance.getEntriesByType
+        ? performance
+            .getEntriesByType("resource")
+            .map((r) => r.name)
+            .filter((n) => n.includes("/_next/static/"))
+        : [];
+    worker.postMessage({ type: "WARM_APP_SHELL", urls });
+  } catch {}
+}
+
+export async function clearOfflineServiceWorkerCache(): Promise<void> {
+  if (typeof window === "undefined" || !("serviceWorker" in navigator)) return;
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    const worker = navigator.serviceWorker.controller || reg?.active;
+    worker?.postMessage({ type: "CLEAR_USER_CACHE" });
+  } catch {}
+}

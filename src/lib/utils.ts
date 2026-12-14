@@ -807,20 +807,20 @@ export function buildSlimSocketMessage<
   } as Omit<T, "statuses" | "attachments" | "uploadProgress">;
 }
 
-/** Keeps localStorage cache lightweight by trimming large inline data URIs and limiting entries. */
+/** Keeps local caches lightweight by trimming inline data URIs above `maxMediaChars`. */
 export function compactMessagesForCache<
   T extends {
     mediaUrl?: string | null;
     content?: string | null;
     replyTo?: { content?: string | null; mediaUrl?: string | null } | null;
   }
->(messages: T[], maxCount = 25): T[] {
+>(messages: T[], maxCount = 25, maxMediaChars = 16384): T[] {
   const slice = messages.length > maxCount ? messages.slice(-maxCount) : messages;
   return slice.map((msg) => {
     const heavyMedia =
       typeof msg.mediaUrl === "string" &&
       msg.mediaUrl.startsWith("data:") &&
-      msg.mediaUrl.length > 16384;
+      msg.mediaUrl.length > maxMediaChars;
     const heavyReplyMedia =
       typeof msg.replyTo?.mediaUrl === "string" && msg.replyTo.mediaUrl.length > 0;
     const longReplyText =
