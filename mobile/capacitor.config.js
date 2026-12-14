@@ -1,10 +1,9 @@
-import type { CapacitorConfig } from "@capacitor/cli";
-
+/** @type {import('@capacitor/cli').CapacitorConfig} */
 const serverUrl =
-  process.env.CAPACITOR_SERVER_URL?.trim() || "https://dosox.vercel.app";
+  (process.env.CAPACITOR_SERVER_URL || "").trim() || "https://dosox.vercel.app";
 const isCleartext = serverUrl.startsWith("http://");
 
-const config: CapacitorConfig = {
+const config = {
   appId: "app.chatsphere.mobile",
   appName: "ChatSphere",
   webDir: "www",
@@ -20,4 +19,4 @@ const config: CapacitorConfig = {
   },
 };
 
-export default config;
+module.exports = config;
