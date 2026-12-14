@@ -84,6 +84,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
     setReplyingTo,
     markConversationAsRead,
     onlineUsers,
+    typingUsers,
     liveNotification,
     setLiveNotification,
   } = useChatStore();
@@ -1003,6 +1004,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
                   onLoadMore={handleLoadMoreMessages}
                   currentUser={currentUser}
                   isGroup={activeConversation.isGroup}
+                  typingNames={Array.from(typingUsers[activeConversation.id] || [])}
                   onReply={(msg) => setReplyingTo(msg)}
                   onReact={handleReact}
                   onPin={handlePin}
@@ -1014,8 +1016,18 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
                 <ChatInput
                   conversationId={activeConversation.id}
                   onSendMessage={handleSendMessage}
-                  onStartTyping={() => startTyping(activeConversation.id)}
-                  onStopTyping={() => stopTyping(activeConversation.id)}
+                  onStartTyping={() =>
+                    startTyping(
+                      activeConversation.id,
+                      activeConversation.members.map((m) => m.userId)
+                    )
+                  }
+                  onStopTyping={() =>
+                    stopTyping(
+                      activeConversation.id,
+                      activeConversation.members.map((m) => m.userId)
+                    )
+                  }
                   droppedBatch={droppedBatch}
                   isDroppingFiles={isDroppingFiles}
                 />

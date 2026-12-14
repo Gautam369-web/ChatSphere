@@ -63,6 +63,7 @@ io.use((socket, next) => {
 
   socket.data.userId = userId;
   socket.data.username = username || "Anonymous";
+  socket.data.typingConvs = new Map();
   next();
 });
 
@@ -105,28 +106,47 @@ io.on("connection", (socket) => {
     console.log(`[Socket] ${username} left conversation:${conversationId}`);
   });
 
-  // 3. Typing Indicators
-  socket.on("typing_start", ({ conversationId }) => {
-    socket.to(`conversation:${conversationId}`).emit("user_typing", {
+  // 3. Typing Indicators (deduplicated across open chat room + recipient personal rooms)
+  const relayTyping = (conversationId, memberIds, isTyping) => {
+    if (!conversationId) return;
+    if (isTyping) {
+      socket.data.typingConvs.set(
+        conversationId,
+        Array.isArray(memberIds) ? memberIds : []
+      );
+    } else {
+      socket.data.typingConvs.delete(conversationId);
+    }
+    let target = socket.to(`conversation:${conversationId}`);
+    if (Array.isArray(memberIds)) {
+      for (const mid of memberIds) {
+        if (mid && mid !== userId) {
+          target = target.to(`user:${mid}`);
+        }
+      }
+    }
+    target.emit("user_typing", {
       conversationId,
       userId,
       username,
-      isTyping: true,
+      isTyping,
     });
+  };
+
+  socket.on("typing_start", ({ conversationId, memberIds }) => {
+    relayTyping(conversationId, memberIds, true);
   });
 
-  socket.on("typing_stop", ({ conversationId }) => {
-    socket.to(`conversation:${conversationId}`).emit("user_typing", {
-      conversationId,
-      userId,
-      username,
-      isTyping: false,
-    });
+  socket.on("typing_stop", ({ conversationId, memberIds }) => {
+    relayTyping(conversationId, memberIds, false);
   });
 
   // 4. Send Message (broadcast to conversation & notify members)
   socket.on("send_message", (message) => {
     if (!message || !message.conversationId) return;
+    if (socket.data.typingConvs.has(message.conversationId)) {
+      relayTyping(message.conversationId, message.conversationMembers, false);
+    }
 
     // Check if another user is currently in this conversation room
     const convRoom = io.sockets.adapter.rooms.get(`conversation:${message.conversationId}`);
@@ -535,6 +555,9 @@ io.on("connection", (socket) => {
   // Disconnection handler
   socket.on("disconnect", () => {
     console.log(`[Socket] User disconnected: ${username} (${userId})`);
+    for (const [convId, memberIds] of socket.data.typingConvs.entries()) {
+      relayTyping(convId, memberIds, false);
+    }
     for (const [rId, room] of instantRooms.entries()) {
       if (room.participants.has(socket.id)) {
         room.participants.delete(socket.id);

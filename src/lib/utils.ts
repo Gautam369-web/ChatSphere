@@ -238,3 +238,54 @@ export function createKeyedDebouncer(fn: (key: string) => void, defaultDelayMs =
     },
   };
 }
+
+/** Emits typing start once per burst (not every keystroke) and auto-stops after idleMs. */
+export function createTypingEmitter(
+  onStart: () => void,
+  onStop: () => void,
+  idleMs = 2000,
+  refreshMs = 3000
+) {
+  let active = false;
+  let lastStartAt = 0;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+
+  const stop = () => {
+    if (timer) {
+      clearTimeout(timer);
+      timer = null;
+    }
+    if (!active) return;
+    active = false;
+    lastStartAt = 0;
+    onStop();
+  };
+
+  const pulse = (hasText = true, now = Date.now()) => {
+    if (!hasText) {
+      stop();
+      return;
+    }
+    if (!active || now - lastStartAt >= refreshMs) {
+      active = true;
+      lastStartAt = now;
+      onStart();
+    }
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(stop, idleMs);
+  };
+
+  const dispose = () => {
+    if (timer) {
+      clearTimeout(timer);
+      timer = null;
+    }
+    if (active) {
+      active = false;
+      lastStartAt = 0;
+      onStop();
+    }
+  };
+
+  return { pulse, stop, dispose, isActive: () => active };
+}

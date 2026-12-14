@@ -7,6 +7,7 @@ import {
   buildGroupedNotificationContent,
   claimNotificationSlot,
   createKeyedDebouncer,
+  createTypingEmitter,
 } from "../src/lib/utils.ts";
 
 test("sync preserves unsent optimistic and newer real-time messages while deduplicating matched DB rows", () => {
@@ -139,4 +140,40 @@ test("claimNotificationSlot blocks duplicate messageIds across memory cache and 
   assert.equal(claimNotificationSlot(new Map(), "id:m1", ["id:m1"], 60_000, 1500), false);
   assert.equal(claimNotificationSlot(recentMap, "id:m2", ["id:m1"], 60_000, 1500), true);
   assert.equal(claimNotificationSlot(recentMap, "id:m1", [], 60_000, 62_000), true);
+});
+
+test("createTypingEmitter sends start once per burst, stops on empty text or idle", async () => {
+  let starts = 0;
+  let stops = 0;
+  const typing = createTypingEmitter(
+    () => {
+      starts += 1;
+    },
+    () => {
+      stops += 1;
+    },
+    25,
+    1000
+  );
+
+  // Rapid burst of 4 characters only emits start once
+  typing.pulse(true, 100);
+  typing.pulse(true, 120);
+  typing.pulse(true, 140);
+  typing.pulse(true, 160);
+  assert.equal(starts, 1);
+  assert.equal(stops, 0);
+  assert.equal(typing.isActive(), true);
+
+  // Deleting all text stops immediately
+  typing.pulse(false, 180);
+  assert.equal(stops, 1);
+  assert.equal(typing.isActive(), false);
+
+  // New burst stops automatically after idleMs
+  typing.pulse(true, 200);
+  assert.equal(starts, 2);
+  await new Promise((resolve) => setTimeout(resolve, 55));
+  assert.equal(stops, 2);
+  assert.equal(typing.isActive(), false);
 });

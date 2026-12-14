@@ -4,6 +4,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { formatDateDivider } from "@/lib/utils";
 import { MessageItem, UserSummary } from "@/types";
 import { MessageBubble } from "./MessageBubble";
+import { TypingIndicatorBubble } from "./TypingIndicatorBubble";
 import { ArrowDown, ChevronUp, Loader2, MessageSquare } from "lucide-react";
 import { MessageListSkeleton } from "@/components/ui/Skeleton";
 
@@ -22,6 +23,7 @@ interface MessageListProps {
   onDelete: (messageId: string, everyone: boolean) => void;
   onLoadMore?: () => void;
   hasMore?: boolean;
+  typingNames?: string[];
 }
 
 export function MessageList({
@@ -39,6 +41,7 @@ export function MessageList({
   onDelete,
   onLoadMore,
   hasMore,
+  typingNames = [],
 }: MessageListProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -99,7 +102,11 @@ export function MessageList({
     prevMsgCountRef.current = messages.length;
     prevFirstMsgIdRef.current = firstId;
     prevScrollHeightRef.current = 0;
-  }, [conversationId, messages, currentUser?.id]);
+
+    if (typingNames.length > 0 && isNearBottomRef.current) {
+      el.scrollTop = el.scrollHeight;
+    }
+  }, [conversationId, messages, currentUser?.id, typingNames.length]);
 
   // Trigger initial bottom scroll after loading skeleton finishes
   useEffect(() => {
@@ -213,6 +220,7 @@ export function MessageList({
             );
           })
         )}
+        <TypingIndicatorBubble names={typingNames} showNames={isGroup} />
         <div ref={bottomRef} />
       </div>
 

@@ -3,7 +3,7 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import { useChatStore } from "@/store/useChatStore";
 import { MessageItem } from "@/types";
-import { syncTextareaHeight } from "@/lib/utils";
+import { syncTextareaHeight, createTypingEmitter } from "@/lib/utils";
 import { AttachmentMenu } from "./AttachmentMenu";
 import { AttachmentTray } from "./AttachmentTray";
 import {
@@ -54,7 +54,24 @@ export function ChatInput({
 
   const { replyingTo, setReplyingTo } = useChatStore();
 
-  const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const typingEmitterRef = useRef<ReturnType<typeof createTypingEmitter> | null>(null);
+  const startTypingRef = useRef(onStartTyping);
+  const stopTypingRef = useRef(onStopTyping);
+  startTypingRef.current = onStartTyping;
+  stopTypingRef.current = onStopTyping;
+
+  useEffect(() => {
+    const emitter = createTypingEmitter(
+      () => startTypingRef.current(),
+      () => stopTypingRef.current(),
+      2000,
+      3000
+    );
+    typingEmitterRef.current = emitter;
+    return () => {
+      emitter.dispose();
+    };
+  }, [conversationId]);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const timerIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -112,15 +129,11 @@ export function ChatInput({
     syncTextareaHeight(textareaRef.current);
   }, [content, conversationId]);
 
-  // Handle typing debounce
+  // Handle WhatsApp-style burst typing indicator (emits start once per burst, stops after 2s idle or empty)
   const handleInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    setContent(e.target.value);
-    onStartTyping();
-
-    if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
-    typingTimeoutRef.current = setTimeout(() => {
-      onStopTyping();
-    }, 2000);
+    const nextVal = e.target.value;
+    setContent(nextVal);
+    typingEmitterRef.current?.pulse(nextVal.trim().length > 0);
   };
 
   const handleSend = () => {
@@ -156,7 +169,7 @@ export function ChatInput({
     setContent("");
     setAttachmentError(null);
     setReplyingTo(null);
-    onStopTyping();
+    typingEmitterRef.current?.stop();
 
     // Reset textarea height and keep focused so mobile keyboard never closes
     if (textareaRef.current) {
@@ -418,6 +431,7 @@ export function ChatInput({
               value={content}
               onChange={handleInputChange}
               onKeyDown={handleKeyDown}
+              onBlur={() => typingEmitterRef.current?.stop()}
               onPaste={handlePaste}
               enterKeyHint="send"
               autoCapitalize="sentences"

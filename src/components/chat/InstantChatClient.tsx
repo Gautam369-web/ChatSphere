@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { io, Socket } from "socket.io-client";
-import { formatTime, syncTextareaHeight, formatPushPreview } from "@/lib/utils";
+import { formatTime, syncTextareaHeight, formatPushPreview, createTypingEmitter } from "@/lib/utils";
 import { useMobileViewport } from "@/hooks/useMobileViewport";
 import { showDeviceNotification, registerNotificationServiceWorker } from "@/lib/notifications";
 import { sounds } from "@/lib/sound";
@@ -14,6 +14,7 @@ import { AttachmentTray } from "./AttachmentTray";
 import { AttachmentBadgeCard } from "./AttachmentBadgeCard";
 import { DropzoneOverlay } from "./DropzoneOverlay";
 import { MediaLightbox } from "./MediaLightbox";
+import { TypingIndicatorBubble } from "./TypingIndicatorBubble";
 import { InstallAppPrompt } from "@/components/ui/InstallAppPrompt";
 import {
   extractAttachmentsFromDataTransfer,
@@ -148,7 +149,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
     syncTextareaHeight(instantTextareaRef.current);
   }, [text, activeRoomId]);
   const dragDepthRef = useRef(0);
-  const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const typingEmitterRef = useRef<ReturnType<typeof createTypingEmitter> | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
@@ -469,31 +470,41 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
       instantTextareaRef.current.style.overflowY = "hidden";
       instantTextareaRef.current.focus();
     }
-    if (activeRoomId && socketRef.current) {
-      socketRef.current.emit("instant_typing", {
-        roomId: activeRoomId,
-        name: displayName.trim() || "Guest",
-        isTyping: false,
-      });
-    }
+    typingEmitterRef.current?.stop();
   };
+
+  useEffect(() => {
+    const emitter = createTypingEmitter(
+      () => {
+        const room = activeRoomIdRef.current;
+        if (!room || !socketRef.current) return;
+        socketRef.current.emit("instant_typing", {
+          roomId: room,
+          name: displayNameRef.current.trim() || (isAdmin ? "Admin" : "Guest"),
+          isTyping: true,
+        });
+      },
+      () => {
+        const room = activeRoomIdRef.current;
+        if (!room || !socketRef.current) return;
+        socketRef.current.emit("instant_typing", {
+          roomId: room,
+          name: displayNameRef.current.trim() || "Guest",
+          isTyping: false,
+        });
+      },
+      1800,
+      2800
+    );
+    typingEmitterRef.current = emitter;
+    return () => {
+      emitter.dispose();
+    };
+  }, [activeRoomId, isAdmin]);
 
   const handleTextChange = (val: string) => {
     setText(val);
-    if (!activeRoomId || !socketRef.current) return;
-    socketRef.current.emit("instant_typing", {
-      roomId: activeRoomId,
-      name: displayName.trim() || (isAdmin ? "Admin" : "Guest"),
-      isTyping: true,
-    });
-    if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
-    typingTimeoutRef.current = setTimeout(() => {
-      socketRef.current?.emit("instant_typing", {
-        roomId: activeRoomId,
-        name: displayName.trim() || "Guest",
-        isTyping: false,
-      });
-    }, 1800);
+    typingEmitterRef.current?.pulse(val.trim().length > 0);
   };
 
   const handleInstantPaste = async (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
@@ -1332,6 +1343,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
             );
           })
         )}
+        <TypingIndicatorBubble names={typingNames} showNames />
         <div ref={bottomRef} />
       </div>
 

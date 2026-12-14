@@ -6,7 +6,7 @@ import { io, Socket } from "socket.io-client";
 import { useChatStore } from "@/store/useChatStore";
 import { MessageItem } from "@/types";
 import { sounds } from "@/lib/sound";
-import { formatPushPreview } from "@/lib/utils";
+import { formatPushPreview, createKeyedDebouncer } from "@/lib/utils";
 import {
   showDeviceNotification,
   syncPushSubscriptionOnLoad,
@@ -122,7 +122,19 @@ export function useSocket() {
       }
     );
 
+    const typingAutoExpire = createKeyedDebouncer((key) => {
+      const sep = key.indexOf("::");
+      if (sep <= 0) return;
+      useChatStore.getState().setUserTyping(key.slice(0, sep), key.slice(sep + 2), false);
+    }, 4500);
+
     socket.on("user_typing", ({ conversationId, username, isTyping }: { conversationId: string; username: string; isTyping: boolean }) => {
+      const key = `${conversationId}::${username}`;
+      if (isTyping) {
+        typingAutoExpire.trigger(key, 4500);
+      } else {
+        typingAutoExpire.cancel(key);
+      }
       setUserTyping(conversationId, username, isTyping);
     });
 
@@ -164,6 +176,11 @@ export function useSocket() {
         sounds.playReceived();
       }
       addMessage(message.conversationId, message, session.user.id);
+      const senderHandle = message.sender?.username || message.sender?.name;
+      if (senderHandle) {
+        typingAutoExpire.cancel(`${message.conversationId}::${senderHandle}`);
+        setUserTyping(message.conversationId, senderHandle, false);
+      }
 
       const isViewing =
         state.activeConversationId === message.conversationId &&
@@ -434,12 +451,12 @@ export function useSocket() {
     (socketInstance || socketRef.current)?.emit("leave_conversation", conversationId);
   }, []);
 
-  const startTyping = useCallback((conversationId: string) => {
-    (socketInstance || socketRef.current)?.emit("typing_start", { conversationId });
+  const startTyping = useCallback((conversationId: string, memberIds?: string[]) => {
+    (socketInstance || socketRef.current)?.emit("typing_start", { conversationId, memberIds });
   }, []);
 
-  const stopTyping = useCallback((conversationId: string) => {
-    (socketInstance || socketRef.current)?.emit("typing_stop", { conversationId });
+  const stopTyping = useCallback((conversationId: string, memberIds?: string[]) => {
+    (socketInstance || socketRef.current)?.emit("typing_stop", { conversationId, memberIds });
   }, []);
 
   const emitSendMessage = useCallback((message: MessageItem, memberIds?: string[]) => {
