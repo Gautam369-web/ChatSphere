@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { createPortal } from "react-dom";
 import { useSession } from "next-auth/react";
 import { useTheme } from "@/components/providers/ThemeProvider";
 import { fastLogout } from "@/lib/logout";
@@ -14,7 +13,19 @@ import {
 import { SettingsSkeleton } from "@/components/ui/Skeleton";
 import { InstallAppPrompt } from "@/components/ui/InstallAppPrompt";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
-import { AdaptiveGlassCheckbox } from "@/components/ui/AdaptiveGlass";
+import {
+  AdaptiveGlassButton,
+  AdaptiveGlassDialog,
+  AdaptiveGlassDialogClose,
+  AdaptiveGlassDialogContent,
+  AdaptiveGlassDialogDescription,
+  AdaptiveGlassDialogFooter,
+  AdaptiveGlassDialogIcon,
+  AdaptiveGlassDialogTitle,
+  AdaptiveGlassSelect,
+  AdaptiveGlassSwitch,
+  AdaptiveGlassTabs,
+} from "@/components/ui/AdaptiveGlass";
 import { useAdaptiveGlass } from "@/lib/useDesktopGlass";
 import {
   User,
@@ -280,31 +291,18 @@ export function SettingsView() {
             <span>Appearance & Theme</span>
           </h2>
 
-          <div className="grid grid-cols-3 gap-3">
-            {[
-              { id: "dark", label: "Dark Mode", icon: Moon },
-              { id: "light", label: "Light Mode", icon: Sun },
-              { id: "system", label: "System Sync", icon: Laptop },
-            ].map((t) => {
-              const Icon = t.icon;
-              const isSelected = theme === t.id;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => setTheme(t.id as any)}
-                  className={`p-3.5 rounded-2xl border flex flex-col items-center gap-2 transition cursor-pointer ${
-                    isSelected
-                      ? "bg-[#0a6cff]/10 dark:bg-[#3291FF]/20 border-[#0a6cff] dark:border-[#3291FF] text-[#0a6cff] dark:text-[#5aa9ff] shadow-sm"
-                      : "bg-slate-50/80 dark:bg-slate-950/60 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                  }`}
-                >
-                  <Icon className="w-5 h-5" />
-                  <span className="text-xs font-semibold">{t.label}</span>
-                </button>
-              );
-            })}
-          </div>
+          <AdaptiveGlassTabs
+            size="md"
+            aria-label="Theme appearance mode"
+            value={theme}
+            onValueChange={(value) => setTheme(value as "dark" | "light" | "system")}
+            className="w-full"
+            options={[
+              { value: "dark", label: "Dark Mode", icon: <Moon className="w-4 h-4" /> },
+              { value: "light", label: "Light Mode", icon: <Sun className="w-4 h-4" /> },
+              { value: "system", label: "System Sync", icon: <Laptop className="w-4 h-4" /> },
+            ]}
+          />
 
           <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl bg-slate-50/70 dark:bg-slate-950/50 border border-slate-200/80 dark:border-white/10 text-xs">
             <div className="min-w-0">
@@ -381,8 +379,9 @@ export function SettingsView() {
             </div>
             <div className="flex items-center gap-3 shrink-0">
               {deviceNotifPerm === "granted" && (
-                <button
-                  type="button"
+                <AdaptiveGlassButton
+                  size="sm"
+                  material="tinted"
                   onClick={async () => {
                     await subscribeToDevicePush();
                     const res = await fetch("/api/push/subscribe", { method: "PUT" }).catch(() => null);
@@ -396,24 +395,26 @@ export function SettingsView() {
                       setStatus({ type: "success", message: "Triggered local device alert check!" });
                     }
                   }}
-                  className="macos-glass-pill min-h-[34px] px-3 py-1 rounded-full text-slate-800 dark:text-slate-100 text-xs font-semibold cursor-pointer transition-colors"
                 >
                   Test Push
-                </button>
+                </AdaptiveGlassButton>
               )}
               {deviceNotifPerm !== "granted" && deviceNotifPerm !== "unsupported" && (
-                <button
-                  type="button"
+                <AdaptiveGlassButton
+                  size="sm"
+                  material="tinted"
                   onClick={async () => {
                     const perm = await requestAndEnableDeviceNotifications();
                     setDeviceNotifPerm(perm);
                   }}
-                  className="min-h-[34px] px-3 py-1 rounded-full bg-[#0a6cff] hover:bg-[#005ae0] text-white text-xs font-semibold cursor-pointer transition-colors"
+                  className="bg-[#0a6cff] hover:bg-[#005ae0] text-white"
                 >
                   Enable Device Alerts
-                </button>
+                </AdaptiveGlassButton>
               )}
-              <AdaptiveGlassCheckbox
+              <AdaptiveGlassSwitch
+                label=""
+                color="#25D366"
                 checked={formData.notificationsEnabled}
                 onChange={async (next) => {
                   setFormData({ ...formData, notificationsEnabled: next });
@@ -435,26 +436,32 @@ export function SettingsView() {
               <p className="text-sm font-semibold text-slate-900 dark:text-white">Send Read Receipts (Double Blue Tick)</p>
               <p className="text-xs text-slate-500 dark:text-slate-400">Let contacts know when you have read their messages</p>
             </div>
-            <AdaptiveGlassCheckbox
+            <AdaptiveGlassSwitch
+              label=""
+              color="#0a6cff"
               checked={formData.privacyReadReceipts}
               onChange={(next) => setFormData({ ...formData, privacyReadReceipts: next })}
             />
           </div>
 
-          <div className="flex items-center justify-between p-3.5 rounded-2xl bg-black/[0.03] dark:bg-white/[0.04] border border-black/[0.06] dark:border-white/[0.08]">
+          <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-2xl bg-black/[0.03] dark:bg-white/[0.04] border border-black/[0.06] dark:border-white/[0.08]">
             <div>
               <p className="text-sm font-semibold text-slate-900 dark:text-white">Who Can See My Last Seen Status</p>
               <p className="text-xs text-slate-500 dark:text-slate-400">Control presence visibility across the platform</p>
             </div>
-            <select
+            <AdaptiveGlassSelect
+              label={<span className="sr-only">Last seen visibility</span>}
               value={formData.privacyLastSeen}
-              onChange={(e) => setFormData({ ...formData, privacyLastSeen: e.target.value })}
-              className="macos-glass-pill text-slate-900 dark:text-white text-xs rounded-xl py-1.5 px-3 focus:outline-none cursor-pointer"
-            >
-              <option value="everyone" className="bg-white dark:bg-slate-900">Everyone</option>
-              <option value="contacts" className="bg-white dark:bg-slate-900">Contacts Only</option>
-              <option value="nobody" className="bg-white dark:bg-slate-900">Nobody</option>
-            </select>
+              onValueChange={(val) =>
+                setFormData({ ...formData, privacyLastSeen: val || "everyone" })
+              }
+              className="!w-40"
+              options={[
+                { value: "everyone", label: "Everyone" },
+                { value: "contacts", label: "Contacts Only" },
+                { value: "nobody", label: "Nobody" },
+              ]}
+            />
           </div>
 
           <div className="p-3.5 rounded-2xl bg-black/[0.03] dark:bg-white/[0.04] border border-black/[0.06] dark:border-white/[0.08] space-y-3">
@@ -520,20 +527,58 @@ export function SettingsView() {
                     setIsUpdatingPin(false);
                   }
                 }}
-                className="min-h-[38px] px-4 py-1.5 rounded-full bg-[#0a6cff] hover:bg-[#005ae0] text-white text-xs font-semibold cursor-pointer transition disabled:opacity-50"
+              />
+              <AdaptiveGlassButton
+                size="sm"
+                material="tinted"
+                disabled={isUpdatingPin}
+                onClick={async () => {
+                  if (!/^\d{4}$/.test(currentPin) || !/^\d{4}$/.test(newPin)) {
+                    setStatus({ type: "error", message: "Enter 4 digits for both Current and New PIN." });
+                    return;
+                  }
+                  setIsUpdatingPin(true);
+                  setStatus(null);
+                  try {
+                    const res = await fetch("/api/auth/passcode", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        action: "setup",
+                        currentPasscode: currentPin,
+                        passcode: newPin,
+                      }),
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (res.ok) {
+                      setCurrentPin("");
+                      setNewPin("");
+                      setStatus({ type: "success", message: "4-digit security PIN updated!" });
+                    } else {
+                      setStatus({ type: "error", message: data.error || "Failed to update PIN" });
+                    }
+                  } catch {
+                    setStatus({ type: "error", message: "Network error while updating PIN" });
+                  } finally {
+                    setIsUpdatingPin(false);
+                  }
+                }}
+                className="bg-[#0a6cff] hover:bg-[#005ae0] text-white"
               >
                 {isUpdatingPin ? "Updating..." : "Update PIN"}
-              </button>
+              </AdaptiveGlassButton>
             </div>
           </div>
         </SurfaceCard>
 
         {/* Save Preferences Button */}
         <div className="flex justify-end">
-          <button
+          <AdaptiveGlassButton
             type="submit"
+            size="lg"
+            material="tinted"
             disabled={isLoading}
-            className="w-full sm:w-auto py-3 px-6 rounded-full font-semibold text-sm text-white bg-[#0a6cff] hover:bg-[#005ae0] shadow-sm flex items-center justify-center gap-2 transition disabled:opacity-50 cursor-pointer"
+            className="w-full sm:w-auto bg-[#0a6cff] hover:bg-[#005ae0] text-white"
           >
             {isLoading ? (
               <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -541,7 +586,7 @@ export function SettingsView() {
               <Save className="w-4 h-4" />
             )}
             <span>Save Preferences</span>
-          </button>
+          </AdaptiveGlassButton>
         </div>
 
         {/* Account, Fast Logout & Delete Account Section */}
@@ -558,82 +603,61 @@ export function SettingsView() {
             </div>
 
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-              <button
-                type="button"
+              <AdaptiveGlassButton
+                size="md"
+                material="tinted"
                 onClick={handleFastLogout}
                 disabled={isLoggingOut}
-                className="w-full sm:w-auto py-2.5 px-5 rounded-xl font-semibold text-xs text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 shadow-sm active:scale-95 transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                className="w-full sm:w-auto"
               >
                 <LogOut className="w-4 h-4 text-rose-500" />
                 <span>{isLoggingOut ? "Logging out..." : "Log Out"}</span>
-              </button>
+              </AdaptiveGlassButton>
 
-              <button
-                type="button"
+              <AdaptiveGlassButton
+                size="md"
+                material="tinted"
                 onClick={() => setShowDeleteAccountModal(true)}
-                className="w-full sm:w-auto py-2.5 px-5 rounded-xl font-semibold text-xs text-white bg-rose-600 hover:bg-rose-500 shadow-md shadow-rose-600/20 active:scale-95 transition flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full sm:w-auto bg-rose-600 hover:bg-rose-500 text-white"
               >
                 <Trash2 className="w-4 h-4" />
                 <span>Delete Account</span>
-              </button>
+              </AdaptiveGlassButton>
             </div>
           </div>
         </div>
       </form>
       )}
 
-      {/* Delete Account Confirmation Modal (Portaled to body) */}
-      {showDeleteAccountModal &&
-        typeof document !== "undefined" &&
-        createPortal(
-          <div
-            className="fixed inset-0 z-[9999] bg-black/75 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
-            onClick={() => {
-              if (!isDeletingAccount) setShowDeleteAccountModal(false);
-            }}
-          >
-            <div
-              className="w-full max-w-sm bg-white dark:bg-[#233138] rounded-2xl p-5 shadow-2xl border border-slate-200 dark:border-slate-700/80 space-y-4 animate-in zoom-in-95 duration-150"
-              onClick={(e) => e.stopPropagation()}
+      {/* Apple-Style LiquidGlass Delete Account Alert */}
+      <AdaptiveGlassDialog
+        alert
+        open={showDeleteAccountModal}
+        onOpenChange={(open) => {
+          if (!open && !isDeletingAccount) setShowDeleteAccountModal(false);
+        }}
+      >
+        <AdaptiveGlassDialogContent>
+          <AdaptiveGlassDialogIcon className="bg-rose-500/12 text-rose-500">
+            <Trash2 className="w-5 h-5" />
+          </AdaptiveGlassDialogIcon>
+          <AdaptiveGlassDialogTitle>Delete your account?</AdaptiveGlassDialogTitle>
+          <AdaptiveGlassDialogDescription>
+            Your account, profile, contacts, and all direct chats will be{" "}
+            <span className="font-semibold text-rose-500">permanently deleted</span>. This action cannot be undone.
+          </AdaptiveGlassDialogDescription>
+          <AdaptiveGlassDialogFooter>
+            <AdaptiveGlassDialogClose disabled={isDeletingAccount}>Cancel</AdaptiveGlassDialogClose>
+            <AdaptiveGlassDialogClose
+              variant="destructive"
+              action={handleDeleteAccount}
+              disabled={isDeletingAccount}
             >
-              <div className="flex items-start gap-3.5">
-                <div className="w-10 h-10 rounded-full bg-rose-500/15 flex items-center justify-center shrink-0">
-                  <Trash2 className="w-5 h-5 text-rose-500" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                    Delete your account?
-                  </h3>
-                  <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed mt-1">
-                    Your account, profile, contacts, and all direct chats will be{" "}
-                    <span className="font-semibold text-rose-500">permanently deleted</span>. This action cannot be undone.
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowDeleteAccountModal(false)}
-                  disabled={isDeletingAccount}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={handleDeleteAccount}
-                  disabled={isDeletingAccount}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-500 active:scale-95 text-white shadow-md shadow-rose-600/30 transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>{isDeletingAccount ? "Deleting..." : "Delete Account"}</span>
-                </button>
-              </div>
-            </div>
-          </div>,
-          document.body
-        )}
+              {isDeletingAccount ? "Deleting..." : "Delete Account"}
+            </AdaptiveGlassDialogClose>
+          </AdaptiveGlassDialogFooter>
+        </AdaptiveGlassDialogContent>
+      </AdaptiveGlassDialog>
     </div>
   );
 }

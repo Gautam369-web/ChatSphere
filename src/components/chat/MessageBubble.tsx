@@ -6,6 +6,13 @@ import { MessageItem, UserSummary } from "@/types";
 import { MediaLightbox } from "./MediaLightbox";
 import { AttachmentBadgeCard } from "./AttachmentBadgeCard";
 import {
+  AdaptiveGlassMenu,
+  AdaptiveGlassMenuContent,
+  AdaptiveGlassMenuItem,
+  AdaptiveGlassMenuSeparator,
+  AdaptiveGlassMenuTrigger,
+} from "@/components/ui/AdaptiveGlass";
+import {
   Check,
   CheckCheck,
   Clock,
@@ -67,7 +74,7 @@ export function MessageBubble({
   const [audioCurrentTime, setAudioCurrentTime] = useState(0);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [showActions, setShowActions] = useState(false);
-  const [showMoreMenu, setShowMoreMenu] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [showQuickReactions, setShowQuickReactions] = useState(false);
   const [lightboxOpen, setLightboxOpen] = useState(false);
 
@@ -94,7 +101,7 @@ export function MessageBubble({
         try { navigator.vibrate(35); } catch {}
       }
       setShowActions(true);
-      setShowMoreMenu(true);
+      setMenuOpen(true);
     }, 450);
   };
 
@@ -202,11 +209,11 @@ export function MessageBubble({
           return;
         }
         setShowActions(true);
-        setShowMoreMenu(true);
+        setMenuOpen(true);
       }}
       onMouseLeave={() => {
         setShowActions(false);
-        setShowMoreMenu(false);
+        setMenuOpen(false);
         setShowQuickReactions(false);
       }}
       className={`group relative flex w-full items-center ${
@@ -322,92 +329,52 @@ export function MessageBubble({
             <Star className={`w-3.5 h-3.5 ${message.isStarred ? "fill-amber-400 text-amber-400" : ""}`} />
           </button>
 
-          {/* More Dropdown */}
-          <div className="relative">
-            <button
-              onClick={() => setShowMoreMenu(!showMoreMenu)}
-              className="p-1 hover:bg-black/[0.06] dark:hover:bg-white/[0.08] text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white rounded-full transition cursor-pointer"
+          {/* Morphing LiquidGlass Message Menu */}
+          <AdaptiveGlassMenu open={menuOpen} onOpenChange={setMenuOpen} tempo="quick">
+            <AdaptiveGlassMenuTrigger
+              aria-label="Message options"
+              className="!size-6 !min-w-0 !px-0 !bg-transparent !border-0 !shadow-none text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white"
             >
-              <MoreHorizontal className="w-3.5 h-3.5" />
-            </button>
-
-            {showMoreMenu && (
-              <div
-                className={`glass-dropdown absolute top-full mt-1 w-36 rounded-2xl py-1 text-xs z-30 ${
-                  isMine ? "right-0" : "left-0 sm:right-0 sm:left-auto"
-                }`}
+              <MoreHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
+            </AdaptiveGlassMenuTrigger>
+            <AdaptiveGlassMenuContent align={isMine ? "end" : "start"} sideOffset={6}>
+              {isMine && !isDeleted && (
+                <AdaptiveGlassMenuItem onSelect={() => onEdit(message)}>
+                  <Edit2 className="text-[#0a6cff] dark:text-[#5aa9ff]" aria-hidden="true" />
+                  <span>Edit</span>
+                </AdaptiveGlassMenuItem>
+              )}
+              {message.type !== "CALL" && onForward && (
+                <AdaptiveGlassMenuItem onSelect={() => onForward(message)}>
+                  <Forward className="text-[#25D366]" aria-hidden="true" />
+                  <span>Forward</span>
+                </AdaptiveGlassMenuItem>
+              )}
+              {onToggleSelect && (
+                <AdaptiveGlassMenuItem onSelect={() => onToggleSelect(message.id)}>
+                  <CheckSquare aria-hidden="true" />
+                  <span>Select</span>
+                </AdaptiveGlassMenuItem>
+              )}
+              <AdaptiveGlassMenuItem
+                onSelect={() => navigator.clipboard.writeText(message.content || "")}
               >
-                {isMine && !isDeleted && (
-                  <button
-                    onClick={() => {
-                      onEdit(message);
-                      setShowMoreMenu(false);
-                    }}
-                    className="w-full px-3 py-1.5 flex items-center gap-2 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] text-slate-700 dark:text-slate-200 cursor-pointer"
-                  >
-                    <Edit2 className="w-3 h-3 text-[#0a6cff] dark:text-[#5aa9ff]" />
-                    <span>Edit</span>
-                  </button>
-                )}
-                {message.type !== "CALL" && onForward && (
-                  <button
-                    onClick={() => {
-                      onForward(message);
-                      setShowMoreMenu(false);
-                    }}
-                    className="w-full px-3 py-1.5 flex items-center gap-2 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] text-slate-700 dark:text-slate-200 cursor-pointer"
-                  >
-                    <Forward className="w-3 h-3 text-[#25D366]" />
-                    <span>Forward</span>
-                  </button>
-                )}
-                {onToggleSelect && (
-                  <button
-                    onClick={() => {
-                      onToggleSelect(message.id);
-                      setShowMoreMenu(false);
-                    }}
-                    className="w-full px-3 py-1.5 flex items-center gap-2 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] text-slate-700 dark:text-slate-200 cursor-pointer"
-                  >
-                    <CheckSquare className="w-3 h-3 text-slate-400" />
-                    <span>Select</span>
-                  </button>
-                )}
-                <button
-                  onClick={() => {
-                    navigator.clipboard.writeText(message.content || "");
-                    setShowMoreMenu(false);
-                  }}
-                  className="w-full px-3 py-1.5 flex items-center gap-2 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] text-slate-700 dark:text-slate-200 cursor-pointer"
-                >
-                  <FileText className="w-3 h-3 text-slate-400" />
-                  <span>Copy text</span>
-                </button>
-                <button
-                  onClick={() => {
-                    onDelete(message.id, false);
-                    setShowMoreMenu(false);
-                  }}
-                  className="w-full px-3 py-1.5 flex items-center gap-2 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] text-rose-600 dark:text-rose-300 cursor-pointer"
-                >
-                  <Trash2 className="w-3 h-3 text-rose-500 dark:text-rose-400" />
-                  <span>Delete for me</span>
-                </button>
-                {isMine && (
-                  <button
-                    onClick={() => {
-                      onDelete(message.id, true);
-                      setShowMoreMenu(false);
-                    }}
-                    className="w-full px-3 py-1.5 flex items-center gap-2 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] text-rose-600 dark:text-rose-400 font-semibold cursor-pointer"
-                  >
-                    <Trash2 className="w-3 h-3 text-rose-500" />
-                    <span>Delete for all</span>
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
+                <FileText aria-hidden="true" />
+                <span>Copy text</span>
+              </AdaptiveGlassMenuItem>
+              <AdaptiveGlassMenuSeparator />
+              <AdaptiveGlassMenuItem destructive onSelect={() => onDelete(message.id, false)}>
+                <Trash2 aria-hidden="true" />
+                <span>Delete for me</span>
+              </AdaptiveGlassMenuItem>
+              {isMine && (
+                <AdaptiveGlassMenuItem destructive onSelect={() => onDelete(message.id, true)}>
+                  <Trash2 aria-hidden="true" />
+                  <span>Delete for all</span>
+                </AdaptiveGlassMenuItem>
+              )}
+            </AdaptiveGlassMenuContent>
+          </AdaptiveGlassMenu>
         </div>
       )}
 

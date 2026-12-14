@@ -13,7 +13,18 @@ import { requestAndEnableDeviceNotifications } from "@/lib/notifications";
 import { useChatStore } from "@/store/useChatStore";
 import { ConversationItem } from "@/types";
 import { InstallAppPrompt } from "@/components/ui/InstallAppPrompt";
-import { AdaptiveGlassButton, AdaptiveGlassTabs } from "@/components/ui/AdaptiveGlass";
+import {
+  AdaptiveGlassButton,
+  AdaptiveGlassCounter,
+  AdaptiveGlassDialog,
+  AdaptiveGlassDialogClose,
+  AdaptiveGlassDialogContent,
+  AdaptiveGlassDialogDescription,
+  AdaptiveGlassDialogFooter,
+  AdaptiveGlassDialogIcon,
+  AdaptiveGlassDialogTitle,
+  AdaptiveGlassTabs,
+} from "@/components/ui/AdaptiveGlass";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
 import {
   Search,
@@ -552,14 +563,16 @@ export function ConversationList({
                   placeholder="Enter ID to connect..."
                   className="flex-1 min-w-0 min-h-[36px] bg-slate-100 dark:bg-black/40 border border-slate-200 dark:border-white/10 rounded-full py-1 px-3 text-base sm:text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-[#25D366]/60 font-mono"
                 />
-                <button
+                <AdaptiveGlassButton
                   type="submit"
+                  size="sm"
+                  material="tinted"
                   disabled={isConnecting || !connectInput.trim()}
-                  className="min-h-[36px] px-3.5 py-1 rounded-full bg-[#25D366] hover:bg-[#1DAB61] text-[#042f1a] text-xs font-semibold flex items-center gap-1 transition-colors disabled:opacity-50 shrink-0 cursor-pointer"
+                  className="!h-9 bg-[#25D366] hover:bg-[#1DAB61] text-[#042f1a] shrink-0"
                 >
                   <Zap className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>{isConnecting ? "..." : "Connect"}</span>
-                </button>
+                </AdaptiveGlassButton>
               </form>
 
               {connectStatus && (
@@ -637,16 +650,17 @@ export function ConversationList({
               </p>
             </div>
             {notifPerm === "default" && (
-              <button
-                type="button"
+              <AdaptiveGlassButton
+                size="sm"
+                material="tinted"
                 onClick={async () => {
                   const p = await requestAndEnableDeviceNotifications();
                   setNotifPerm(p);
                 }}
-                className="min-h-[32px] px-3 py-1 rounded-full bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold shrink-0 cursor-pointer transition-colors"
+                className="bg-amber-600 hover:bg-amber-500 text-white shrink-0"
               >
                 Enable
-              </button>
+              </AdaptiveGlassButton>
             )}
           </div>
         )}
@@ -695,24 +709,26 @@ export function ConversationList({
                 : "Start a new direct chat or group to begin messaging."}
             </p>
             {searchQuery || activeFilter !== "all" ? (
-              <button
-                type="button"
+              <AdaptiveGlassButton
+                size="sm"
+                material="tinted"
                 onClick={() => {
                   setSearchQuery("");
                   setActiveFilter("all");
                 }}
-                className="mt-1 min-h-[36px] px-4 py-1.5 rounded-full bg-slate-200/80 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/15 text-slate-800 dark:text-slate-100 text-xs font-semibold transition-colors cursor-pointer"
+                className="mt-1"
               >
                 Clear filters
-              </button>
+              </AdaptiveGlassButton>
             ) : (
-              <button
-                type="button"
+              <AdaptiveGlassButton
+                size="sm"
+                material="tinted"
                 onClick={onOpenNewChatModal}
-                className="mt-1 min-h-[36px] px-4 py-1.5 rounded-full bg-[#25D366] hover:bg-[#1DAB61] text-[#042f1a] text-xs font-semibold transition-colors cursor-pointer"
+                className="mt-1 bg-[#25D366] hover:bg-[#1DAB61] text-[#042f1a]"
               >
                 Start a New Chat
-              </button>
+              </AdaptiveGlassButton>
             )}
           </div>
         ) : (
@@ -826,7 +842,7 @@ export function ConversationList({
                       {/* WhatsApp Green Unread Counter Badge */}
                       {isUnread && (
                         <span className="px-2 py-0.5 bg-[#25D366] text-[#042f1a] font-bold rounded-full text-[11px] min-w-[20px] text-center shrink-0 tabular-nums">
-                          {unreadCount}
+                          <AdaptiveGlassCounter value={unreadCount} follow />
                         </span>
                       )}
 
@@ -852,19 +868,18 @@ export function ConversationList({
         )}
       </div>
 
-      {/* WhatsApp-Style Long-Press Bottom Sheet / Context Menu */}
-      {selectedConvForMenu && (
-        <div
-          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex flex-col justify-end sm:justify-center sm:items-center p-0 sm:p-4 animate-in fade-in duration-200"
-          onClick={() => {
+      {/* LiquidGlass Long-Press / Context Options Dialog */}
+      <AdaptiveGlassDialog
+        open={Boolean(selectedConvForMenu)}
+        onOpenChange={(open) => {
+          if (!open) {
             setSelectedConvForMenu(null);
             setShowMuteChoices(false);
-          }}
-        >
-          <SurfaceCard
-            className="w-full sm:max-w-sm rounded-t-3xl rounded-b-none sm:rounded-[28px] overflow-hidden animate-in slide-in-from-bottom duration-200"
-            onClick={(e) => e.stopPropagation()}
-          >
+          }
+        }}
+      >
+        {selectedConvForMenu && (
+          <AdaptiveGlassDialogContent className="!p-0 overflow-hidden">
             {/* Header info */}
             <div className="p-4 border-b border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between">
               <div className="flex items-center gap-3 min-w-0">
@@ -876,9 +891,9 @@ export function ConversationList({
                   />
                 </div>
                 <div className="min-w-0">
-                  <h4 className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                  <AdaptiveGlassDialogTitle className="!text-sm truncate">
                     {getConversationDetails(selectedConvForMenu).title}
-                  </h4>
+                  </AdaptiveGlassDialogTitle>
                   <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
                     {selectedConvForMenu.isGroup
                       ? `${selectedConvForMenu.members.length} members`
@@ -888,22 +903,22 @@ export function ConversationList({
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
+              <AdaptiveGlassButton
+                size="sm"
+                material="tinted"
                 aria-label="Close chat options"
                 onClick={() => {
                   setSelectedConvForMenu(null);
                   setShowMuteChoices(false);
                 }}
-                className="macos-glass-pill size-9 flex items-center justify-center text-slate-500 hover:text-slate-800 dark:text-slate-300 dark:hover:text-white rounded-full transition-colors cursor-pointer"
+                className="size-9 !px-0 shrink-0"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
-              </button>
+              </AdaptiveGlassButton>
             </div>
 
             {/* Menu Options */}
             <div className="py-2 text-sm text-slate-700 dark:text-slate-200">
-              {/* Delete chat / Delete user */}
               <button
                 type="button"
                 onClick={() => {
@@ -916,7 +931,6 @@ export function ConversationList({
                 <span>Delete chat</span>
               </button>
 
-              {/* Pin / Unpin */}
               {(() => {
                 const menuMember = getMyMember(selectedConvForMenu);
                 const isMenuPinned = Boolean(menuMember?.isPinned);
@@ -968,7 +982,7 @@ export function ConversationList({
                     <button
                       type="button"
                       onClick={() => void persistPref({ isPinned: !isMenuPinned })}
-                      className="w-full px-5 py-3 flex items-center gap-3.5 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition cursor-pointer"
+                      className="w-full px-5 py-3 flex items-center gap-3.5 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition cursor-pointer"
                     >
                       {isMenuPinned ? (
                         <PinOff className="w-5 h-5 text-slate-400 shrink-0" />
@@ -978,12 +992,11 @@ export function ConversationList({
                       <span>{isMenuPinned ? "Unpin chat" : "Pin chat"}</span>
                     </button>
 
-                    {/* Mute / Unmute */}
                     {isMenuMuted ? (
                       <button
                         type="button"
                         onClick={() => void persistPref({ mutedUntil: null })}
-                        className="w-full px-5 py-3 flex items-center gap-3.5 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition cursor-pointer"
+                        className="w-full px-5 py-3 flex items-center gap-3.5 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition cursor-pointer"
                       >
                         <Bell className="w-5 h-5 text-[#25D366] shrink-0" />
                         <span>Unmute notifications</span>
@@ -993,51 +1006,50 @@ export function ConversationList({
                         <button
                           type="button"
                           onClick={() => setShowMuteChoices((v) => !v)}
-                          className="w-full px-5 py-3 flex items-center gap-3.5 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition cursor-pointer"
+                          className="w-full px-5 py-3 flex items-center gap-3.5 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition cursor-pointer"
                         >
                           <BellOff className="w-5 h-5 text-slate-400 shrink-0" />
                           <span>Mute notifications</span>
                         </button>
                         {showMuteChoices && (
-                          <div className="px-5 pb-2 flex items-center gap-2">
+                          <div className="px-5 pb-2.5 flex items-center gap-2">
                             {[
                               { label: "8 hours", ms: 8 * 60 * 60 * 1000 },
                               { label: "1 week", ms: 7 * 24 * 60 * 60 * 1000 },
                               { label: "Always", ms: 10 * 365 * 24 * 60 * 60 * 1000 },
                             ].map((opt) => (
-                              <button
+                              <AdaptiveGlassButton
                                 key={opt.label}
-                                type="button"
+                                size="sm"
+                                material="tinted"
                                 onClick={() =>
                                   void persistPref({
                                     mutedUntil: new Date(Date.now() + opt.ms).toISOString(),
                                   })
                                 }
-                                className="macos-glass-pill flex-1 py-1.5 px-2 rounded-full hover:text-[#15803d] dark:hover:text-[#25D366] text-xs font-semibold transition cursor-pointer"
+                                className="flex-1"
                               >
                                 {opt.label}
-                              </button>
+                              </AdaptiveGlassButton>
                             ))}
                           </div>
                         )}
                       </div>
                     )}
 
-                    {/* Mark as unread / read */}
                     <button
                       type="button"
                       onClick={() => void persistPref({ unreadMarked: !hasUnread })}
-                      className="w-full px-5 py-3 flex items-center gap-3.5 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition cursor-pointer"
+                      className="w-full px-5 py-3 flex items-center gap-3.5 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition cursor-pointer"
                     >
                       <Mail className="w-5 h-5 text-slate-400 shrink-0" />
                       <span>{hasUnread ? "Mark as read" : "Mark as unread"}</span>
                     </button>
 
-                    {/* Archive / Unarchive */}
                     <button
                       type="button"
                       onClick={() => void persistPref({ isArchived: !isMenuArchived })}
-                      className="w-full px-5 py-3 flex items-center gap-3.5 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition cursor-pointer"
+                      className="w-full px-5 py-3 flex items-center gap-3.5 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition cursor-pointer"
                     >
                       {isMenuArchived ? (
                         <ArchiveRestore className="w-5 h-5 text-slate-400 shrink-0" />
@@ -1050,65 +1062,44 @@ export function ConversationList({
                 );
               })()}
             </div>
-          </SurfaceCard>
-        </div>
-      )}
+          </AdaptiveGlassDialogContent>
+        )}
+      </AdaptiveGlassDialog>
 
-      {/* WhatsApp-Style Delete Confirmation Modal */}
-      {convToDelete && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="delete-conv-title"
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
-          onClick={() => {
-            if (!isDeleting) setConvToDelete(null);
-          }}
-        >
-          <SurfaceCard
-            className="w-full max-w-sm p-5 space-y-4 animate-in zoom-in-95 duration-150"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start gap-3.5">
-              <div className="size-10 rounded-full bg-rose-500/15 flex items-center justify-center shrink-0">
-                <Trash2 className="w-5 h-5 text-rose-500" aria-hidden="true" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <h3 id="delete-conv-title" className="text-base font-bold text-slate-900 dark:text-white text-balance">
-                  Delete this chat?
-                </h3>
-                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed mt-1">
-                  Messages and media with{" "}
-                  <span className="font-semibold text-slate-900 dark:text-white">
-                    {getConversationDetails(convToDelete).title}
-                  </span>{" "}
-                  will be permanently deleted.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-end gap-2.5 pt-2">
-              <button
-                type="button"
-                onClick={() => setConvToDelete(null)}
+      {/* Apple-Style LiquidGlass Delete Confirmation Alert */}
+      <AdaptiveGlassDialog
+        alert
+        open={Boolean(convToDelete)}
+        onOpenChange={(open) => {
+          if (!open && !isDeleting) setConvToDelete(null);
+        }}
+      >
+        {convToDelete && (
+          <AdaptiveGlassDialogContent>
+            <AdaptiveGlassDialogIcon className="bg-rose-500/12 text-rose-500">
+              <Trash2 className="w-5 h-5" />
+            </AdaptiveGlassDialogIcon>
+            <AdaptiveGlassDialogTitle>Delete this chat?</AdaptiveGlassDialogTitle>
+            <AdaptiveGlassDialogDescription>
+              Messages and media with{" "}
+              <span className="font-semibold text-neutral-900 dark:text-white">
+                {getConversationDetails(convToDelete).title}
+              </span>{" "}
+              will be permanently deleted.
+            </AdaptiveGlassDialogDescription>
+            <AdaptiveGlassDialogFooter>
+              <AdaptiveGlassDialogClose disabled={isDeleting}>Cancel</AdaptiveGlassDialogClose>
+              <AdaptiveGlassDialogClose
+                variant="destructive"
+                action={handleConfirmDelete}
                 disabled={isDeleting}
-                className="macos-glass-pill px-4 py-2 rounded-full text-xs font-semibold text-slate-700 dark:text-slate-200 transition cursor-pointer"
               >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmDelete}
-                disabled={isDeleting}
-                className="px-4 py-2 rounded-full text-xs font-semibold bg-rose-600 hover:bg-rose-500 active:scale-95 text-white shadow-md shadow-rose-600/30 transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>{isDeleting ? "Deleting..." : "Delete Chat"}</span>
-              </button>
-            </div>
-          </SurfaceCard>
-        </div>
-      )}
+                {isDeleting ? "Deleting..." : "Delete Chat"}
+              </AdaptiveGlassDialogClose>
+            </AdaptiveGlassDialogFooter>
+          </AdaptiveGlassDialogContent>
+        )}
+      </AdaptiveGlassDialog>
     </div>
   );
 }

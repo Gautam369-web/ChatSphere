@@ -1,15 +1,20 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { createPortal } from "react-dom";
 import { useSession } from "next-auth/react";
 import { formatLastSeen } from "@/lib/utils";
 import { useChatStore } from "@/store/useChatStore";
 import { useSocket } from "@/hooks/useSocket";
-import { SurfaceCard } from "@/components/ui/SurfaceCard";
 import {
   AdaptiveGlassButtonGroup,
   AdaptiveGlassButtonGroupItem,
+  AdaptiveGlassDialog,
+  AdaptiveGlassDialogClose,
+  AdaptiveGlassDialogContent,
+  AdaptiveGlassDialogDescription,
+  AdaptiveGlassDialogFooter,
+  AdaptiveGlassDialogIcon,
+  AdaptiveGlassDialogTitle,
   AdaptiveGlassMenu,
   AdaptiveGlassMenuContent,
   AdaptiveGlassMenuItem,
@@ -381,117 +386,71 @@ export function ChatHeader({
         </AdaptiveGlassMenu>
       </AdaptiveGlassButtonGroup>
 
-      {/* WhatsApp-Style Clear Chat For Everyone Confirmation Modal (Portaled to body) */}
-      {showClearModal &&
-        typeof document !== "undefined" &&
-        createPortal(
-          <div
-            className="fixed inset-0 z-[9999] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
-            onClick={() => {
-              if (!isClearing) setShowClearModal(false);
-            }}
-          >
-            <SurfaceCard
-              className="w-full max-w-sm p-5 space-y-4 animate-in zoom-in-95 duration-150"
-              onClick={(e) => e.stopPropagation()}
+      {/* Apple-Style LiquidGlass Clear Chat Confirmation Alert */}
+      <AdaptiveGlassDialog
+        alert
+        open={showClearModal}
+        onOpenChange={(open) => {
+          if (!open && !isClearing) setShowClearModal(false);
+        }}
+      >
+        <AdaptiveGlassDialogContent>
+          <AdaptiveGlassDialogIcon className="bg-amber-500/12 text-amber-500">
+            <Eraser className="w-5 h-5" />
+          </AdaptiveGlassDialogIcon>
+          <AdaptiveGlassDialogTitle>Clear chat for everyone?</AdaptiveGlassDialogTitle>
+          <AdaptiveGlassDialogDescription>
+            All messages and media with{" "}
+            <span className="font-semibold text-neutral-900 dark:text-white">
+              {title}
+            </span>{" "}
+            will be permanently deleted from both sides.
+          </AdaptiveGlassDialogDescription>
+          <AdaptiveGlassDialogFooter>
+            <AdaptiveGlassDialogClose disabled={isClearing}>Cancel</AdaptiveGlassDialogClose>
+            <AdaptiveGlassDialogClose
+              variant="destructive"
+              action={handleConfirmClearChat}
+              disabled={isClearing}
             >
-              <div className="flex items-start gap-3.5">
-                <div className="w-10 h-10 rounded-full bg-amber-500/15 flex items-center justify-center shrink-0">
-                  <Eraser className="w-5 h-5 text-amber-500" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                    Clear chat for everyone?
-                  </h3>
-                  <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed mt-1">
-                    All messages and media with{" "}
-                    <span className="font-semibold text-slate-900 dark:text-white">
-                      {title}
-                    </span>{" "}
-                    will be permanently deleted from both sides.
-                  </p>
-                </div>
-              </div>
+              {isClearing ? "Clearing..." : "Clear for Everyone"}
+            </AdaptiveGlassDialogClose>
+          </AdaptiveGlassDialogFooter>
+        </AdaptiveGlassDialogContent>
+      </AdaptiveGlassDialog>
 
-              <div className="flex items-center justify-end gap-2.5 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowClearModal(false)}
-                  disabled={isClearing}
-                  className="macos-glass-pill px-4 py-2 rounded-full text-xs font-semibold text-slate-700 dark:text-slate-200 transition cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={handleConfirmClearChat}
-                  disabled={isClearing}
-                  className="px-4 py-2 rounded-full text-xs font-semibold bg-rose-600 hover:bg-rose-500 active:scale-95 text-white shadow-md shadow-rose-600/30 transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                >
-                  <Eraser className="w-3.5 h-3.5" />
-                  <span>{isClearing ? "Clearing..." : "Clear for Everyone"}</span>
-                </button>
-              </div>
-            </SurfaceCard>
-          </div>,
-          document.body
-        )}
-
-      {/* WhatsApp-Style Delete Confirmation Modal (Portaled to body) */}
-      {showDeleteModal &&
-        typeof document !== "undefined" &&
-        createPortal(
-          <div
-            className="fixed inset-0 z-[9999] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
-            onClick={() => {
-              if (!isDeleting) setShowDeleteModal(false);
-            }}
-          >
-            <SurfaceCard
-              className="w-full max-w-sm p-5 space-y-4 animate-in zoom-in-95 duration-150"
-              onClick={(e) => e.stopPropagation()}
+      {/* Apple-Style LiquidGlass Delete Confirmation Alert */}
+      <AdaptiveGlassDialog
+        alert
+        open={showDeleteModal}
+        onOpenChange={(open) => {
+          if (!open && !isDeleting) setShowDeleteModal(false);
+        }}
+      >
+        <AdaptiveGlassDialogContent>
+          <AdaptiveGlassDialogIcon className="bg-rose-500/12 text-rose-500">
+            <Trash2 className="w-5 h-5" />
+          </AdaptiveGlassDialogIcon>
+          <AdaptiveGlassDialogTitle>Delete this chat?</AdaptiveGlassDialogTitle>
+          <AdaptiveGlassDialogDescription>
+            Messages and media with{" "}
+            <span className="font-semibold text-neutral-900 dark:text-white">
+              {title}
+            </span>{" "}
+            will be permanently deleted.
+          </AdaptiveGlassDialogDescription>
+          <AdaptiveGlassDialogFooter>
+            <AdaptiveGlassDialogClose disabled={isDeleting}>Cancel</AdaptiveGlassDialogClose>
+            <AdaptiveGlassDialogClose
+              variant="destructive"
+              action={handleConfirmDelete}
+              disabled={isDeleting}
             >
-              <div className="flex items-start gap-3.5">
-                <div className="w-10 h-10 rounded-full bg-rose-500/15 flex items-center justify-center shrink-0">
-                  <Trash2 className="w-5 h-5 text-rose-500" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                    Delete this chat?
-                  </h3>
-                  <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed mt-1">
-                    Messages and media with{" "}
-                    <span className="font-semibold text-slate-900 dark:text-white">
-                      {title}
-                    </span>{" "}
-                    will be permanently deleted.
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-end gap-2.5 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowDeleteModal(false)}
-                  disabled={isDeleting}
-                  className="macos-glass-pill px-4 py-2 rounded-full text-xs font-semibold text-slate-700 dark:text-slate-200 transition cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={handleConfirmDelete}
-                  disabled={isDeleting}
-                  className="px-4 py-2 rounded-full text-xs font-semibold bg-rose-600 hover:bg-rose-500 active:scale-95 text-white shadow-md shadow-rose-600/30 transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>{isDeleting ? "Deleting..." : "Delete Chat"}</span>
-                </button>
-              </div>
-            </SurfaceCard>
-          </div>,
-          document.body
-        )}
+              {isDeleting ? "Deleting..." : "Delete Chat"}
+            </AdaptiveGlassDialogClose>
+          </AdaptiveGlassDialogFooter>
+        </AdaptiveGlassDialogContent>
+      </AdaptiveGlassDialog>
     </header>
     {isSearchOpen && onSearchQueryChange && (
       <div className="px-3 sm:px-4 py-2 border-b border-slate-200 dark:border-slate-800/60 bg-slate-50/95 dark:bg-slate-900/95 flex items-center gap-2 shrink-0">

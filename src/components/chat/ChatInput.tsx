@@ -6,6 +6,7 @@ import { MessageItem } from "@/types";
 import { syncTextareaHeight, createTypingEmitter, downsampleWaveform } from "@/lib/utils";
 import { AttachmentMenu } from "./AttachmentMenu";
 import { AttachmentTray } from "./AttachmentTray";
+import { AdaptiveGlassButton } from "@/components/ui/AdaptiveGlass";
 import {
   ExtractResult,
   PreparedAttachment,
@@ -488,19 +489,22 @@ export function ChatInput({
           </div>
 
           <div className="flex items-center gap-2">
-            <button
+            <AdaptiveGlassButton
+              size="sm"
+              material="tinted"
               onClick={() => stopVoiceRecording(false)}
-              className="px-3 py-1.5 rounded-xl text-xs text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer"
             >
               Cancel
-            </button>
-            <button
+            </AdaptiveGlassButton>
+            <AdaptiveGlassButton
+              size="sm"
+              material="tinted"
               onClick={() => stopVoiceRecording(true)}
-              className="px-4 py-1.5 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white shadow-md shadow-rose-600/30 flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="bg-rose-600 hover:bg-rose-500 text-white"
             >
               <Send className="w-3.5 h-3.5" />
               <span>Send Voice</span>
-            </button>
+            </AdaptiveGlassButton>
           </div>
         </div>
       ) : (
@@ -535,8 +539,9 @@ export function ChatInput({
 
           {/* Send or Voice Record Button */}
           {content.trim() || stagedAttachments.length > 0 ? (
-            <button
-              type="button"
+            <AdaptiveGlassButton
+              size="sm"
+              material="tinted"
               aria-label="Send message"
               onMouseDown={(e) => e.preventDefault()}
               onTouchStart={() => {
@@ -547,21 +552,22 @@ export function ChatInput({
                 handleSend();
               }}
               title="Send Message"
-              className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-full bg-[#25D366] hover:bg-[#1DAB61] text-[#042f1a] shadow-xs active:scale-95 transition-transform cursor-pointer shrink-0"
+              className="!h-[38px] !w-[38px] !px-0 bg-[#25D366] hover:bg-[#1DAB61] text-[#042f1a] shrink-0"
             >
               <Send className="w-4 h-4" aria-hidden="true" />
-            </button>
+            </AdaptiveGlassButton>
           ) : (
-            <button
-              type="button"
+            <AdaptiveGlassButton
+              size="sm"
+              material="tinted"
               aria-label="Record voice note"
               onMouseDown={(e) => e.preventDefault()}
               onClick={startVoiceRecording}
               title="Record Voice Note"
-              className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-full text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/80 active:scale-95 transition-colors cursor-pointer shrink-0"
+              className="!h-[38px] !w-[38px] !px-0 shrink-0"
             >
               <Mic className="w-4 h-4" aria-hidden="true" />
-            </button>
+            </AdaptiveGlassButton>
           )}
         </div>
       )}

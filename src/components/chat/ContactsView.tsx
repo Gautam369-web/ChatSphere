@@ -5,7 +5,19 @@ import { UserSummary } from "@/types";
 import { useChatStore } from "@/store/useChatStore";
 import { ContactsSkeleton } from "@/components/ui/Skeleton";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
-import { AdaptiveGlassTabs } from "@/components/ui/AdaptiveGlass";
+import {
+  AdaptiveGlassButton,
+  AdaptiveGlassButtonGroup,
+  AdaptiveGlassButtonGroupItem,
+  AdaptiveGlassDialog,
+  AdaptiveGlassDialogClose,
+  AdaptiveGlassDialogContent,
+  AdaptiveGlassDialogDescription,
+  AdaptiveGlassDialogFooter,
+  AdaptiveGlassDialogIcon,
+  AdaptiveGlassDialogTitle,
+  AdaptiveGlassTabs,
+} from "@/components/ui/AdaptiveGlass";
 import {
   Users,
   UserPlus,
@@ -137,14 +149,15 @@ export function ContactsView({ onStartChat }: ContactsViewProps) {
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Manage friends, requests, and direct connections</p>
         </div>
 
-        <button
-          type="button"
+        <AdaptiveGlassButton
+          size="md"
+          material="tinted"
           onClick={() => setShowAddModal(true)}
-          className="px-4 py-2.5 rounded-full font-medium text-xs text-white bg-[#0a6cff] hover:bg-[#0058d6] shadow-md shadow-[#0a6cff]/25 flex items-center gap-2 transition self-start cursor-pointer"
+          className="bg-[#0a6cff] hover:bg-[#0058d6] text-white self-start"
         >
           <UserPlus className="w-4 h-4" />
           <span>Add Contact</span>
-        </button>
+        </AdaptiveGlassButton>
       </div>
 
       {/* Tabs */}
@@ -219,24 +232,24 @@ export function ContactsView({ onStartChat }: ContactsViewProps) {
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <button
-                        type="button"
+                    <AdaptiveGlassButtonGroup size="sm" material="tinted" aria-label={`Actions for ${u.name || u.username}`} className="shrink-0">
+                      <AdaptiveGlassButtonGroupItem
+                        reveal="Chat"
                         onClick={() => onStartChat(u.id)}
-                        className="macos-glass-pill p-2 rounded-full text-[#0a6cff] dark:text-[#5aa9ff] hover:bg-[#0a6cff] hover:text-white transition cursor-pointer"
+                        aria-label="Open Chat"
                         title="Open Chat"
                       >
-                        <MessageSquare className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
+                        <MessageSquare className="w-4 h-4 text-[#0a6cff]" aria-hidden="true" />
+                      </AdaptiveGlassButtonGroupItem>
+                      <AdaptiveGlassButtonGroupItem
+                        reveal="Remove"
                         onClick={() => setContactToDelete(c)}
-                        className="macos-glass-pill p-2 rounded-full text-rose-500 dark:text-rose-400 hover:bg-rose-600 hover:text-white transition cursor-pointer"
+                        aria-label="Delete Contact"
                         title="Delete Contact"
                       >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
+                        <Trash2 className="w-4 h-4 text-rose-500" aria-hidden="true" />
+                      </AdaptiveGlassButtonGroupItem>
+                    </AdaptiveGlassButtonGroup>
                   </SurfaceCard>
                 );
               })
@@ -274,22 +287,25 @@ export function ContactsView({ onStartChat }: ContactsViewProps) {
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
+                  <AdaptiveGlassButton
+                    size="sm"
+                    material="tinted"
                     onClick={() => handleRequestAction(req.id, "ACCEPT")}
-                    className="px-3.5 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1 transition cursor-pointer"
+                    className="bg-emerald-600 hover:bg-emerald-500 text-white"
                   >
                     <Check className="w-3.5 h-3.5" />
                     <span>Accept</span>
-                  </button>
-                  <button
-                    type="button"
+                  </AdaptiveGlassButton>
+                  <AdaptiveGlassButton
+                    size="sm"
+                    material="tinted"
                     onClick={() => handleRequestAction(req.id, "DECLINE")}
-                    className="macos-glass-pill p-1.5 rounded-full text-slate-500 dark:text-slate-300 hover:text-rose-500 transition cursor-pointer"
+                    aria-label="Decline request"
                     title="Decline"
+                    className="!w-8 !px-0 text-rose-500"
                   >
                     <X className="w-4 h-4" />
-                  </button>
+                  </AdaptiveGlassButton>
                 </div>
               </SurfaceCard>
             ))
@@ -334,111 +350,90 @@ export function ContactsView({ onStartChat }: ContactsViewProps) {
         </div>
       )}
 
-      {/* Add Contact Modal */}
-      {showAddModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-sm"
-          onClick={() => setShowAddModal(false)}
-        >
-          <SurfaceCard
-            className="w-full max-w-sm p-6 animate-in zoom-in-95 duration-150"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="font-bold text-slate-900 dark:text-white text-base">Add Friend by Username</h3>
-              <button
-                type="button"
-                onClick={() => setShowAddModal(false)}
-                className="macos-glass-pill p-1.5 rounded-full text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
+      {/* Add Contact Dialog */}
+      <AdaptiveGlassDialog open={showAddModal} onOpenChange={setShowAddModal}>
+        <AdaptiveGlassDialogContent>
+          <div className="flex items-center justify-between gap-2">
+            <AdaptiveGlassDialogTitle>Add Friend by Username</AdaptiveGlassDialogTitle>
+            <AdaptiveGlassButton
+              size="sm"
+              material="tinted"
+              onClick={() => setShowAddModal(false)}
+              aria-label="Close add contact modal"
+              className="size-8 !px-0"
+            >
+              <X className="w-4 h-4" />
+            </AdaptiveGlassButton>
+          </div>
+
+          {addStatus && (
+            <p className="text-xs text-[#0b3fb8] dark:text-[#5aa9ff] bg-[#0a6cff]/10 p-2.5 rounded-2xl border border-[#0a6cff]/20">
+              {addStatus}
+            </p>
+          )}
+
+          <form onSubmit={handleSendRequest} className="space-y-3">
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase mb-1">
+                Username
+              </label>
+              <input
+                type="text"
+                value={newUsername}
+                onChange={(e) => setNewUsername(e.target.value)}
+                placeholder="e.g. bob, charlie"
+                required
+                autoFocus
+                className="w-full bg-white/75 dark:bg-white/[0.06] border border-black/[0.09] dark:border-white/[0.12] rounded-2xl py-2.5 px-3.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#3291FF]"
+              />
             </div>
 
-            {addStatus && (
-              <p className="text-xs text-[#0b3fb8] dark:text-[#5aa9ff] mb-3 bg-[#0a6cff]/10 p-2.5 rounded-2xl border border-[#0a6cff]/20">
-                {addStatus}
-              </p>
-            )}
+            <AdaptiveGlassButton
+              type="submit"
+              size="lg"
+              material="tinted"
+              className="w-full bg-[#0a6cff] hover:bg-[#0058d6] text-white"
+            >
+              Send Request
+            </AdaptiveGlassButton>
+          </form>
+        </AdaptiveGlassDialogContent>
+      </AdaptiveGlassDialog>
 
-            <form onSubmit={handleSendRequest} className="space-y-3">
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase mb-1">
-                  Username
-                </label>
-                <input
-                  type="text"
-                  value={newUsername}
-                  onChange={(e) => setNewUsername(e.target.value)}
-                  placeholder="e.g. bob, charlie"
-                  required
-                  className="w-full bg-white/75 dark:bg-white/[0.06] border border-black/[0.09] dark:border-white/[0.12] rounded-2xl py-2.5 px-3.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#3291FF]"
-                />
-              </div>
-
-              <button
-                type="submit"
-                className="w-full py-2.5 rounded-full font-semibold text-xs text-white bg-[#0a6cff] hover:bg-[#0058d6] transition cursor-pointer"
-              >
-                Send Request
-              </button>
-            </form>
-          </SurfaceCard>
-        </div>
-      )}
-
-      {/* WhatsApp-Style Delete Contact Confirmation Modal */}
-      {contactToDelete && (
-        <div
-          className="fixed inset-0 z-[9999] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
-          onClick={() => {
-            if (!isDeletingContact) setContactToDelete(null);
-          }}
-        >
-          <SurfaceCard
-            className="w-full max-w-sm p-5 space-y-4 animate-in zoom-in-95 duration-150"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start gap-3.5">
-              <div className="w-10 h-10 rounded-full bg-rose-500/15 flex items-center justify-center shrink-0">
-                <Trash2 className="w-5 h-5 text-rose-500" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                  Remove contact?
-                </h3>
-                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed mt-1">
-                  Are you sure you want to remove{" "}
-                  <span className="font-semibold text-slate-900 dark:text-white">
-                    {contactToDelete.user?.name || contactToDelete.user?.username}
-                  </span>{" "}
-                  from your contacts? You can add them back anytime.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-end gap-2.5 pt-2">
-              <button
-                type="button"
-                onClick={() => setContactToDelete(null)}
+      {/* Apple-Style Remove Contact Confirmation Alert */}
+      <AdaptiveGlassDialog
+        alert
+        open={Boolean(contactToDelete)}
+        onOpenChange={(open) => {
+          if (!open && !isDeletingContact) setContactToDelete(null);
+        }}
+      >
+        {contactToDelete && (
+          <AdaptiveGlassDialogContent>
+            <AdaptiveGlassDialogIcon className="bg-rose-500/12 text-rose-500">
+              <Trash2 className="w-5 h-5" />
+            </AdaptiveGlassDialogIcon>
+            <AdaptiveGlassDialogTitle>Remove contact?</AdaptiveGlassDialogTitle>
+            <AdaptiveGlassDialogDescription>
+              Are you sure you want to remove{" "}
+              <span className="font-semibold text-neutral-900 dark:text-white">
+                {contactToDelete.user?.name || contactToDelete.user?.username}
+              </span>{" "}
+              from your contacts? You can add them back anytime.
+            </AdaptiveGlassDialogDescription>
+            <AdaptiveGlassDialogFooter>
+              <AdaptiveGlassDialogClose disabled={isDeletingContact}>Cancel</AdaptiveGlassDialogClose>
+              <AdaptiveGlassDialogClose
+                variant="destructive"
+                action={handleDeleteContact}
                 disabled={isDeletingContact}
-                className="macos-glass-pill px-4 py-2 rounded-full text-xs font-semibold text-slate-700 dark:text-slate-200 transition cursor-pointer"
               >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleDeleteContact}
-                disabled={isDeletingContact}
-                className="px-4 py-2 rounded-full text-xs font-semibold bg-rose-600 hover:bg-rose-500 active:scale-95 text-white shadow-md shadow-rose-600/30 transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>{isDeletingContact ? "Removing..." : "Remove Contact"}</span>
-              </button>
-            </div>
-          </SurfaceCard>
-        </div>
-      )}
+                {isDeletingContact ? "Removing..." : "Remove Contact"}
+              </AdaptiveGlassDialogClose>
+            </AdaptiveGlassDialogFooter>
+          </AdaptiveGlassDialogContent>
+        )}
+      </AdaptiveGlassDialog>
     </div>
   );
 }

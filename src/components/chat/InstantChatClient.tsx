@@ -17,6 +17,7 @@ import { MediaLightbox } from "./MediaLightbox";
 import { TypingIndicatorBubble } from "./TypingIndicatorBubble";
 import { InstallAppPrompt } from "@/components/ui/InstallAppPrompt";
 import {
+  AdaptiveGlassButton,
   AdaptiveGlassButtonGroup,
   AdaptiveGlassButtonGroupItem,
   AdaptiveGlassCard,
@@ -745,13 +746,14 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
                 <span className="leading-relaxed">{errorMsg}</span>
               </div>
               {notFoundRoomId && (
-                <button
-                  type="button"
+                <AdaptiveGlassButton
+                  size="md"
+                  material="tinted"
                   onClick={() => handleCreateRoom(undefined, notFoundRoomId)}
-                  className="w-full min-h-[40px] py-2 px-3 rounded-xl bg-[#0a6cff] hover:bg-[#0058d6] text-white font-semibold transition-colors cursor-pointer"
+                  className="w-full bg-[#0a6cff] hover:bg-[#0058d6] text-white"
                 >
-                  Create & Open Room &ldquo;{notFoundRoomId}&rdquo; as Admin
-                </button>
+                  Create &amp; Open Room &ldquo;{notFoundRoomId}&rdquo; as Admin
+                </AdaptiveGlassButton>
               )}
             </div>
           )}
@@ -811,23 +813,26 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
               </div>
 
               <div className="space-y-2 pt-1">
-                <button
+                <AdaptiveGlassButton
                   type="submit"
+                  size="lg"
+                  material="tinted"
                   disabled={isJoining || !isConnected || !joinCode.trim() || !displayName.trim()}
-                  className="w-full min-h-[44px] py-3 px-4 rounded-2xl font-semibold text-sm text-white bg-[#0a6cff] hover:bg-[#0058d6] shadow-lg shadow-[#0a6cff]/25 transition-colors flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+                  className="w-full bg-[#0a6cff] hover:bg-[#0058d6] text-white"
                 >
                   <MessageSquare className="w-4 h-4 shrink-0" />
                   <span>{isJoining ? "Joining Room..." : "Start Chatting Now"}</span>
-                </button>
+                </AdaptiveGlassButton>
                 {joinCode.trim() && !displayName.trim() && (
-                  <button
-                    type="button"
+                  <AdaptiveGlassButton
+                    size="md"
+                    material="tinted"
                     onClick={() => handleJoinRoom(undefined, true)}
                     disabled={isJoining || !isConnected}
-                    className="macos-glass-pill w-full min-h-[40px] py-2 px-4 rounded-2xl font-medium text-xs text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white transition-colors cursor-pointer"
+                    className="w-full"
                   >
                     Continue quickly as Guest
-                  </button>
+                  </AdaptiveGlassButton>
                 )}
               </div>
             </form>
@@ -868,14 +873,16 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
                 </div>
               </div>
 
-              <button
+              <AdaptiveGlassButton
                 type="submit"
+                size="lg"
+                material="tinted"
                 disabled={isJoining || !isConnected || !displayName.trim()}
-                className="w-full min-h-[44px] py-3 px-4 rounded-2xl font-semibold text-sm text-white bg-[#0a6cff] hover:bg-[#0058d6] shadow-lg shadow-[#0a6cff]/25 transition-colors flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+                className="w-full bg-[#0a6cff] hover:bg-[#0058d6] text-white"
               >
                 <Plus className="w-4 h-4 shrink-0" />
                 <span>{isJoining ? "Creating Room..." : "Create Instant Chat ID"}</span>
-              </button>
+              </AdaptiveGlassButton>
             </form>
           )}
 
@@ -927,15 +934,16 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
       {/* Sticky WhatsApp-Style Header */}
       <header className="h-15 sm:h-16 px-2.5 sm:px-4 glass-panel border-b border-black/[0.06] dark:border-white/[0.07] flex items-center justify-between gap-1.5 z-30 shrink-0">
         <div className="flex items-center gap-2 min-w-0 flex-1">
-          <button
-            type="button"
+          <AdaptiveGlassButton
+            size="sm"
+            material="tinted"
             onClick={handleLeaveRoom}
             aria-label="Leave room"
-            className="macos-glass-pill size-10 flex items-center justify-center rounded-full text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white transition-colors cursor-pointer shrink-0"
+            className="size-10 !px-0 shrink-0"
             title="Leave room"
           >
             <ArrowLeft className="w-5 h-5" aria-hidden="true" />
-          </button>
+          </AdaptiveGlassButton>
 
           <button
             type="button"
@@ -1106,22 +1114,24 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
               </div>
 
               <div className="flex items-center justify-center gap-2 pt-0.5">
-                <button
-                  type="button"
+                <AdaptiveGlassButton
+                  size="md"
+                  material="tinted"
                   onClick={handleCopyId}
-                  className="flex-1 min-h-[40px] px-3 py-2 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-sm"
+                  className="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white"
                 >
                   {copiedId ? <Check className="w-3.5 h-3.5 shrink-0" /> : <Copy className="w-3.5 h-3.5 shrink-0" />}
                   <span>{copiedId ? "Copied!" : "Copy ID"}</span>
-                </button>
-                <button
-                  type="button"
+                </AdaptiveGlassButton>
+                <AdaptiveGlassButton
+                  size="md"
+                  material="tinted"
                   onClick={handleCopyLink}
-                  className="macos-glass-pill flex-1 min-h-[40px] px-3 py-2 rounded-full text-slate-800 dark:text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                  className="flex-1"
                 >
                   {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" /> : <Share2 className="w-3.5 h-3.5 shrink-0" />}
                   <span>{copiedLink ? "Copied!" : "Copy Link"}</span>
-                </button>
+                </AdaptiveGlassButton>
               </div>
 
               <p className="text-[11px] text-slate-400 dark:text-slate-500">
@@ -1384,21 +1394,22 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
               <span>Recording... {recordingSeconds}s</span>
             </div>
             <div className="flex items-center gap-2">
-              <button
-                type="button"
+              <AdaptiveGlassButton
+                size="sm"
+                material="tinted"
                 onClick={() => stopVoiceRecording(false)}
-                className="px-3 py-1.5 rounded-xl text-xs text-slate-500 hover:text-slate-900 dark:hover:text-white cursor-pointer"
               >
                 Cancel
-              </button>
-              <button
-                type="button"
+              </AdaptiveGlassButton>
+              <AdaptiveGlassButton
+                size="sm"
+                material="tinted"
                 onClick={() => stopVoiceRecording(true)}
-                className="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-rose-600 text-white flex items-center gap-1.5 cursor-pointer"
+                className="bg-rose-600 hover:bg-rose-500 text-white"
               >
                 <Send className="w-3.5 h-3.5" />
                 <span>Send</span>
-              </button>
+              </AdaptiveGlassButton>
             </div>
           </div>
         ) : (
@@ -1431,24 +1442,27 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
             />
 
             {text.trim() || stagedAttachments.length > 0 ? (
-              <button
+              <AdaptiveGlassButton
                 type="submit"
+                size="sm"
+                material="tinted"
                 onMouseDown={(e) => e.preventDefault()}
                 onTouchStart={() => instantTextareaRef.current?.focus()}
-                className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-full bg-emerald-600 hover:bg-emerald-500 text-white shadow-md transition-transform active:scale-95 cursor-pointer shrink-0"
+                className="!h-[38px] !w-[38px] !px-0 bg-emerald-600 hover:bg-emerald-500 text-white shrink-0"
                 title="Send"
               >
                 <Send className="w-4 h-4" />
-              </button>
+              </AdaptiveGlassButton>
             ) : (
-              <button
-                type="button"
+              <AdaptiveGlassButton
+                size="sm"
+                material="tinted"
                 onClick={startVoiceRecording}
-                className="macos-glass-pill min-h-[38px] min-w-[38px] flex items-center justify-center rounded-full text-slate-600 dark:text-slate-300 hover:text-emerald-500 transition-colors cursor-pointer shrink-0"
+                className="!h-[38px] !w-[38px] !px-0 shrink-0"
                 title="Record Voice Note"
               >
                 <Mic className="w-4 h-4" />
-              </button>
+              </AdaptiveGlassButton>
             )}
           </form>
         )}

@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { Download, Share, MoreVertical, X } from "lucide-react";
 import { useInstallPrompt } from "@/hooks/useInstallPrompt";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
+import { AdaptiveGlassButton } from "@/components/ui/AdaptiveGlass";
 
 interface InstallAppPromptProps {
   dismissKey?: string;
@@ -59,13 +60,14 @@ export function InstallAppPrompt({
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
-          <button
-            type="button"
+          <AdaptiveGlassButton
+            size="sm"
+            material="tinted"
             onClick={handleInstallClick}
-            className="min-h-[34px] px-3.5 py-1 rounded-full bg-[#0a6cff] hover:bg-[#005ae0] text-white text-xs font-semibold transition-colors cursor-pointer"
+            className="bg-[#0a6cff] hover:bg-[#005ae0] text-white"
           >
             Install
-          </button>
+          </AdaptiveGlassButton>
           {!alwaysShow && (
             <button
               type="button"

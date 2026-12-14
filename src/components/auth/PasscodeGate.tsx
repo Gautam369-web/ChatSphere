@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback, useRef } from "react";
 import { Lock, ShieldAlert, Eye, EyeOff, Delete, LogOut, ArrowRight } from "lucide-react";
 import { ChatLayout } from "@/components/chat/ChatLayout";
 import { PASSCODE_UNLOCK_PREFIX, fastLogout } from "@/lib/logout";
-import { AdaptiveGlassCard } from "@/components/ui/AdaptiveGlass";
+import { AdaptiveGlassButton, AdaptiveGlassCard } from "@/components/ui/AdaptiveGlass";
 import { UserSummary } from "@/types";
 
 interface PasscodeGateProps {
@@ -297,7 +297,7 @@ export function PasscodeGate({ initialUser, hasPasscode }: PasscodeGateProps) {
                   type="button"
                   disabled={isSubmitting}
                   onClick={() => handleKeyPress(key)}
-                  className={`min-h-[50px] rounded-2xl font-semibold text-base transition active:scale-95 flex items-center justify-center cursor-pointer disabled:opacity-50 ${
+                  className={`min-h-[50px] rounded-2xl font-semibold text-base glass-spring-press flex items-center justify-center cursor-pointer disabled:opacity-50 ${
                     key === "C" || key === "DEL"
                       ? "bg-slate-100/80 dark:bg-white/[0.06] text-slate-600 dark:text-slate-300 text-xs hover:bg-slate-200/80 dark:hover:bg-white/10"
                       : "macos-glass-pill text-slate-900 dark:text-white"
@@ -355,14 +355,16 @@ export function PasscodeGate({ initialUser, hasPasscode }: PasscodeGateProps) {
               />
             </div>
 
-            <button
+            <AdaptiveGlassButton
               type="submit"
+              size="lg"
+              material="tinted"
               disabled={isSubmitting}
-              className="w-full min-h-[46px] rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] text-slate-950 font-bold text-sm shadow-md transition active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+              className="w-full bg-[#25D366] hover:bg-[#1ebe5d] text-slate-950 font-bold"
             >
               <span>{isSubmitting ? "Saving Passcode..." : "Save & Open Chats"}</span>
               {!isSubmitting && <ArrowRight className="w-4 h-4" />}
-            </button>
+            </AdaptiveGlassButton>
           </form>
         )}
 

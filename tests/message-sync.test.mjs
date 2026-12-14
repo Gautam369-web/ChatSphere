@@ -346,26 +346,27 @@ test("resolveAdaptiveGlassProfile adapts glass tier cleanly for RAM, battery, mo
     {
       tier: "full",
       enableWebGL: true,
+      enableWebGLControls: true,
       enableLiveBackdrop: true,
       blurPx: 14,
       reason: "desktop-webgl",
     }
   );
 
-  // Mobile/touch device with healthy specs stays in lightweight frosted tier without WebGL
-  assert.equal(
-    resolveAdaptiveGlassProfile({
-      isDesktopWide: false,
-      hasFinePointer: false,
-      deviceMemoryGb: 6,
-      hardwareConcurrency: 6,
-      batteryLevel: 0.75,
-      batteryCharging: false,
-    }).tier,
-    "frosted"
-  );
+  // Mobile/touch device with healthy specs uses lightweight WebGL controls while keeping card snapshots off
+  const mobileProfile = resolveAdaptiveGlassProfile({
+    isDesktopWide: false,
+    hasFinePointer: false,
+    deviceMemoryGb: 6,
+    hardwareConcurrency: 6,
+    batteryLevel: 0.75,
+    batteryCharging: false,
+  });
+  assert.equal(mobileProfile.tier, "frosted");
+  assert.equal(mobileProfile.enableWebGL, false);
+  assert.equal(mobileProfile.enableWebGLControls, true);
 
-  // Low-RAM phone (<= 3GB) drops to zero-blur light tier for 60 FPS smoothness
+  // Low-RAM phone (<= 3GB) drops to zero-blur light tier with WebGL controls disabled
   assert.deepEqual(
     resolveAdaptiveGlassProfile({
       isDesktopWide: false,
@@ -378,6 +379,7 @@ test("resolveAdaptiveGlassProfile adapts glass tier cleanly for RAM, battery, mo
     {
       tier: "light",
       enableWebGL: false,
+      enableWebGLControls: false,
       enableLiveBackdrop: false,
       blurPx: 0,
       reason: "low-memory",

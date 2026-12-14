@@ -19,7 +19,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { GoogleButton } from "@/components/auth/GoogleButton";
-import { AdaptiveGlassCard } from "@/components/ui/AdaptiveGlass";
+import { AdaptiveGlassButton, AdaptiveGlassCard } from "@/components/ui/AdaptiveGlass";
 import { clearPasscodeSessionLock } from "@/lib/logout";
 
 export default function RegisterPage() {
@@ -390,20 +390,22 @@ export default function RegisterPage() {
                     </p>
                   </div>
 
-                  <button
+                  <AdaptiveGlassButton
                     type="submit"
+                    size="lg"
+                    material="tinted"
                     disabled={isLoading}
-                    className="w-full min-h-[44px] mt-2 py-2.5 px-4 rounded-xl font-semibold text-sm text-white bg-[#0a6cff] hover:bg-[#0058d6] shadow-sm active:scale-[0.99] transition-colors flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+                    className="w-full mt-2 bg-[#0a6cff] hover:bg-[#0058d6] text-white"
                   >
                     {isLoading ? (
                       <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                     ) : (
                       <>
-                        <span>Continue & Send Code</span>
+                        <span>Continue &amp; Send Code</span>
                         <ArrowRight className="w-4 h-4" />
                       </>
                     )}
-                  </button>
+                  </AdaptiveGlassButton>
                 </form>
               </motion.div>
             ) : (
@@ -434,20 +436,22 @@ export default function RegisterPage() {
                     </div>
                   </div>
 
-                  <button
+                  <AdaptiveGlassButton
                     type="submit"
+                    size="lg"
+                    material="tinted"
                     disabled={isVerifying || otp.length !== 6}
-                    className="w-full min-h-[44px] py-2.5 px-4 rounded-xl font-semibold text-sm text-white bg-[#0a6cff] hover:bg-[#0058d6] shadow-sm active:scale-[0.99] transition-colors flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+                    className="w-full bg-[#0a6cff] hover:bg-[#0058d6] text-white"
                   >
                     {isVerifying ? (
                       <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                     ) : (
                       <>
-                        <span>Verify & Launch ChatSphere</span>
+                        <span>Verify &amp; Launch ChatSphere</span>
                         <CheckCircle className="w-4 h-4" />
                       </>
                     )}
-                  </button>
+                  </AdaptiveGlassButton>
 
                   <div className="flex items-center justify-between pt-2">
                     <button

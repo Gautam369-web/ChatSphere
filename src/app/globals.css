@@ -283,6 +283,14 @@ textarea {
   box-shadow: none;
 }
 
+/* Unified LiquidGlass-matched CSS spring utilities for ultra-low-spec light tier */
+.glass-spring-press {
+  transition: transform 220ms cubic-bezier(0.22, 1.25, 0.36, 1), filter 160ms ease-out;
+}
+.glass-spring-press:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
 /* Automatic battery & low-memory mobile protection: drops heavy backdrop-blur compositor passes */
 html[data-glass-tier="light"] .glass-panel,
 html[data-glass-tier="light"] .glass-dropdown,

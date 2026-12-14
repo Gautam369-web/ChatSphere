@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { AdminSkeleton } from "@/components/ui/Skeleton";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
-import { AdaptiveGlassTabs } from "@/components/ui/AdaptiveGlass";
+import { AdaptiveGlassButton, AdaptiveGlassTabs } from "@/components/ui/AdaptiveGlass";
 
 export function AdminView() {
   const [stats, setStats] = useState<any>(null);
@@ -264,20 +264,21 @@ export function AdminView() {
 
                 {rep.status === "PENDING" && (
                   <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      type="button"
+                    <AdaptiveGlassButton
+                      size="sm"
+                      material="tinted"
                       onClick={() => handleReportAction(rep.id, "RESOLVED")}
-                      className="px-3.5 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white font-semibold transition cursor-pointer"
+                      className="bg-emerald-600 hover:bg-emerald-500 text-white"
                     >
                       Resolve
-                    </button>
-                    <button
-                      type="button"
+                    </AdaptiveGlassButton>
+                    <AdaptiveGlassButton
+                      size="sm"
+                      material="tinted"
                       onClick={() => handleReportAction(rep.id, "DISMISSED")}
-                      className="macos-glass-pill px-3.5 py-1.5 rounded-full text-slate-700 dark:text-slate-200 transition cursor-pointer"
                     >
                       Dismiss
-                    </button>
+                    </AdaptiveGlassButton>
                   </div>
                 )}
               </SurfaceCard>

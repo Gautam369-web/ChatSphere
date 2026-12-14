@@ -18,7 +18,11 @@ import {
 } from "lucide-react";
 import { GoogleButton } from "@/components/auth/GoogleButton";
 import { InstallAppPrompt } from "@/components/ui/InstallAppPrompt";
-import { AdaptiveGlassCard, AdaptiveGlassCheckbox } from "@/components/ui/AdaptiveGlass";
+import {
+  AdaptiveGlassButton,
+  AdaptiveGlassCard,
+  AdaptiveGlassCheckbox,
+} from "@/components/ui/AdaptiveGlass";
 import { clearPasscodeSessionLock } from "@/lib/logout";
 
 export default function LoginPage() {
@@ -281,10 +285,12 @@ export default function LoginPage() {
                   />
                 </div>
 
-                <button
+                <AdaptiveGlassButton
                   type="submit"
+                  size="lg"
+                  material="tinted"
                   disabled={isLoading}
-                  className="w-full min-h-[44px] mt-1 py-3 px-4 rounded-full font-semibold text-sm text-white bg-[#0a6cff] hover:bg-[#005ae0] shadow-sm active:scale-[0.99] transition-all flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+                  className="w-full mt-1 bg-[#0a6cff] hover:bg-[#005ae0] text-white"
                 >
                   {isLoading ? (
                     <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -294,7 +300,7 @@ export default function LoginPage() {
                       <ArrowRight className="w-4 h-4" />
                     </>
                   )}
-                </button>
+                </AdaptiveGlassButton>
               </motion.form>
             ) : (
               <motion.form
@@ -328,20 +334,22 @@ export default function LoginPage() {
                   </div>
                 </div>
 
-                <button
+                <AdaptiveGlassButton
                   type="submit"
+                  size="lg"
+                  material="tinted"
                   disabled={isVerifyingOtp || otp.length !== 6}
-                  className="w-full min-h-[44px] py-2.5 px-4 rounded-full font-semibold text-sm text-white bg-[#0a6cff] hover:bg-[#005ae0] shadow-sm active:scale-[0.99] transition-colors flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+                  className="w-full bg-[#0a6cff] hover:bg-[#005ae0] text-white"
                 >
                   {isVerifyingOtp ? (
                     <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                   ) : (
                     <>
-                      <span>Verify & Sign In</span>
+                      <span>Verify &amp; Sign In</span>
                       <CheckCircle className="w-4 h-4" />
                     </>
                   )}
-                </button>
+                </AdaptiveGlassButton>
 
                 <div className="flex items-center justify-between pt-1">
                   <button
@@ -380,13 +388,13 @@ export default function LoginPage() {
             <div className="grid grid-cols-2 gap-2 pt-0.5">
               <Link
                 href="/instant"
-                className="macos-glass-pill py-2 px-3 rounded-full text-xs font-semibold text-center text-slate-800 dark:text-slate-100 transition"
+                className="macos-glass-pill glass-spring-press py-2 px-3 rounded-full text-xs font-semibold text-center text-slate-800 dark:text-slate-100"
               >
                 Join by ID
               </Link>
               <Link
                 href="/instant?create=1"
-                className="py-2 px-3 rounded-full text-xs font-semibold text-center bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 hover:opacity-90 shadow-xs transition"
+                className="glass-spring-press py-2 px-3 rounded-full text-xs font-semibold text-center bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 hover:opacity-90 shadow-xs"
               >
                 Create Instant ID
               </Link>

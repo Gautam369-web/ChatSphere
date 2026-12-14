@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { signIn } from "next-auth/react";
+import { AdaptiveGlassButton } from "@/components/ui/AdaptiveGlass";
 
 interface GoogleButtonProps {
   text?: string;
@@ -22,11 +23,12 @@ export function GoogleButton({ text = "Continue with Google", callbackUrl = "/ch
   };
 
   return (
-    <button
-      type="button"
+    <AdaptiveGlassButton
+      size="lg"
+      material="tinted"
       onClick={handleGoogleSignIn}
       disabled={isLoading}
-      className="w-full min-h-[44px] py-2.5 px-4 rounded-full font-semibold text-sm text-slate-800 dark:text-slate-100 macos-glass-pill active:scale-[0.98] transition-all flex items-center justify-center gap-3 disabled:opacity-50 cursor-pointer"
+      className="w-full bg-white/90 hover:bg-white text-slate-800 dark:bg-white/10 dark:hover:bg-white/15 dark:text-slate-100 border border-black/10 dark:border-white/15"
     >
       {isLoading ? (
         <div className="w-5 h-5 border-2 border-[#25D366] border-t-transparent rounded-full animate-spin" />
@@ -54,6 +56,6 @@ export function GoogleButton({ text = "Continue with Google", callbackUrl = "/ch
           <span>{text}</span>
         </>
       )}
-    </button>
+    </AdaptiveGlassButton>
   );
 }

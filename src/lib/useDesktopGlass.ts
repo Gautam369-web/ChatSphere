@@ -31,6 +31,7 @@ const DEFAULT_SSR_STATE: AdaptiveGlassState = {
   isMobileViewport: false,
   tier: "frosted",
   enableWebGL: false,
+  enableWebGLControls: false,
   enableLiveBackdrop: false,
   blurPx: 10,
   reason: "mobile-device",

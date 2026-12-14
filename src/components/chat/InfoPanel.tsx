@@ -7,6 +7,17 @@ import { useChatStore } from "@/store/useChatStore";
 import { formatLastSeen } from "@/lib/utils";
 import { MediaLightbox } from "./MediaLightbox";
 import {
+  AdaptiveGlassButton,
+  AdaptiveGlassDialog,
+  AdaptiveGlassDialogClose,
+  AdaptiveGlassDialogContent,
+  AdaptiveGlassDialogDescription,
+  AdaptiveGlassDialogFooter,
+  AdaptiveGlassDialogIcon,
+  AdaptiveGlassDialogTitle,
+  AdaptiveGlassTabs,
+} from "@/components/ui/AdaptiveGlass";
+import {
   X,
   ArrowLeft,
   Pin,
@@ -185,69 +196,51 @@ export function InfoPanel({
 
         {/* Quick Actions */}
         <div className="grid grid-cols-2 gap-2">
-          <button
+          <AdaptiveGlassButton
+            size="md"
+            material="tinted"
             onClick={() => setIsMuted(!isMuted)}
-            className={`p-2.5 rounded-xl border text-xs font-medium flex items-center justify-center gap-1.5 transition ${
+            className={
               isMuted
-                ? "bg-amber-500/10 border-amber-500/30 text-amber-300"
-                : "bg-slate-800/60 border-slate-700/60 text-slate-300 hover:bg-slate-800"
-            }`}
+                ? "bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/35"
+                : ""
+            }
           >
             {isMuted ? <BellOff className="w-3.5 h-3.5" /> : <Bell className="w-3.5 h-3.5" />}
             <span>{isMuted ? "Muted" : "Mute"}</span>
-          </button>
+          </AdaptiveGlassButton>
 
           {conversation.isGroup ? (
-            <button
+            <AdaptiveGlassButton
+              size="md"
+              material="tinted"
               onClick={onLeaveGroup}
-              className="p-2.5 rounded-xl border border-rose-500/20 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 text-xs font-medium flex items-center justify-center gap-1.5 transition"
+              className="bg-rose-500/15 hover:bg-rose-500/25 text-rose-600 dark:text-rose-300 border border-rose-500/25"
             >
               <LogOut className="w-3.5 h-3.5" />
               <span>Leave Group</span>
-            </button>
+            </AdaptiveGlassButton>
           ) : (
-            <button
-              className="p-2.5 rounded-xl border border-slate-700/60 bg-slate-800/60 hover:bg-slate-800 text-slate-300 text-xs font-medium flex items-center justify-center gap-1.5 transition"
-            >
-              <ShieldAlert className="w-3.5 h-3.5 text-amber-400" />
+            <AdaptiveGlassButton size="md" material="tinted">
+              <ShieldAlert className="w-3.5 h-3.5 text-amber-500" />
               <span>Report User</span>
-            </button>
+            </AdaptiveGlassButton>
           )}
         </div>
 
         {/* Navigation Tabs */}
-        <div className="flex border-b border-slate-800">
-          <button
-            onClick={() => setActiveTab("members")}
-            className={`flex-1 pb-2 text-xs font-semibold capitalize border-b-2 transition ${
-              activeTab === "members"
-                ? "border-[#0a6cff] text-[#5aa9ff]"
-                : "border-transparent text-slate-400 hover:text-white"
-            }`}
-          >
-            {conversation.isGroup ? "Members" : "About"}
-          </button>
-          <button
-            onClick={() => setActiveTab("media")}
-            className={`flex-1 pb-2 text-xs font-semibold capitalize border-b-2 transition ${
-              activeTab === "media"
-                ? "border-[#0a6cff] text-[#5aa9ff]"
-                : "border-transparent text-slate-400 hover:text-white"
-            }`}
-          >
-            Media ({mediaMessages.length})
-          </button>
-          <button
-            onClick={() => setActiveTab("pinned")}
-            className={`flex-1 pb-2 text-xs font-semibold capitalize border-b-2 transition ${
-              activeTab === "pinned"
-                ? "border-[#0a6cff] text-[#5aa9ff]"
-                : "border-transparent text-slate-400 hover:text-white"
-            }`}
-          >
-            Pinned ({pinnedMessages.length})
-          </button>
-        </div>
+        <AdaptiveGlassTabs
+          size="sm"
+          aria-label="Conversation info sections"
+          value={activeTab}
+          onValueChange={(value) => setActiveTab(value as "members" | "media" | "pinned")}
+          className="w-full"
+          options={[
+            { value: "members", label: conversation.isGroup ? "Members" : "About" },
+            { value: "media", label: `Media (${mediaMessages.length})` },
+            { value: "pinned", label: `Pinned (${pinnedMessages.length})` },
+          ]}
+        />
 
         {/* Tab 1: Members */}
         {activeTab === "members" && (
@@ -358,71 +351,52 @@ export function InfoPanel({
           </div>
         )}
 
-        {/* Danger Zone: WhatsApp-style Delete Chat / Exit Group */}
+        {/* Danger Zone: Delete Chat / Exit Group */}
         <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2">
-          <button
-            type="button"
+          <AdaptiveGlassButton
+            size="md"
+            material="tinted"
             onClick={() => setShowDeleteModal(true)}
-            className="w-full py-3 px-4 rounded-2xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/20 text-xs font-semibold flex items-center justify-center gap-2 transition cursor-pointer"
+            className="w-full bg-rose-500/15 hover:bg-rose-500/25 text-rose-600 dark:text-rose-400 border border-rose-500/25"
           >
             <Trash2 className="w-4 h-4 text-rose-500" />
             <span>{conversation.isGroup ? "Exit & Delete Group" : "Delete Chat"}</span>
-          </button>
+          </AdaptiveGlassButton>
         </div>
       </div>
 
-      {/* WhatsApp-Style Delete Confirmation Modal */}
-      {showDeleteModal && (
-        <div
-          className="fixed inset-0 z-[9999] bg-black/75 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
-          onClick={() => {
-            if (!isDeleting) setShowDeleteModal(false);
-          }}
-        >
-          <div
-            className="w-full max-w-sm bg-white dark:bg-[#233138] rounded-2xl p-5 shadow-2xl border border-slate-200 dark:border-slate-700/80 space-y-4 animate-in zoom-in-95 duration-150"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start gap-3.5">
-              <div className="w-10 h-10 rounded-full bg-rose-500/15 flex items-center justify-center shrink-0">
-                <Trash2 className="w-5 h-5 text-rose-500" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                  Delete this chat?
-                </h3>
-                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed mt-1">
-                  Messages and media with{" "}
-                  <span className="font-semibold text-slate-900 dark:text-white">
-                    {title}
-                  </span>{" "}
-                  will be permanently deleted.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-end gap-3 pt-2">
-              <button
-                type="button"
-                onClick={() => setShowDeleteModal(false)}
-                disabled={isDeleting}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmDelete}
-                disabled={isDeleting}
-                className="px-4 py-2 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-500 active:scale-95 text-white shadow-md shadow-rose-600/30 transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>{isDeleting ? "Deleting..." : "Delete Chat"}</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Apple-Style LiquidGlass Delete Confirmation Alert */}
+      <AdaptiveGlassDialog
+        alert
+        open={showDeleteModal}
+        onOpenChange={(open) => {
+          if (!open && !isDeleting) setShowDeleteModal(false);
+        }}
+      >
+        <AdaptiveGlassDialogContent>
+          <AdaptiveGlassDialogIcon className="bg-rose-500/12 text-rose-500">
+            <Trash2 className="w-5 h-5" />
+          </AdaptiveGlassDialogIcon>
+          <AdaptiveGlassDialogTitle>Delete this chat?</AdaptiveGlassDialogTitle>
+          <AdaptiveGlassDialogDescription>
+            Messages and media with{" "}
+            <span className="font-semibold text-neutral-900 dark:text-white">
+              {title}
+            </span>{" "}
+            will be permanently deleted.
+          </AdaptiveGlassDialogDescription>
+          <AdaptiveGlassDialogFooter>
+            <AdaptiveGlassDialogClose disabled={isDeleting}>Cancel</AdaptiveGlassDialogClose>
+            <AdaptiveGlassDialogClose
+              variant="destructive"
+              action={handleConfirmDelete}
+              disabled={isDeleting}
+            >
+              {isDeleting ? "Deleting..." : "Delete Chat"}
+            </AdaptiveGlassDialogClose>
+          </AdaptiveGlassDialogFooter>
+        </AdaptiveGlassDialogContent>
+      </AdaptiveGlassDialog>
     </aside>
   );
 }

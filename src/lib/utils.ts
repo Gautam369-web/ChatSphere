@@ -554,6 +554,7 @@ export interface AdaptiveGlassSignals {
 export interface AdaptiveGlassProfile {
   tier: GlassTier;
   enableWebGL: boolean;
+  enableWebGLControls: boolean;
   enableLiveBackdrop: boolean;
   blurPx: number;
   reason: GlassAdaptationReason;
@@ -566,6 +567,7 @@ export function resolveAdaptiveGlassProfile(
     return {
       tier: "light",
       enableWebGL: false,
+      enableWebGLControls: false,
       enableLiveBackdrop: false,
       blurPx: 0,
       reason: "reduced-motion",
@@ -576,6 +578,7 @@ export function resolveAdaptiveGlassProfile(
     return {
       tier: "light",
       enableWebGL: false,
+      enableWebGLControls: false,
       enableLiveBackdrop: false,
       blurPx: 0,
       reason: "save-data",
@@ -592,6 +595,7 @@ export function resolveAdaptiveGlassProfile(
     return {
       tier: "light",
       enableWebGL: false,
+      enableWebGLControls: false,
       enableLiveBackdrop: false,
       blurPx: 0,
       reason: "low-battery",
@@ -612,6 +616,7 @@ export function resolveAdaptiveGlassProfile(
     return {
       tier: "light",
       enableWebGL: false,
+      enableWebGLControls: false,
       enableLiveBackdrop: false,
       blurPx: 0,
       reason: "low-memory",
@@ -622,6 +627,7 @@ export function resolveAdaptiveGlassProfile(
     return {
       tier: "frosted",
       enableWebGL: false,
+      enableWebGLControls: true,
       enableLiveBackdrop: false,
       blurPx: 10,
       reason: "mobile-device",
@@ -632,6 +638,7 @@ export function resolveAdaptiveGlassProfile(
     return {
       tier: "frosted",
       enableWebGL: true,
+      enableWebGLControls: true,
       enableLiveBackdrop: false,
       blurPx: 12,
       reason: "low-battery",
@@ -642,6 +649,7 @@ export function resolveAdaptiveGlassProfile(
     return {
       tier: "frosted",
       enableWebGL: true,
+      enableWebGLControls: true,
       enableLiveBackdrop: false,
       blurPx: 12,
       reason: "low-memory",
@@ -651,6 +659,7 @@ export function resolveAdaptiveGlassProfile(
   return {
     tier: "full",
     enableWebGL: true,
+    enableWebGLControls: true,
     enableLiveBackdrop: true,
     blurPx: 14,
     reason: "desktop-webgl",

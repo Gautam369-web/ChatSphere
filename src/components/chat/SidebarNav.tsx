@@ -5,7 +5,7 @@ import Image from "next/image";
 import { signOut, useSession } from "next-auth/react";
 import { useTheme } from "@/components/providers/ThemeProvider";
 import { GlassLens } from "@/components/liquid-glass";
-import { AdaptiveGlassButton } from "@/components/ui/AdaptiveGlass";
+import { AdaptiveGlassButton, AdaptiveGlassCounter } from "@/components/ui/AdaptiveGlass";
 import { useAdaptiveGlass } from "@/lib/useDesktopGlass";
 import { canUseInteractiveWebGLLens } from "@/lib/utils";
 import {
@@ -137,7 +137,8 @@ export function SidebarNav({ currentTab, onTabChange, unreadTotal, isChatOpen }:
                       data-glass-skip=""
                       className="z-30 absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 bg-[#25D366] text-[#042f1a] text-[10px] font-bold rounded-full flex items-center justify-center ring-2 ring-white dark:ring-[#0b141a] tabular-nums"
                     >
-                      {unreadTotal > 99 ? "99+" : unreadTotal}
+                      <AdaptiveGlassCounter value={Math.min(unreadTotal, 99)} follow />
+                      {unreadTotal > 99 ? "+" : ""}
                     </span>
                   )}
                 </button>
@@ -216,7 +217,8 @@ export function SidebarNav({ currentTab, onTabChange, unreadTotal, isChatOpen }:
                       data-glass-skip=""
                       className="z-30 absolute top-1 right-2 min-w-[16px] h-[16px] px-1 bg-[#25D366] text-[#042f1a] text-[9px] font-bold rounded-full flex items-center justify-center ring-2 ring-white dark:ring-[#1c1c1e] tabular-nums"
                     >
-                      {unreadTotal > 99 ? "99+" : unreadTotal}
+                      <AdaptiveGlassCounter value={Math.min(unreadTotal, 99)} follow />
+                      {unreadTotal > 99 ? "+" : ""}
                     </span>
                   )}
                 </button>
@@ -225,19 +227,20 @@ export function SidebarNav({ currentTab, onTabChange, unreadTotal, isChatOpen }:
           </div>
 
           {/* Theme */}
-          <button
-            type="button"
+          <AdaptiveGlassButton
+            size="sm"
+            material="tinted"
             onClick={handleToggleTheme}
             aria-label={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
-            className="min-h-[46px] px-3 py-1 rounded-full flex flex-col items-center justify-center gap-0.5 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-black/[0.04] dark:hover:bg-white/[0.08] transition-colors shrink-0 cursor-pointer"
+            className="!h-[46px] !px-3 bg-white/80 dark:bg-white/10 text-slate-700 dark:text-slate-200 flex-col !gap-0.5 shrink-0"
           >
             {theme === "dark" ? (
               <Sun className="w-4 h-4 text-amber-400" aria-hidden="true" />
             ) : (
               <Moon className="w-4 h-4 text-slate-700" aria-hidden="true" />
             )}
-            <span className="text-[10px] font-semibold">{theme === "dark" ? "Light" : "Dark"}</span>
-          </button>
+            <span className="text-[10px] font-semibold leading-none">{theme === "dark" ? "Light" : "Dark"}</span>
+          </AdaptiveGlassButton>
         </nav>
       )}
     </>

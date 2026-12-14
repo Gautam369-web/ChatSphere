@@ -4,8 +4,13 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { UserSummary } from "@/types";
 import { UserSearchSkeleton } from "@/components/ui/Skeleton";
-import { SurfaceCard } from "@/components/ui/SurfaceCard";
-import { AdaptiveGlassCheckbox, AdaptiveGlassTabs } from "@/components/ui/AdaptiveGlass";
+import {
+  AdaptiveGlassButton,
+  AdaptiveGlassCheckbox,
+  AdaptiveGlassDialog,
+  AdaptiveGlassDialogContent,
+  AdaptiveGlassTabs,
+} from "@/components/ui/AdaptiveGlass";
 import {
   X,
   Search,
@@ -76,30 +81,6 @@ export function NewChatModal({
     return () => clearTimeout(timer);
   }, [search, isOpen]);
 
-  if (!isOpen) return null;
-
-  const toggleSelectMember = (userId: string) => {
-    if (selectedMemberIds.includes(userId)) {
-      setSelectedMemberIds(selectedMemberIds.filter((id) => id !== userId));
-    } else {
-      setSelectedMemberIds([...selectedMemberIds, userId]);
-    }
-  };
-
-  const handleGroupSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!groupName.trim()) return;
-
-    onCreateGroupChat({
-      name: groupName.trim(),
-      description: groupDescription.trim() || undefined,
-      memberIds: selectedMemberIds,
-      isPublic,
-    });
-
-    onClose();
-  };
-
   const handleConnectCode = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!codeVal.trim()) return;
@@ -129,17 +110,43 @@ export function NewChatModal({
     }
   };
 
+  const toggleSelectMember = (userId: string) => {
+    if (selectedMemberIds.includes(userId)) {
+      setSelectedMemberIds(selectedMemberIds.filter((id) => id !== userId));
+    } else {
+      setSelectedMemberIds([...selectedMemberIds, userId]);
+    }
+  };
+
+  const handleGroupSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!groupName.trim()) return;
+
+    onCreateGroupChat({
+      name: groupName.trim(),
+      description: groupDescription.trim() || undefined,
+      memberIds: selectedMemberIds,
+      isPublic,
+    });
+
+    onClose();
+  };
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs">
-      <SurfaceCard className="w-full max-w-md rounded-3xl overflow-hidden flex flex-col max-h-[88dvh]">
+    <AdaptiveGlassDialog
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <AdaptiveGlassDialogContent className="!p-0 max-h-[88dvh] flex flex-col !overflow-hidden">
         {/* Modal Header */}
-        <div className="p-4 border-b border-slate-200/70 dark:border-white/10 flex items-center justify-between gap-2">
+        <div className="p-4 border-b border-black/[0.08] dark:border-white/10 flex items-center justify-between gap-2 shrink-0">
           <AdaptiveGlassTabs
             aria-label="New conversation type"
             size="sm"
             value={tab}
             onValueChange={setTab}
-            highlightClassName="bg-[#D9FDD3] text-[#0B5D2E] dark:bg-[#103629] dark:text-[#25D366]"
             options={[
               { value: "code", label: "Direct ID" },
               { value: "direct", label: "People" },
@@ -147,13 +154,15 @@ export function NewChatModal({
             ]}
           />
 
-          <button
+          <AdaptiveGlassButton
+            size="sm"
+            material="tinted"
             onClick={onClose}
             aria-label="Close modal"
-            className="size-8 flex items-center justify-center rounded-full text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-white/10 transition cursor-pointer"
+            className="size-8 !px-0"
           >
             <X className="w-4 h-4" />
-          </button>
+          </AdaptiveGlassButton>
         </div>
 
         {/* Tab 0: Direct ID Code Connect */}
@@ -185,13 +194,15 @@ export function NewChatModal({
               className="w-full text-center tracking-widest font-mono text-xl py-3 px-4 rounded-2xl bg-black/40 border border-white/15 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-[#3291FF]"
             />
 
-            <button
+            <AdaptiveGlassButton
               type="submit"
+              size="lg"
+              material="tinted"
               disabled={isSubmittingCode || !codeVal.trim()}
-              className="w-full py-3 rounded-xl font-semibold text-xs text-white bg-[#0a6cff] hover:bg-[#0058d6] shadow-lg shadow-[#0a6cff]/25 transition disabled:opacity-50"
+              className="w-full bg-[#0a6cff] hover:bg-[#0058d6] text-white"
             >
               {isSubmittingCode ? "Connecting..." : "Pair & Open Chat"}
-            </button>
+            </AdaptiveGlassButton>
 
             <div className="w-full pt-3 border-t border-slate-800">
               <Link
@@ -347,16 +358,18 @@ export function NewChatModal({
               })}
             </div>
 
-            <button
+            <AdaptiveGlassButton
               type="submit"
+              size="lg"
+              material="tinted"
               disabled={!groupName.trim()}
-              className="w-full py-2.5 rounded-full font-semibold text-xs text-white bg-[#0a6cff] hover:bg-[#005ae0] shadow-sm transition disabled:opacity-50 cursor-pointer"
+              className="w-full bg-[#0a6cff] hover:bg-[#005ae0] text-white"
             >
               Create Group
-            </button>
+            </AdaptiveGlassButton>
           </form>
         )}
-      </SurfaceCard>
-    </div>
+      </AdaptiveGlassDialogContent>
+    </AdaptiveGlassDialog>
   );
 }
