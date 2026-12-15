@@ -16,6 +16,8 @@ import {
   prepareSelectedFolderInput,
 } from "@/lib/fileSharing";
 import {
+  AdaptiveGlassButtonGroup,
+  AdaptiveGlassButtonGroupItem,
   AdaptiveGlassMenu,
   AdaptiveGlassMenuContent,
   AdaptiveGlassMenuItem,
@@ -116,13 +118,22 @@ export function AttachmentMenu({
       />
 
       <AdaptiveGlassMenu tempo="quick">
-        <AdaptiveGlassMenuTrigger
-          aria-label="Attach pictures, files, or folders"
-          title="Attach pictures, documents, files, or folders"
-          className={`!h-[38px] !w-[38px] !px-0 touch-manipulation active:scale-95 transition-transform duration-100 ${buttonClassName}`}
+        <AdaptiveGlassButtonGroup
+          size="md"
+          material="tinted"
+          aria-label="Attachment options"
+          className="!h-[38px]"
         >
-          <Paperclip className="w-4 h-4" aria-hidden="true" />
-        </AdaptiveGlassMenuTrigger>
+          <AdaptiveGlassMenuTrigger asChild>
+            <AdaptiveGlassButtonGroupItem
+              aria-label="Attach pictures, files, or folders"
+              title="Attach pictures, documents, files, or folders"
+              className={`!h-[38px] !w-[38px] !px-0 touch-manipulation ${buttonClassName}`}
+            >
+              <Paperclip className="w-4 h-4" aria-hidden="true" />
+            </AdaptiveGlassButtonGroupItem>
+          </AdaptiveGlassMenuTrigger>
+        </AdaptiveGlassButtonGroup>
 
         <AdaptiveGlassMenuContent
           side={direction === "down" ? "bottom" : "top"}

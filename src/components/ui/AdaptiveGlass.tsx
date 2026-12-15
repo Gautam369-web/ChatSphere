@@ -1181,19 +1181,13 @@ const FALLBACK_MENU_ROW =
 
 export function AdaptiveGlassMenu({
   children,
-  tempo = "quick",
+  tempo: _tempo = "quick",
   ...props
 }: React.ComponentProps<typeof GlassMenu>) {
-  const { enableWebGLControls } = useAdaptiveGlass();
+  // Always render GPU-composited MenuContent so 3-dot and attach popups appear on frame 1 (~90-135ms) without main-thread DOM-snapshot stalls, while triggers inside ButtonGroups keep WebGL glass.
   return (
-    <MenuWebGLCtx.Provider value={enableWebGLControls}>
-      {enableWebGLControls ? (
-        <GlassMenu tempo={tempo} {...props}>
-          {children}
-        </GlassMenu>
-      ) : (
-        <Menu {...props}>{children}</Menu>
-      )}
+    <MenuWebGLCtx.Provider value={false}>
+      <Menu {...props}>{children}</Menu>
     </MenuWebGLCtx.Provider>
   );
 }
@@ -1257,7 +1251,7 @@ export function AdaptiveGlassMenuContent({
       side={side}
       align={align}
       sideOffset={sideOffset}
-      className={`glass-dropdown z-[90] min-w-44 rounded-2xl p-1.5 text-neutral-900 dark:text-white outline-none origin-(--transform-origin) transform-gpu will-change-[transform,opacity] [transition:opacity_110ms_cubic-bezier(0.16,1,0.3,1),transform_160ms_cubic-bezier(0.2,1.16,0.3,1)] data-[starting-style]:scale-[0.92] data-[starting-style]:opacity-0 data-[side=top]:data-[starting-style]:translate-y-1.5 data-[side=bottom]:data-[starting-style]:-translate-y-1.5 data-[ending-style]:scale-[0.96] data-[ending-style]:opacity-0 data-[ending-style]:[transition:opacity_85ms_ease-out,transform_85ms_ease-out] motion-reduce:transition-none ${className}`}
+      className={`glass-dropdown z-[90] min-w-44 rounded-2xl p-1.5 text-neutral-900 dark:text-white outline-none origin-(--transform-origin) transform-gpu will-change-[transform,opacity] [transition:opacity_85ms_cubic-bezier(0.16,1,0.3,1),transform_135ms_cubic-bezier(0.18,1.15,0.3,1)] data-[starting-style]:scale-[0.93] data-[starting-style]:opacity-0 data-[side=top]:data-[starting-style]:translate-y-1 data-[side=bottom]:data-[starting-style]:-translate-y-1 data-[ending-style]:scale-[0.96] data-[ending-style]:opacity-0 data-[ending-style]:[transition:opacity_75ms_ease-out,transform_75ms_ease-out] motion-reduce:transition-none ${className}`}
       {...props}
     >
       <div className="flex flex-col">{children}</div>
@@ -1345,7 +1339,7 @@ export function AdaptiveGlassMenuSubContent({
     <MenuSubContent
       sideOffset={sideOffset}
       alignOffset={alignOffset}
-      className={`glass-dropdown z-[95] min-w-40 rounded-2xl p-1.5 text-neutral-900 dark:text-white outline-none origin-(--transform-origin) transform-gpu will-change-[transform,opacity] [transition:opacity_110ms_cubic-bezier(0.16,1,0.3,1),transform_160ms_cubic-bezier(0.2,1.16,0.3,1)] data-[starting-style]:scale-[0.92] data-[starting-style]:opacity-0 data-[ending-style]:scale-[0.96] data-[ending-style]:opacity-0 data-[ending-style]:[transition:opacity_85ms_ease-out,transform_85ms_ease-out] motion-reduce:transition-none ${className}`}
+      className={`glass-dropdown z-[95] min-w-40 rounded-2xl p-1.5 text-neutral-900 dark:text-white outline-none origin-(--transform-origin) transform-gpu will-change-[transform,opacity] [transition:opacity_85ms_cubic-bezier(0.16,1,0.3,1),transform_135ms_cubic-bezier(0.18,1.15,0.3,1)] data-[starting-style]:scale-[0.93] data-[starting-style]:opacity-0 data-[ending-style]:scale-[0.96] data-[ending-style]:opacity-0 data-[ending-style]:[transition:opacity_75ms_ease-out,transform_75ms_ease-out] motion-reduce:transition-none ${className}`}
       {...props}
     >
       <div className="flex flex-col">{children}</div>
