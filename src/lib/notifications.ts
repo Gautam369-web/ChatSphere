@@ -724,6 +724,7 @@ export async function clearOfflineServiceWorkerCache(): Promise<void> {
   try {
     if ("caches" in window) {
       await Promise.all([
+        caches.delete("chatsphere-runtime-v5"),
         caches.delete("chatsphere-runtime-v4"),
         caches.delete("chatsphere-runtime-v3"),
       ]).catch(() => {});

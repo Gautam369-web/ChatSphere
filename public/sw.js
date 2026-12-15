@@ -1,5 +1,5 @@
-const STATIC_ASSET_CACHE = "chatsphere-static-v8";
-const RUNTIME_CACHE = "chatsphere-runtime-v4";
+const STATIC_ASSET_CACHE = "chatsphere-static-v9";
+const RUNTIME_CACHE = "chatsphere-runtime-v5";
 const PRECACHE_ASSETS = [
   "/icons/logo.png",
   "/icons/badge-96x96.png",
@@ -30,6 +30,7 @@ function isCacheablePagePath(pathname) {
 function isCacheableApiPath(pathname) {
   return (
     pathname === "/api/auth/session" ||
+    pathname === "/api/user/profile" ||
     pathname === "/api/conversations" ||
     pathname === "/api/contacts" ||
     /^\/api\/conversations\/[^/]+\/messages$/.test(pathname)
@@ -246,24 +247,13 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // 2. HTML Navigations -> Instant Stale-While-Revalidate for warmed /chat + safe offline fallback
+  // 2. HTML Navigations -> Network-First with fast timeout fallback to warmed /chat so online users never run stale chunk hashes
   if (event.request.mode === "navigate") {
     event.respondWith(
       (async () => {
         const runtimeCache = await caches.open(RUNTIME_CACHE);
 
-        if (url.pathname === "/chat") {
-          const [cachedChat, cachedSession] = await Promise.all([
-            runtimeCache.match("/chat"),
-            runtimeCache.match("/api/auth/session"),
-          ]);
-          if (cachedChat && cachedSession) {
-            event.waitUntil(revalidateChatShell());
-            return toNonRedirectedResponse(cachedChat);
-          }
-        }
-
-        try {
+        const networkFetch = (async () => {
           const res = await fetch(event.request);
           if (res && res.ok) {
             const finalPath = new URL(res.url || event.request.url).pathname;
@@ -276,6 +266,30 @@ self.addEventListener("fetch", (event) => {
             }
           }
           return res;
+        })();
+
+        if (url.pathname === "/chat") {
+          const [cachedChat, cachedSession] = await Promise.all([
+            runtimeCache.match("/chat"),
+            runtimeCache.match("/api/auth/session"),
+          ]);
+          if (cachedChat && cachedSession) {
+            try {
+              return await Promise.race([
+                networkFetch,
+                new Promise((_, reject) =>
+                  setTimeout(() => reject(new Error("nav-timeout")), 1800)
+                ),
+              ]);
+            } catch {
+              event.waitUntil(revalidateChatShell());
+              return toNonRedirectedResponse(cachedChat);
+            }
+          }
+        }
+
+        try {
+          return await networkFetch;
         } catch {
           if (url.pathname === "/") {
             const chatHit = await runtimeCache.match("/chat");

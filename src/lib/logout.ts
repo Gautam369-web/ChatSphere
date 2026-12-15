@@ -57,7 +57,11 @@ export async function fastLogout(userId?: string) {
         localStorage.removeItem(`chatsphere_outbox_${userId}`);
       }
       Object.keys(localStorage).forEach((key) => {
-        if (key.startsWith("chatsphere_cache_") || key.startsWith("chatsphere_outbox_")) {
+        if (
+          key.startsWith("chatsphere_cache_") ||
+          key.startsWith("chatsphere_outbox_") ||
+          key.startsWith("chatsphere_profile_")
+        ) {
           localStorage.removeItem(key);
         }
       });

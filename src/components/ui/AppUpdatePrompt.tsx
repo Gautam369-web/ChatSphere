@@ -11,9 +11,8 @@ const UPDATE_WAVE_VIOLET = ["#2E0260", "#6002A1", "#9102E0", "#BC25FA"] as const
 
 const DISMISSED_VERSION_KEY = "chatsphere_dismissed_update_id";
 const DISMISSED_APK_KEY = "chatsphere_dismissed_apk_code";
-const LAST_CHECK_STORAGE_KEY = "chatsphere_last_version_check_at";
 const VERSION_CHECK_INTERVAL_MS = 30 * 60 * 1000;
-const MIN_RECHECK_GAP_MS = 30 * 60 * 1000;
+const MIN_RECHECK_GAP_MS = 2 * 60 * 1000;
 
 const CLIENT_BUILD_ID = process.env.NEXT_PUBLIC_APP_BUILD_ID || "";
 const CLIENT_VERSION = process.env.NEXT_PUBLIC_APP_VERSION || "1.0.0";
@@ -93,20 +92,10 @@ export function AppUpdatePrompt() {
       if (typeof navigator !== "undefined" && !navigator.onLine) return;
 
       const now = Date.now();
-      let persistedCheckAt = lastCheckAtRef.current;
-      try {
-        const saved = Number(sessionStorage.getItem(LAST_CHECK_STORAGE_KEY) || "0");
-        if (Number.isFinite(saved) && saved > persistedCheckAt) {
-          persistedCheckAt = saved;
-        }
-      } catch {}
-      if (!force && now - persistedCheckAt < MIN_RECHECK_GAP_MS) {
+      if (!force && now - lastCheckAtRef.current < MIN_RECHECK_GAP_MS) {
         return;
       }
       lastCheckAtRef.current = now;
-      try {
-        sessionStorage.setItem(LAST_CHECK_STORAGE_KEY, String(now));
-      } catch {}
 
       let fetchedBuildId: string | null = null;
       try {

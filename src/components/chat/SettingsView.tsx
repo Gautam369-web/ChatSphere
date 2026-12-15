@@ -13,6 +13,7 @@ import {
   MAX_AVATAR_DATA_URI_LENGTH,
   isSafeAvatarImageValue,
 } from "@/lib/validations/auth";
+import type { UserSummary } from "@/types";
 import type { LastSeenPrivacy } from "@/lib/privacy";
 import {
   getDeviceNotificationPermission,
@@ -123,13 +124,46 @@ async function compressAvatarFile(file: File): Promise<string> {
   }
 }
 
-export function SettingsView() {
+const PROFILE_CACHE_PREFIX = "chatsphere_profile_";
+
+interface CachedProfileSnapshot {
+  name?: string;
+  username?: string;
+  bio?: string;
+  statusMessage?: string;
+  image?: string;
+  theme?: string;
+  soundEnabled?: boolean;
+  notificationsEnabled?: boolean;
+  privacyLastSeen?: LastSeenPrivacy;
+  privacyReadReceipts?: boolean;
+}
+
+function readCachedProfile(userId?: string): CachedProfileSnapshot | null {
+  if (!userId || typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(`${PROFILE_CACHE_PREFIX}${userId}`);
+    return raw ? (JSON.parse(raw) as CachedProfileSnapshot) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedProfile(userId: string | undefined, snapshot: CachedProfileSnapshot) {
+  if (!userId || typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(`${PROFILE_CACHE_PREFIX}${userId}`, JSON.stringify(snapshot));
+  } catch {}
+}
+
+export function SettingsView({ fallbackUser }: { fallbackUser?: UserSummary } = {}) {
   const { data: session, update } = useSession();
   const { theme, setTheme } = useTheme();
   const adaptiveGlass = useAdaptiveGlass();
-  const { emitPrivacyUpdated } = useSocket();
+  const { emitPrivacyUpdated } = useSocket(fallbackUser);
   const appearanceTabsRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const dirtyProfileRef = useRef(false);
 
   const privacySettings = useChatStore((s) => s.privacySettings);
   const setPrivacySettings = useChatStore((s) => s.setPrivacySettings);
@@ -137,23 +171,35 @@ export function SettingsView() {
   const setBlockedUserIds = useChatStore((s) => s.setBlockedUserIds);
   const removeBlockedUser = useChatStore((s) => s.removeBlockedUser);
 
+  const activeUserId = session?.user?.id || fallbackUser?.id;
+  const cachedSeed = readCachedProfile(activeUserId);
+  const seedName = cachedSeed?.name ?? session?.user?.name ?? fallbackUser?.name ?? "";
+  const seedUsername =
+    cachedSeed?.username ?? session?.user?.username ?? fallbackUser?.username ?? "";
+  const seedImage = cachedSeed?.image ?? session?.user?.image ?? fallbackUser?.image ?? "";
+  const seedConnectCode = session?.user?.connectCode ?? fallbackUser?.connectCode ?? null;
+  const seedEmail = session?.user?.email ?? fallbackUser?.email ?? "";
+
   const [formData, setFormData] = useState({
-    name: session?.user?.name || "",
-    username: session?.user?.username || "",
-    bio: "",
-    statusMessage: "",
-    image: session?.user?.image || "",
-    theme: theme || "system",
-    soundEnabled: privacySettings.soundEnabled,
-    notificationsEnabled: privacySettings.notificationsEnabled,
-    privacyLastSeen: privacySettings.privacyLastSeen as LastSeenPrivacy,
-    privacyReadReceipts: privacySettings.privacyReadReceipts,
+    name: seedName,
+    username: seedUsername,
+    bio: cachedSeed?.bio || "",
+    statusMessage: cachedSeed?.statusMessage || "",
+    image: seedImage,
+    theme: cachedSeed?.theme || theme || "system",
+    soundEnabled: cachedSeed?.soundEnabled ?? privacySettings.soundEnabled,
+    notificationsEnabled: cachedSeed?.notificationsEnabled ?? privacySettings.notificationsEnabled,
+    privacyLastSeen: (cachedSeed?.privacyLastSeen || privacySettings.privacyLastSeen) as LastSeenPrivacy,
+    privacyReadReceipts: cachedSeed?.privacyReadReceipts ?? privacySettings.privacyReadReceipts,
   });
 
   const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [isCompressingPhoto, setIsCompressingPhoto] = useState(false);
   const [savingPrefKey, setSavingPrefKey] = useState<string | null>(null);
-  const [isFetchingProfile, setIsFetchingProfile] = useState(true);
+  const [isFetchingProfile, setIsFetchingProfile] = useState(
+    () => !Boolean(seedName || seedUsername)
+  );
+  const [profileLoadError, setProfileLoadError] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [showDeleteAccountModal, setShowDeleteAccountModal] = useState(false);
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
@@ -210,6 +256,69 @@ export function SettingsView() {
     }
   }, []);
 
+  const fetchProfile = useCallback(async () => {
+    setProfileLoadError(false);
+    try {
+      const res = await fetch("/api/user/profile");
+      if (res.ok) {
+        const data = await res.json();
+        const u = data.user;
+        if (!u) return;
+
+        const nextPrivacy = {
+          soundEnabled: u.profile?.soundEnabled ?? true,
+          notificationsEnabled: u.profile?.notificationsEnabled ?? true,
+          privacyLastSeen: (u.profile?.privacyLastSeen || "everyone") as LastSeenPrivacy,
+          privacyReadReceipts: u.profile?.privacyReadReceipts ?? true,
+        };
+
+        const loaded = {
+          name: u.name || fallbackUser?.name || "",
+          username: u.username || fallbackUser?.username || "",
+          bio: u.bio || "",
+          statusMessage: u.statusMessage || "",
+          image: u.image || "",
+          theme: u.profile?.theme || theme || "system",
+          ...nextPrivacy,
+        };
+
+        dirtyProfileRef.current = false;
+        setFormData(loaded);
+        setPrivacySettings(nextPrivacy);
+        sounds.setEnabled(nextPrivacy.soundEnabled);
+        writeCachedProfile(u.id || activeUserId, loaded);
+      } else {
+        setProfileLoadError(true);
+      }
+    } catch (err) {
+      console.error("Failed to fetch profile:", err);
+      setProfileLoadError(true);
+    } finally {
+      setIsFetchingProfile(false);
+    }
+  }, [activeUserId, fallbackUser?.name, fallbackUser?.username, setPrivacySettings, theme]);
+
+  useEffect(() => {
+    if (dirtyProfileRef.current) return;
+    const fallbackName = session?.user?.name || fallbackUser?.name;
+    const fallbackUsername = session?.user?.username || fallbackUser?.username;
+    const fallbackImage = session?.user?.image || fallbackUser?.image;
+    if (!fallbackName && !fallbackUsername && !fallbackImage) return;
+    setFormData((prev) => ({
+      ...prev,
+      name: prev.name || fallbackName || "",
+      username: prev.username || fallbackUsername || "",
+      image: prev.image || fallbackImage || "",
+    }));
+  }, [
+    fallbackUser?.image,
+    fallbackUser?.name,
+    fallbackUser?.username,
+    session?.user?.image,
+    session?.user?.name,
+    session?.user?.username,
+  ]);
+
   useEffect(() => {
     const syncPerm = () => {
       setDeviceNotifPerm(getDeviceNotificationPermission());
@@ -217,45 +326,17 @@ export function SettingsView() {
       setAndroidFcmReady(isAndroidFcmReady());
     };
     syncPerm();
+    void fetchProfile();
 
-    const fetchProfile = async () => {
-      try {
-        const res = await fetch("/api/user/profile");
-        if (res.ok) {
-          const data = await res.json();
-          const u = data.user;
-          if (!u) return;
-
-          const nextPrivacy = {
-            soundEnabled: u.profile?.soundEnabled ?? true,
-            notificationsEnabled: u.profile?.notificationsEnabled ?? true,
-            privacyLastSeen: (u.profile?.privacyLastSeen || "everyone") as LastSeenPrivacy,
-            privacyReadReceipts: u.profile?.privacyReadReceipts ?? true,
-          };
-
-          setFormData({
-            name: u.name || "",
-            username: u.username || "",
-            bio: u.bio || "",
-            statusMessage: u.statusMessage || "",
-            image: u.image || "",
-            theme: u.profile?.theme || theme || "system",
-            ...nextPrivacy,
-          });
-          setPrivacySettings(nextPrivacy);
-          sounds.setEnabled(nextPrivacy.soundEnabled);
-        }
-      } catch (err) {
-        console.error("Failed to fetch profile:", err);
-      } finally {
-        setIsFetchingProfile(false);
-      }
-    };
-
-    fetchProfile();
     window.addEventListener("focus", syncPerm);
-    return () => window.removeEventListener("focus", syncPerm);
-  }, [theme, setPrivacySettings]);
+    window.addEventListener("chatsphere:push_status", syncPerm);
+    window.addEventListener("chatsphere:fcm_token", syncPerm);
+    return () => {
+      window.removeEventListener("focus", syncPerm);
+      window.removeEventListener("chatsphere:push_status", syncPerm);
+      window.removeEventListener("chatsphere:fcm_token", syncPerm);
+    };
+  }, [activeUserId, setPrivacySettings]);
 
   const loadBlockedContacts = useCallback(async () => {
     setIsLoadingBlocks(true);
@@ -341,6 +422,8 @@ export function SettingsView() {
           data?.details?.fieldErrors?.name?.[0];
         showToast("error", detailError || data.error || "Failed to save profile");
       } else {
+        dirtyProfileRef.current = false;
+        writeCachedProfile(activeUserId, { ...formData, ...payload });
         await update({
           name: formData.name.trim(),
           username: formData.username.trim(),
@@ -580,7 +663,7 @@ export function SettingsView() {
   };
 
   const handleCopyConnectId = async () => {
-    const code = session?.user?.connectCode;
+    const code = seedConnectCode;
     if (!code || typeof navigator === "undefined") return;
     try {
       await navigator.clipboard.writeText(code);
@@ -622,7 +705,10 @@ export function SettingsView() {
   }
 
   return (
-    <div className="flex-1 h-full overflow-y-auto p-4 md:p-8 max-w-3xl mx-auto space-y-5 pb-28 md:pb-12">
+    <div
+      className="flex-1 h-full overflow-y-auto p-4 md:p-8 max-w-3xl mx-auto space-y-5 pb-36 md:pb-14"
+      style={{ paddingBottom: "calc(8.5rem + env(safe-area-inset-bottom))" }}
+    >
       {/* Header */}
       <div>
         <h1 className="text-2xl font-bold text-slate-900 dark:text-[#FAFAFB] tracking-tight">
@@ -634,6 +720,22 @@ export function SettingsView() {
       </div>
 
       <InstallAppPrompt />
+
+      {profileLoadError && (
+        <div
+          role="status"
+          className="p-3 rounded-2xl text-xs flex items-center justify-between gap-2 bg-[#F1DFFD]/70 dark:bg-[#2E0260]/45 border border-[#9102E0]/25 dark:border-[#BC25FA]/35 text-[#430281] dark:text-[#FAFAFB]"
+        >
+          <span>Showing saved profile details. Could not refresh latest server settings.</span>
+          <button
+            type="button"
+            onClick={() => void fetchProfile()}
+            className="px-3 py-1 rounded-full bg-[#9102E0] text-[#FAFAFB] font-semibold shrink-0 cursor-pointer"
+          >
+            Retry
+          </button>
+        </div>
+      )}
 
       {/* Feedback Toast */}
       {status && (
@@ -707,20 +809,20 @@ export function SettingsView() {
             <div className="flex-1 min-w-0 text-center sm:text-left space-y-2 w-full">
               <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
                 <span className="font-bold text-lg text-slate-900 dark:text-white truncate">
-                  {formData.name || session?.user?.name || "Your Name"}
+                  {formData.name || seedName || "Your Name"}
                 </span>
                 <span className="text-xs text-slate-500 dark:text-[#C0C2D0]">
-                  @{formData.username || session?.user?.username}
+                  @{formData.username || seedUsername || "user"}
                 </span>
               </div>
 
-              {session?.user?.connectCode && (
+              {seedConnectCode && (
                 <button
                   type="button"
                   onClick={handleCopyConnectId}
                   className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-medium bg-[#F1DFFD]/80 dark:bg-[#430281]/50 text-[#430281] dark:text-[#F1DFFD] border border-[#9102E0]/25 hover:brightness-95 transition cursor-pointer"
                 >
-                  <span>Connect ID: {session.user.connectCode}</span>
+                  <span>Connect ID: {seedConnectCode}</span>
                   {copiedConnectId ? (
                     <Check className="w-3 h-3 text-[#9102E0] dark:text-[#BC25FA]" />
                   ) : (
@@ -761,7 +863,10 @@ export function SettingsView() {
               <input
                 type="text"
                 value={formData.name}
-                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                onChange={(e) => {
+                  dirtyProfileRef.current = true;
+                  setFormData({ ...formData, name: e.target.value });
+                }}
                 placeholder="Your name"
                 className="w-full min-h-[42px] bg-[#F5F6F9] dark:bg-white/[0.06] border border-[#E3E5EB] dark:border-white/[0.1] rounded-2xl px-3.5 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#9102E0]/45"
               />
@@ -774,7 +879,10 @@ export function SettingsView() {
               <input
                 type="text"
                 value={formData.username}
-                onChange={(e) => setFormData({ ...formData, username: e.target.value })}
+                onChange={(e) => {
+                  dirtyProfileRef.current = true;
+                  setFormData({ ...formData, username: e.target.value });
+                }}
                 placeholder="username"
                 className="w-full min-h-[42px] bg-[#F5F6F9] dark:bg-white/[0.06] border border-[#E3E5EB] dark:border-white/[0.1] rounded-2xl px-3.5 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#9102E0]/45"
               />
@@ -1257,7 +1365,7 @@ export function SettingsView() {
               Account &amp; Session
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 truncate">
-              Signed in as <strong>{session?.user?.email}</strong>
+              Signed in as <strong>{seedEmail}</strong>
             </p>
           </div>
 

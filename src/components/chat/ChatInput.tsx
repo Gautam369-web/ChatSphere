@@ -118,6 +118,7 @@ export function ChatInput({
   const recordingStartRef = useRef<number>(0);
   const audioLevelsRef = useRef<number[]>([]);
   const audioCtxRef = useRef<AudioContext | null>(null);
+  const lastSendStampRef = useRef<{ sig: string; at: number }>({ sig: "", at: 0 });
 
   const cleanupAudioAnalyser = useCallback(() => {
     if (audioCtxRef.current) {
@@ -194,6 +195,12 @@ export function ChatInput({
   const handleSend = () => {
     const trimmed = content.trim();
     if (!trimmed && stagedAttachments.length === 0) return;
+    const sendSig = `${conversationId}::${trimmed}::${stagedAttachments.map((a) => a.id).join(",")}`;
+    const now = Date.now();
+    if (lastSendStampRef.current.sig === sendSig && now - lastSendStampRef.current.at < 250) {
+      return;
+    }
+    lastSendStampRef.current = { sig: sendSig, at: now };
     if (trimmed.length > MAX_TEXT_MESSAGE_LENGTH) {
       setAttachmentError(
         `Text is too long (${trimmed.length.toLocaleString()} chars). Maximum is ${MAX_TEXT_MESSAGE_LENGTH.toLocaleString()} characters.`

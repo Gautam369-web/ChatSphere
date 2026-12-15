@@ -115,6 +115,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
   const blockedUserIds = useChatStore((s) => s.blockedUserIds);
   const setBlockedUserIds = useChatStore((s) => s.setBlockedUserIds);
   const removeBlockedUser = useChatStore((s) => s.removeBlockedUser);
+  const setCurrentUserId = useChatStore((s) => s.setCurrentUserId);
 
   const {
     socket,
@@ -129,7 +130,13 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
     emitMessageEdit,
     emitMessageDelete,
     emitCall,
-  } = useSocket();
+  } = useSocket(currentUser);
+
+  useEffect(() => {
+    if (currentUser?.id) {
+      setCurrentUserId(currentUser.id);
+    }
+  }, [currentUser?.id, setCurrentUserId]);
 
   const [currentTab, setCurrentTab] = useState<"chats" | "groups" | "contacts" | "settings" | "admin">("chats");
   const [isNewChatModalOpen, setIsNewChatModalOpen] = useState(false);
@@ -151,6 +158,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
   const [forwardSearch, setForwardSearch] = useState("");
   const [isBrowserOnline, setIsBrowserOnline] = useState(true);
   const [outboxCount, setOutboxCount] = useState(0);
+  const [sendError, setSendError] = useState<string | null>(null);
   const outboxFlushInFlightRef = React.useRef(false);
   const dragDepthRef = React.useRef(0);
   const lastMessageFetchRef = React.useRef<Record<string, number>>({});
@@ -939,6 +947,10 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
           }
           return "ok";
         }
+        if (res.status === 401) {
+          void fastLogout(currentUser?.id);
+          return "fatal";
+        }
         if (res.status >= 500 || res.status === 429) {
           if (hasMediaUpload) {
             updateMessage(targetConvId, clientId, { uploadProgress: undefined });
@@ -946,10 +958,14 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
           return "retryable";
         }
         writeOutbox(removeOutboxEntry(readOutbox(), clientId));
-        updateMessage(targetConvId, clientId, {
-          isOptimistic: false,
-          uploadProgress: undefined,
-        });
+        removeMessage(targetConvId, clientId);
+        const errMsg =
+          (typeof res.data?.error === "string" && res.data.error) ||
+          "Message could not be sent.";
+        setSendError(errMsg);
+        setTimeout(() => {
+          setSendError((prev) => (prev === errMsg ? null : prev));
+        }, 4500);
         return "fatal";
       } catch {
         if (hasMediaUpload) {
@@ -958,7 +974,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
         return "retryable";
       }
     },
-    [emitSendMessage, readOutbox, updateMessage, writeOutbox]
+    [currentUser?.id, emitSendMessage, readOutbox, removeMessage, updateMessage, writeOutbox]
   );
 
   const flushOutbox = useCallback(async () => {
@@ -1137,8 +1153,9 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
         sounds.playSent();
       }
 
-      // 2. Push to WebSocket room when online (<15ms!)
-      if (typeof navigator === "undefined" || navigator.onLine) {
+      // 2. Push to WebSocket room immediately when online + connected (<15ms!)
+      const socketConnectedNow = Boolean(socket?.connected);
+      if (socketConnectedNow && (typeof navigator === "undefined" || navigator.onLine)) {
         emitSendMessage(instantMessage, memberIds);
       }
 
@@ -1176,7 +1193,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
           instantId,
           bodyPayload,
           payload.replyTo,
-          false
+          !socketConnectedNow
         );
         if (outcome === "retryable") {
           if (attempt === 0) {
@@ -1615,7 +1632,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
 
       {/* 2. Middle Views based on tab */}
       {currentTab === "settings" ? (
-        <SettingsView />
+        <SettingsView fallbackUser={currentUser} />
       ) : currentTab === "contacts" ? (
         <ContactsView onStartChat={handleCreateDirectChat} />
       ) : currentTab === "admin" ? (
@@ -1684,6 +1701,23 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
                         <span>Retry now</span>
                       </button>
                     )}
+                  </div>
+                )}
+
+                {sendError && (
+                  <div
+                    role="alert"
+                    className="px-3 py-2 text-xs font-medium flex items-center justify-between gap-2 bg-rose-50 dark:bg-rose-950/60 border-b border-rose-500/30 text-rose-700 dark:text-rose-200 shrink-0"
+                  >
+                    <span className="truncate">{sendError}</span>
+                    <button
+                      type="button"
+                      onClick={() => setSendError(null)}
+                      className="p-0.5 rounded-full hover:bg-rose-500/15 shrink-0"
+                      aria-label="Dismiss error"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
                   </div>
                 )}
 

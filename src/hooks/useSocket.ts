@@ -37,8 +37,26 @@ export function resetSocket() {
   socketUserId = null;
 }
 
-export function useSocket() {
+export interface SocketFallbackUser {
+  id?: string;
+  name?: string | null;
+  username?: string | null;
+  image?: string | null;
+}
+
+export function useSocket(fallbackUser?: SocketFallbackUser | null) {
   const { data: session } = useSession();
+  const storeUserId = useChatStore((s) => s.currentUserId);
+  const activeUserId = session?.user?.id || fallbackUser?.id || storeUserId || "";
+  const activeUsername =
+    session?.user?.username ||
+    session?.user?.name ||
+    fallbackUser?.username ||
+    fallbackUser?.name ||
+    "User";
+  const activeUserName = session?.user?.name || fallbackUser?.name || activeUsername;
+  const activeUserImage = session?.user?.image || fallbackUser?.image || null;
+
   const [socket, setSocket] = useState<Socket | null>(socketInstance);
   const socketRef = useRef<Socket | null>(socketInstance);
 
@@ -52,7 +70,7 @@ export function useSocket() {
   const setActiveCall = useChatStore((s) => s.setActiveCall);
 
   useEffect(() => {
-    if (!session?.user?.id) return;
+    if (!activeUserId) return;
 
     const isNonLocal =
       typeof window !== "undefined" &&
@@ -67,16 +85,16 @@ export function useSocket() {
         ? "https://chatsphere-socket-fbcz.onrender.com"
         : process.env.NEXT_PUBLIC_SOCKET_URL || "http://localhost:3001";
 
-    if (socketInstance && socketUserId && socketUserId !== session.user.id) {
+    if (socketInstance && socketUserId && socketUserId !== activeUserId) {
       resetSocket();
     }
 
     if (!socketInstance) {
-      socketUserId = session.user.id;
+      socketUserId = activeUserId;
       socketInstance = io(socketUrl, {
         auth: {
-          userId: session.user.id,
-          username: session.user.username || session.user.name || "User",
+          userId: activeUserId,
+          username: activeUsername,
         },
         reconnectionAttempts: Infinity,
         reconnectionDelay: 1000,
@@ -189,7 +207,7 @@ export function useSocket() {
 
     const isConversationMuted = (conversationId: string) => {
       const conv = useChatStore.getState().conversations.find((c) => c.id === conversationId);
-      const myMember = conv?.members.find((m) => m.userId === session.user.id);
+      const myMember = conv?.members.find((m) => m.userId === activeUserId);
       return isMutedUntilActive(myMember?.mutedUntil);
     };
 
@@ -238,10 +256,10 @@ export function useSocket() {
       const muted = isConversationMuted(message.conversationId);
       const notificationsAllowed = state.privacySettings.notificationsEnabled;
       const alreadyInStore = (state.messages[message.conversationId] || []).some((m) => m.id === message.id);
-      if (!alreadyInStore && !muted && notificationsAllowed && message.senderId !== session.user.id) {
+      if (!alreadyInStore && !muted && notificationsAllowed && message.senderId !== activeUserId) {
         sounds.playReceived();
       }
-      addMessage(message.conversationId, message, session.user.id);
+      addMessage(message.conversationId, message, activeUserId);
       const senderHandle = message.sender?.username || message.sender?.name;
       if (senderHandle) {
         typingAutoExpire.cancel(`${message.conversationId}::${senderHandle}`);
@@ -250,7 +268,7 @@ export function useSocket() {
         useChatStore.getState().setUserRecording(message.conversationId, senderHandle, false);
       }
 
-      if (message.senderId === session.user.id) {
+      if (message.senderId === activeUserId) {
         return;
       }
 
@@ -270,7 +288,7 @@ export function useSocket() {
           const memberIds = conv?.members.map((m) => m.userId);
           socket.emit("mark_messages_read", {
             conversationId: message.conversationId,
-            readerId: session.user.id,
+            readerId: activeUserId,
             memberIds,
             messageIds: [message.id],
             upToMessageId: message.id,
@@ -306,7 +324,7 @@ export function useSocket() {
     });
 
     socket.on("new_message_notification", (message: MessageItem) => {
-      if (!message?.conversationId || message.senderId === session.user.id) return;
+      if (!message?.conversationId || message.senderId === activeUserId) return;
       const state = useChatStore.getState();
       if (state.blockedUserIds.has(message.senderId)) return;
       const muted = isConversationMuted(message.conversationId);
@@ -314,7 +332,7 @@ export function useSocket() {
       const alreadyInStore = (state.messages[message.conversationId] || []).some((m) => m.id === message.id);
 
       // Persist message and update conversation preview immediately even when viewing another chat or list
-      addMessage(message.conversationId, message, session.user.id);
+      addMessage(message.conversationId, message, activeUserId);
 
       if (!state.conversations.some((c) => c.id === message.conversationId) && !convListFetchInFlight) {
         convListFetchInFlight = fetch("/api/conversations")
@@ -461,7 +479,7 @@ export function useSocket() {
     });
 
     socket.on("peer_presence_policy_changed", ({ userId: changedUserId }: { userId?: string }) => {
-      if (!changedUserId || changedUserId === session.user.id) return;
+      if (!changedUserId || changedUserId === activeUserId) return;
       const sharesChat = useChatStore
         .getState()
         .conversations.some((c) => c.members.some((m) => m.userId === changedUserId));
@@ -525,9 +543,8 @@ export function useSocket() {
       // Keep persistent singleton across page switches unless unauthenticated
     };
   }, [
-    session?.user?.id,
-    session?.user?.name,
-    session?.user?.username,
+    activeUserId,
+    activeUsername,
     addMessage,
     updateMessage,
     removeMessage,
@@ -657,7 +674,7 @@ export function useSocket() {
       recipientUser?: { name?: string | null; username?: string; image?: string | null }
     ) => {
       const activeSock = socketInstance || socketRef.current;
-      if (!session?.user?.id) return;
+      if (!activeUserId) return;
 
       if (!activeSock || !activeSock.connected) {
         activeSock?.connect();
@@ -669,10 +686,10 @@ export function useSocket() {
           callType,
           conversationId,
           caller: {
-            id: session.user.id,
-            name: session.user.name || session.user.username || "User",
-            username: session.user.username || "",
-            image: session.user.image || null,
+            id: activeUserId,
+            name: activeUserName,
+            username: session?.user?.username || fallbackUser?.username || "",
+            image: activeUserImage,
           },
         });
       };
@@ -695,7 +712,14 @@ export function useSocket() {
         status: "outgoing",
       });
     },
-    [session?.user, setActiveCall]
+    [
+      activeUserId,
+      activeUserName,
+      activeUserImage,
+      session?.user?.username,
+      fallbackUser?.username,
+      setActiveCall,
+    ]
   );
 
   const sendCallSignal = useCallback((to: string, signal: any) => {
