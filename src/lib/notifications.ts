@@ -50,6 +50,82 @@ export function isDeviceAppInForeground(): boolean {
   return true;
 }
 
+export interface NotificationDiagnosticsSnapshot {
+  apkVersion: string;
+  androidBridge: boolean;
+  appBridge: boolean;
+  foregroundHook: boolean;
+  inForegroundNow: boolean | null;
+  osPermission: NotificationPermission | "unsupported";
+  fcmTokenPresent: boolean;
+  fcmTokenLength: number;
+  swActive: boolean;
+  isWebViewUa: boolean;
+}
+
+export function collectNotificationDiagnostics(): NotificationDiagnosticsSnapshot {
+  if (typeof window === "undefined") {
+    return {
+      apkVersion: "SSR",
+      androidBridge: false,
+      appBridge: false,
+      foregroundHook: false,
+      inForegroundNow: null,
+      osPermission: "unsupported",
+      fcmTokenPresent: false,
+      fcmTokenLength: 0,
+      swActive: false,
+      isWebViewUa: false,
+    };
+  }
+
+  const win = window as {
+    AndroidNotifications?: AndroidNotificationBridge;
+    AndroidAuth?: unknown;
+    AndroidApp?: {
+      getVersionCode?: () => number;
+      getVersionName?: () => string;
+    };
+  };
+  const ua = typeof navigator !== "undefined" ? navigator.userAgent : "";
+  const isWebViewUa = /\bAndroid\b/i.test(ua) && /\bwv\b/i.test(ua);
+  const notifBridge = getAndroidNotificationBridge();
+  const appBridge = Boolean(win.AndroidApp);
+  const versionName = win.AndroidApp?.getVersionName?.();
+  const versionCode = win.AndroidApp?.getVersionCode?.();
+
+  let apkVersion = "Web Browser";
+  if (versionName && typeof versionCode === "number" && versionCode > 0) {
+    apkVersion = `v${versionName} (b${versionCode})`;
+  } else if (notifBridge || Boolean(win.AndroidAuth)) {
+    apkVersion = "<= v1.0.4 (legacy bridge)";
+  } else if (isWebViewUa) {
+    apkVersion = "Android WebView (no bridge)";
+  }
+
+  const rawToken = notifBridge?.getFcmToken?.()?.trim() || "";
+  const foregroundHook = typeof notifBridge?.isAppInForeground === "function";
+  let inForegroundNow: boolean | null = null;
+  if (foregroundHook) {
+    try {
+      inForegroundNow = notifBridge!.isAppInForeground!() !== false;
+    } catch {}
+  }
+
+  return {
+    apkVersion,
+    androidBridge: Boolean(notifBridge),
+    appBridge,
+    foregroundHook,
+    inForegroundNow,
+    osPermission: getDeviceNotificationPermission(),
+    fcmTokenPresent: rawToken.length > 0,
+    fcmTokenLength: rawToken.length,
+    swActive: Boolean(typeof navigator !== "undefined" && navigator.serviceWorker?.controller),
+    isWebViewUa,
+  };
+}
+
 export function getDeviceNotificationPermission(): NotificationPermission | "unsupported" {
   if (typeof window === "undefined") return "unsupported";
   const androidBridge = getAndroidNotificationBridge();

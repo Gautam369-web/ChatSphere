@@ -13,7 +13,10 @@ import {
   showDeviceNotification,
   isNativeAndroidApp,
   isAndroidFcmReady,
+  collectNotificationDiagnostics,
+  NotificationDiagnosticsSnapshot,
 } from "@/lib/notifications";
+import { getSocket } from "@/hooks/useSocket";
 import { SettingsSkeleton } from "@/components/ui/Skeleton";
 import { InstallAppPrompt } from "@/components/ui/InstallAppPrompt";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
@@ -44,6 +47,8 @@ import {
   Trash2,
   Bell,
   Lock,
+  Copy,
+  RefreshCw,
 } from "lucide-react";
 
 export function SettingsView() {
@@ -72,18 +77,45 @@ export function SettingsView() {
   const [deviceNotifPerm, setDeviceNotifPerm] = useState<string>("default");
   const [isAndroidApk, setIsAndroidApk] = useState(false);
   const [androidFcmReady, setAndroidFcmReady] = useState(false);
+  const [diagSnapshot, setDiagSnapshot] = useState<NotificationDiagnosticsSnapshot | null>(null);
+  const [serverPushDiag, setServerPushDiag] = useState<{
+    serverFcmConfigured: boolean;
+    fcmCount: number;
+    webPushCount: number;
+  } | null>(null);
+  const [socketConnectedDiag, setSocketConnectedDiag] = useState(false);
+  const [copiedDiag, setCopiedDiag] = useState(false);
   const [currentPin, setCurrentPin] = useState("");
   const [newPin, setNewPin] = useState("");
   const [isUpdatingPin, setIsUpdatingPin] = useState(false);
   const [status, setStatus] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
+  const refreshDiagnostics = async (fetchServer = false) => {
+    setDeviceNotifPerm(getDeviceNotificationPermission());
+    setIsAndroidApk(isNativeAndroidApp());
+    setAndroidFcmReady(isAndroidFcmReady());
+    setDiagSnapshot(collectNotificationDiagnostics());
+    setSocketConnectedDiag(Boolean(getSocket()?.connected));
+    if (fetchServer) {
+      try {
+        const res = await fetch("/api/push/subscribe");
+        if (res.ok) {
+          const data = await res.json();
+          setServerPushDiag({
+            serverFcmConfigured: Boolean(data.serverFcmConfigured),
+            fcmCount: Number(data.fcmCount || 0),
+            webPushCount: Number(data.webPushCount || 0),
+          });
+        }
+      } catch {}
+    }
+  };
+
   useEffect(() => {
+    void refreshDiagnostics(true);
     const syncPerm = () => {
-      setDeviceNotifPerm(getDeviceNotificationPermission());
-      setIsAndroidApk(isNativeAndroidApp());
-      setAndroidFcmReady(isAndroidFcmReady());
+      void refreshDiagnostics(false);
     };
-    syncPerm();
     window.addEventListener("chatsphere:push_status", syncPerm);
     window.addEventListener("chatsphere:fcm_token", syncPerm);
     return () => {
@@ -465,6 +497,80 @@ export function SettingsView() {
           </div>
 
           <InstallAppPrompt alwaysShow />
+
+          {diagSnapshot && (
+            <div className="p-3.5 rounded-2xl bg-[#F5F6F9] dark:bg-[#171024] border border-[#E3E5EB] dark:border-white/[0.08] space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-bold uppercase tracking-wider text-[#7C02C0] dark:text-[#BC25FA]">
+                  Notification Diagnostics
+                </p>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => void refreshDiagnostics(true)}
+                    className="macos-glass-pill px-2.5 py-1 rounded-full text-[11px] font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1 cursor-pointer"
+                  >
+                    <RefreshCw className="w-3 h-3" aria-hidden="true" />
+                    <span>Refresh</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const lines = [
+                        `APK: ${diagSnapshot.apkVersion}`,
+                        `Bridge: ${diagSnapshot.androidBridge ? "Attached" : "Missing"}${diagSnapshot.isWebViewUa ? " (Android WebView)" : ""}`,
+                        `Permission: ${diagSnapshot.osPermission}`,
+                        `ForegroundHook: ${diagSnapshot.foregroundHook ? String(diagSnapshot.inForegroundNow) : "N/A"}`,
+                        `Socket: ${socketConnectedDiag ? "Connected" : "Disconnected"}`,
+                        `DeviceFCM: ${diagSnapshot.fcmTokenPresent ? `Ready (${diagSnapshot.fcmTokenLength})` : "Missing"}`,
+                        `ServerFCM: ${serverPushDiag ? (serverPushDiag.serverFcmConfigured ? "Configured" : "Not Configured") : "Unknown"}`,
+                        `SavedSubs: ${serverPushDiag ? `FCM=${serverPushDiag.fcmCount}, Web=${serverPushDiag.webPushCount}` : "Unknown"}`,
+                        `SW: ${diagSnapshot.swActive ? "Active" : "None"}`,
+                      ].join("\n");
+                      navigator.clipboard?.writeText(lines).catch(() => {});
+                      setCopiedDiag(true);
+                      setTimeout(() => setCopiedDiag(false), 1800);
+                    }}
+                    className="px-2.5 py-1 rounded-full bg-[#9102E0] hover:bg-[#7C02C0] text-[#FAFAFB] text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
+                  >
+                    <Copy className="w-3 h-3" aria-hidden="true" />
+                    <span>{copiedDiag ? "Copied" : "Copy Report"}</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] font-mono">
+                <div className="p-2 rounded-xl bg-white/80 dark:bg-white/[0.04] border border-black/[0.05] dark:border-white/[0.06]">
+                  <span className="block text-[10px] text-slate-500 dark:text-slate-400">APK Build</span>
+                  <span className="font-semibold text-slate-900 dark:text-white break-words">{diagSnapshot.apkVersion}</span>
+                </div>
+                <div className="p-2 rounded-xl bg-white/80 dark:bg-white/[0.04] border border-black/[0.05] dark:border-white/[0.06]">
+                  <span className="block text-[10px] text-slate-500 dark:text-slate-400">Android Bridge</span>
+                  <span className={`font-semibold ${diagSnapshot.androidBridge ? "text-[#7C02C0] dark:text-[#BC25FA]" : "text-rose-600 dark:text-rose-400"}`}>
+                    {diagSnapshot.androidBridge ? "Attached" : diagSnapshot.isWebViewUa ? "Missing (WebView)" : "Browser"}
+                  </span>
+                </div>
+                <div className="p-2 rounded-xl bg-white/80 dark:bg-white/[0.04] border border-black/[0.05] dark:border-white/[0.06]">
+                  <span className="block text-[10px] text-slate-500 dark:text-slate-400">Permission / Socket</span>
+                  <span className="font-semibold text-slate-900 dark:text-white">
+                    {diagSnapshot.osPermission} / {socketConnectedDiag ? "Live" : "Offline"}
+                  </span>
+                </div>
+                <div className="p-2 rounded-xl bg-white/80 dark:bg-white/[0.04] border border-black/[0.05] dark:border-white/[0.06]">
+                  <span className="block text-[10px] text-slate-500 dark:text-slate-400">FCM (Dev / Srv)</span>
+                  <span className="font-semibold text-slate-900 dark:text-white">
+                    {diagSnapshot.fcmTokenPresent ? "Dev:OK" : "Dev:No"} /{" "}
+                    {serverPushDiag ? (serverPushDiag.serverFcmConfigured ? "Srv:OK" : "Srv:No") : "..."}
+                  </span>
+                </div>
+              </div>
+              {serverPushDiag && (
+                <p className="text-[11px] font-mono text-slate-600 dark:text-slate-300">
+                  Saved Subscriptions — FCM: {serverPushDiag.fcmCount} • WebPush: {serverPushDiag.webPushCount} • SW: {diagSnapshot.swActive ? "Active" : "None"}
+                </p>
+              )}
+            </div>
+          )}
 
           <div className="flex items-center justify-between p-3.5 rounded-2xl bg-black/[0.03] dark:bg-white/[0.04] border border-black/[0.06] dark:border-white/[0.08]">
             <div>

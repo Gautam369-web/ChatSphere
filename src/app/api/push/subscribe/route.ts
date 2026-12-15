@@ -4,7 +4,7 @@ import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { sendTestPushToUser } from "@/lib/webpush";
-import { isFcmEndpoint } from "@/lib/fcm";
+import { isFcmConfigured, isFcmEndpoint } from "@/lib/fcm";
 
 const endpointSchema = z
   .string()
@@ -20,6 +20,29 @@ const subscribeSchema = z.object({
     auth: z.string().min(4).max(200),
   }),
 });
+
+export async function GET() {
+  const session = await getServerSession(authOptions);
+  if (!session?.user?.id) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  try {
+    const subs = await prisma.pushSubscription.findMany({
+      where: { userId: session.user.id },
+      select: { endpoint: true },
+    });
+    const fcmCount = subs.filter((s) => isFcmEndpoint(s.endpoint)).length;
+    return NextResponse.json({
+      serverFcmConfigured: isFcmConfigured(),
+      fcmCount,
+      webPushCount: subs.length - fcmCount,
+    });
+  } catch (err) {
+    console.error("Failed to inspect push diagnostics:", err);
+    return NextResponse.json({ error: "Failed to inspect push diagnostics" }, { status: 500 });
+  }
+}
 
 export async function POST(req: Request) {
   const session = await getServerSession(authOptions);
