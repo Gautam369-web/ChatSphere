@@ -1534,7 +1534,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
             }
           : undefined
       }
-      className="fixed inset-0 isolate flex w-full overflow-hidden bg-transparent text-slate-900 dark:text-slate-100 font-sans transition-colors duration-200 select-none"
+      className="fixed inset-0 isolate flex w-full overflow-clip bg-transparent text-slate-900 dark:text-slate-100 font-sans transition-colors duration-200 select-none"
     >
       <div className="liquid-backdrop">
         <div className="liquid-backdrop-grid" />
@@ -1682,7 +1682,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
             onDrop={handleChatDrop}
             className={`${
               !activeConversationId ? "hidden md:flex" : "flex w-full"
-            } flex-1 flex-col h-full min-h-0 overflow-hidden bg-transparent min-w-0 relative`}
+            } flex-1 flex-col h-full min-h-0 overflow-clip bg-transparent min-w-0 relative`}
           >
             <DropzoneOverlay visible={isDragOver} accent="indigo" />
             {activeConversation ? (

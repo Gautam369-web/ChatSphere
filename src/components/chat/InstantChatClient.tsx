@@ -177,7 +177,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
   const [playingAudioId, setPlayingAudioId] = useState<string | null>(null);
 
   const socketRef = useRef<Socket | null>(null);
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
   const instantTextareaRef = useRef<HTMLTextAreaElement>(null);
   const mobileViewport = useMobileViewport();
 
@@ -429,7 +429,10 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
   }, [guestId]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    const el = messagesContainerRef.current;
+    if (!el) return;
+    // Scroll only the message stream itself; scrollIntoView can shift ancestor containers and clip the header on mobile.
+    el.scrollTop = el.scrollHeight;
   }, [messages.length, typers]);
 
   const saveGuestName = (name: string) => {
@@ -812,8 +815,8 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
   // Joining / Reconnecting Skeleton State
   if (!activeRoomId && isJoining) {
     return (
-      <div className="fixed inset-0 w-full flex flex-col overflow-hidden bg-[#F5F6F9] dark:bg-[#0E0916]">
-        <header className="px-3 sm:px-5 py-2.5 glass-panel border-b border-black/[0.06] dark:border-white/[0.07] flex items-center justify-between gap-2 shrink-0">
+      <div className="fixed inset-0 w-full flex flex-col overflow-clip bg-[#F5F6F9] dark:bg-[#0E0916]">
+        <header className="px-3 sm:px-5 pt-[max(0.625rem,env(safe-area-inset-top))] pb-2.5 glass-panel border-b border-black/[0.06] dark:border-white/[0.07] flex items-center justify-between gap-2 shrink-0 sticky top-0 w-full">
           <div className="flex items-center gap-3 min-w-0">
             <Skeleton className="w-10 h-10 rounded-full shrink-0" />
             <div className="space-y-1.5">
@@ -1068,7 +1071,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
             }
           : undefined
       }
-      className="fixed inset-0 flex flex-col w-full overflow-hidden bg-[#F5F6F9] dark:bg-[#0E0916] select-none"
+      className="fixed inset-0 flex flex-col w-full overflow-clip bg-[#F5F6F9] dark:bg-[#0E0916] select-none"
     >
       <DropzoneOverlay visible={isDragOver} accent="emerald" />
       <MediaLightbox
@@ -1078,7 +1081,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
         onClose={() => setLightboxMedia(null)}
       />
       {/* Sticky WhatsApp-Style Header */}
-      <header className="h-15 sm:h-16 px-2.5 sm:px-4 glass-panel border-b border-black/[0.06] dark:border-white/[0.07] flex items-center justify-between gap-1.5 z-30 shrink-0">
+      <header className="sticky top-0 w-full min-h-[calc(3.75rem+env(safe-area-inset-top))] sm:min-h-[calc(4rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] px-2.5 sm:px-4 glass-panel border-b border-black/[0.06] dark:border-white/[0.07] flex items-center justify-between gap-1.5 z-30 shrink-0">
         <div className="flex items-center gap-2 min-w-0 flex-1">
           <AdaptiveGlassButton
             size="sm"
@@ -1242,7 +1245,10 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
       )}
 
       {/* Message Stream */}
-      <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden whatsapp-doodle-bg px-2.5 sm:px-4 py-3">
+      <div
+        ref={messagesContainerRef}
+        className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden whatsapp-doodle-bg px-2.5 sm:px-4 py-3"
+      >
         {messages.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center text-center p-3 sm:p-6">
             <SurfaceCard className="w-full max-w-xs sm:max-w-sm p-5 sm:p-6 space-y-4">
@@ -1503,7 +1509,6 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
           })
         )}
         <TypingIndicatorBubble names={typingNames} showNames />
-        <div ref={bottomRef} />
       </div>
 
       {/* Bottom Input Bar */}

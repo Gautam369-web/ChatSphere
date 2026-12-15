@@ -23,10 +23,11 @@ export function useMobileViewport() {
       if (window.scrollY !== 0 || window.scrollX !== 0) {
         window.scrollTo(0, 0);
       }
-      const keyboardOpen = window.innerHeight - vv.height > 40 || vv.offsetTop > 0;
+      const safeOffsetTop = Math.max(0, Math.round(vv.offsetTop));
+      const keyboardOpen = window.innerHeight - vv.height > 40 || safeOffsetTop > 0;
       setViewport(
         keyboardOpen
-          ? { height: Math.round(vv.height), offsetTop: Math.round(vv.offsetTop) }
+          ? { height: Math.round(vv.height), offsetTop: safeOffsetTop }
           : { offsetTop: 0 }
       );
     };
@@ -34,11 +35,15 @@ export function useMobileViewport() {
     sync();
     vv.addEventListener("resize", sync);
     vv.addEventListener("scroll", sync);
+    window.addEventListener("scroll", sync, { passive: true });
     window.addEventListener("focusin", sync);
+    window.addEventListener("focusout", sync);
     return () => {
       vv.removeEventListener("resize", sync);
       vv.removeEventListener("scroll", sync);
+      window.removeEventListener("scroll", sync);
       window.removeEventListener("focusin", sync);
+      window.removeEventListener("focusout", sync);
     };
   }, []);
 

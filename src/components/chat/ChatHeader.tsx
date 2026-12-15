@@ -236,7 +236,7 @@ export function ChatHeader({
 
   return (
     <>
-    <header className="@container h-16 px-2.5 sm:px-4 border-b border-black/[0.06] dark:border-white/[0.08] bg-white/65 dark:bg-[#0E0916]/65 backdrop-blur-md rounded-none flex items-center justify-between gap-1.5 z-30 shrink-0 sticky top-0 w-full transition-colors duration-200">
+    <header className="@container min-h-[calc(4rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] px-2.5 sm:px-4 border-b border-black/[0.06] dark:border-white/[0.08] bg-white/65 dark:bg-[#0E0916]/65 backdrop-blur-md rounded-none flex items-center justify-between gap-1.5 z-30 shrink-0 sticky top-0 w-full transition-colors duration-200">
       <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 flex-1 mr-1">
         {/* Mobile Back Button */}
         {onBackMobile && (
