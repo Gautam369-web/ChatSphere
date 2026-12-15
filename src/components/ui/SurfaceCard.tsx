@@ -17,9 +17,12 @@ export function SurfaceCard({
   ...rest
 }: SurfaceCardProps) {
   const corners = /(^|\s)!?rounded-/.test(className) ? "" : "rounded-[28px]";
+  const position = /(^|\s)!?(?:fixed|absolute|sticky|static|relative)\b/.test(className)
+    ? ""
+    : "relative";
   return (
     <div
-      className={`${corners} glass-panel relative text-slate-900 dark:text-white ${className}`}
+      className={`${corners} glass-panel ${position} text-slate-900 dark:text-white ${className}`}
       {...rest}
     >
       {children}

@@ -1527,7 +1527,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
       </div>
       {/* 1-Tap Device Notification Prompt (when inside a chat on mobile or desktop) */}
       {showNotifPrompt && !liveNotification && activeConversationId && (
-        <SurfaceCard className="fixed bottom-16 md:bottom-5 right-4 z-50 max-w-xs !rounded-2xl p-3 flex items-center gap-2.5">
+        <SurfaceCard className="!fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] md:bottom-5 right-3 left-3 sm:left-auto sm:w-80 z-50 !rounded-2xl p-3 h-auto flex items-center gap-2.5 shadow-lg">
           <div className="size-9 rounded-full bg-[#F1DFFD] dark:bg-[#430281]/75 text-[#7C02C0] dark:text-[#BC25FA] flex items-center justify-center shrink-0">
             <Bell className="w-4 h-4" aria-hidden="true" />
           </div>
@@ -1563,11 +1563,11 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
         </SurfaceCard>
       )}
 
-      {/* WhatsApp-Style Crisp Live In-App Banner (z-50 above headers, zero behind-header blur) */}
+      {/* WhatsApp-Style Crisp Live In-App Banner (z-50 above headers, compact mobile pill) */}
       {liveNotification && (
         <SurfaceCard
           role="status"
-          className="fixed top-[max(0.75rem,env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-50 w-[94%] sm:w-[420px] max-w-md !rounded-2xl p-3 flex items-center justify-between gap-3 cursor-pointer animate-in slide-in-from-top-4 duration-200"
+          className="!fixed top-[max(0.75rem,env(safe-area-inset-top))] inset-x-3 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:w-[420px] z-[60] !rounded-2xl px-3 py-2.5 h-auto max-h-20 flex items-center justify-between gap-2.5 shadow-xl cursor-pointer animate-in slide-in-from-top-4 duration-200"
           onClick={() => {
             setActiveConversationId(liveNotification.conversationId);
             setCurrentTab("chats");
