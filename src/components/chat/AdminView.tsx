@@ -85,7 +85,7 @@ export function AdminView() {
   };
 
   return (
-    <div className="flex-1 h-full overflow-y-auto bg-transparent p-4 md:p-10 max-w-5xl mx-auto pb-24 md:pb-10">
+    <div className="flex-1 h-full overflow-y-auto overflow-x-hidden bg-transparent p-4 md:p-10 max-w-5xl mx-auto pb-[calc(7.5rem+env(safe-area-inset-bottom))] md:pb-10">
       {/* Header */}
       <div className="mb-6">
         <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2.5">
@@ -265,7 +265,7 @@ export function AdminView() {
                 </div>
 
                 {rep.status === "PENDING" && (
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex items-center gap-2.5 shrink-0">
                     <AdaptiveGlassButton
                       size="sm"
                       material="tinted"

@@ -263,6 +263,29 @@ textarea {
     inset 0 -1px 0 rgba(0, 0, 0, 0.22);
 }
 
+/* Floating mobile navigation dock — higher frost density so scrolled buttons/cards stay cleanly occluded behind it */
+.macos-glass-dock {
+  background: linear-gradient(180deg, rgba(250, 250, 251, 0.94) 0%, rgba(235, 237, 243, 0.88) 100%);
+  backdrop-filter: blur(14px) saturate(180%);
+  -webkit-backdrop-filter: blur(14px) saturate(180%);
+  border: 1px solid rgba(250, 250, 251, 0.94);
+  box-shadow:
+    0 8px 26px rgba(36, 2, 81, 0.11),
+    inset 0 1px 0 rgba(250, 250, 251, 0.98),
+    inset 0 -1px 0 rgba(177, 178, 194, 0.25);
+}
+
+.dark .macos-glass-dock {
+  background: linear-gradient(180deg, rgba(26, 17, 42, 0.92) 0%, rgba(16, 10, 28, 0.88) 100%);
+  backdrop-filter: blur(14px) saturate(175%);
+  -webkit-backdrop-filter: blur(14px) saturate(175%);
+  border: 1px solid rgba(192, 194, 208, 0.22);
+  box-shadow:
+    0 10px 28px rgba(0, 0, 0, 0.48),
+    inset 0 1px 0 rgba(250, 250, 251, 0.22),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.24);
+}
+
 /* Clean logo silver-ice and deep plum backdrop with radial-faded grid only */
 .liquid-backdrop {
   position: absolute;
@@ -338,17 +361,20 @@ html[data-glass-tier="light"] .glass-panel,
 html[data-glass-tier="light"] .glass-dropdown,
 html[data-glass-tier="light"] .glass-elevated,
 html[data-glass-tier="light"] .macos-glass-pill,
+html[data-glass-tier="light"] .macos-glass-dock,
 html[data-glass-tier="light"] [class*="backdrop-blur"] {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
 
-html[data-glass-tier="light"] .macos-glass-pill {
-  background: rgba(250, 250, 251, 0.95);
+html[data-glass-tier="light"] .macos-glass-pill,
+html[data-glass-tier="light"] .macos-glass-dock {
+  background: rgba(250, 250, 251, 0.96);
 }
 
-html.dark[data-glass-tier="light"] .macos-glass-pill {
-  background: rgba(23, 16, 36, 0.96);
+html.dark[data-glass-tier="light"] .macos-glass-pill,
+html.dark[data-glass-tier="light"] .macos-glass-dock {
+  background: rgba(23, 16, 36, 0.97);
 }
 
 html[data-glass-tier="light"] .glass-panel,

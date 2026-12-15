@@ -431,32 +431,34 @@ export function ConversationList({
   return (
     <div className="w-full md:w-80 lg:w-96 h-full bg-white/60 dark:bg-[#0E0916]/65 backdrop-blur-xl border-r border-black/[0.06] dark:border-white/[0.08] flex flex-col shrink-0 transition-colors duration-200">
       {/* iOS Full-Width Hero Header with Floating Glass Controls */}
-      <div className="relative overflow-hidden shrink-0">
-        {heroMedia && (
-          isHeroVideo ? (
-            <video
-              src={heroMedia}
-              autoPlay
-              loop
-              muted
-              playsInline
-              aria-hidden="true"
-              className="absolute inset-0 w-full h-full object-cover opacity-40 dark:opacity-35 pointer-events-none"
-            />
-          ) : (
-            <img
-              src={heroMedia}
-              alt=""
-              aria-hidden="true"
-              onError={() => setHeroFailed(true)}
-              className="absolute inset-0 w-full h-full object-cover opacity-30 dark:opacity-30 scale-105 pointer-events-none !outline-none"
-            />
-          )
-        )}
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-b from-white/30 via-white/55 to-transparent dark:from-black/30 dark:via-[#0E0916]/55 dark:to-transparent backdrop-blur-[2px] pointer-events-none"
-        />
+      <div className="relative shrink-0">
+        <div className="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
+          {heroMedia && (
+            isHeroVideo ? (
+              <video
+                src={heroMedia}
+                autoPlay
+                loop
+                muted
+                playsInline
+                aria-hidden="true"
+                className="absolute inset-0 w-full h-full object-cover opacity-40 dark:opacity-35 pointer-events-none"
+              />
+            ) : (
+              <img
+                src={heroMedia}
+                alt=""
+                aria-hidden="true"
+                onError={() => setHeroFailed(true)}
+                className="absolute inset-0 w-full h-full object-cover opacity-30 dark:opacity-30 scale-105 pointer-events-none !outline-none"
+              />
+            )
+          )}
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-gradient-to-b from-white/30 via-white/55 to-transparent dark:from-black/30 dark:via-[#0E0916]/55 dark:to-transparent backdrop-blur-[2px] pointer-events-none"
+          />
+        </div>
 
         <div className="relative z-10 px-4 pt-[max(0.875rem,env(safe-area-inset-top))] pb-3 flex flex-col gap-3">
           {/* Top Floating Glass Circle Controls */}
@@ -672,7 +674,7 @@ export function ConversationList({
       </div>
 
       {/* Conversation List Scroll Area (Standard Grid Whitespace + Lifted Unread Cards) */}
-      <div className="flex-1 overflow-y-auto overflow-x-hidden px-3 pt-1.5 pb-24 md:pb-3 space-y-1.5">
+      <div className="flex-1 overflow-y-auto overflow-x-hidden px-3 pt-1.5 pb-[calc(7.5rem+env(safe-area-inset-bottom))] md:pb-3 space-y-1.5">
         {notifPerm !== "granted" && notifPerm !== "unsupported" && (
           <div className="rounded-2xl bg-[#F3E6FE]/90 dark:bg-[#2E0260]/45 border border-[#9102E0]/25 dark:border-[#BC25FA]/30 p-2.5 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0 flex-1">

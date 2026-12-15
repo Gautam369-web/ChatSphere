@@ -5,7 +5,7 @@ import Image from "next/image";
 import { signOut, useSession } from "next-auth/react";
 import { useTheme } from "@/components/providers/ThemeProvider";
 import { GlassLens } from "@/components/liquid-glass";
-import { AdaptiveGlassButton, AdaptiveGlassCounter } from "@/components/ui/AdaptiveGlass";
+import { AdaptiveGlassCounter } from "@/components/ui/AdaptiveGlass";
 import { AvatarImage } from "@/components/ui/AvatarImage";
 import { useAdaptiveGlass } from "@/lib/useDesktopGlass";
 import { canUseInteractiveWebGLLens } from "@/lib/utils";
@@ -159,17 +159,15 @@ export function SidebarNav({
 
         {/* Bottom Controls: Theme Toggle */}
         <div className="flex flex-col items-center gap-3">
-          <AdaptiveGlassButton
-            size="sm"
-            material="clear"
-            tint={0.14}
+          <button
+            type="button"
             onClick={handleToggleTheme}
             aria-label={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
             title={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
-            className="size-10 !px-0 text-slate-700 hover:text-slate-950 dark:text-slate-200 dark:hover:text-white"
+            className="size-10 rounded-full macos-glass-pill glass-spring-press flex items-center justify-center text-slate-700 hover:text-slate-950 dark:text-slate-200 dark:hover:text-white cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#9102E0]"
           >
             {isDark ? <Sun className="w-4 h-4 text-[#BC25FA]" aria-hidden="true" /> : <Moon className="w-4 h-4 text-[#9102E0]" aria-hidden="true" />}
-          </AdaptiveGlassButton>
+          </button>
         </div>
       </aside>
 
@@ -177,7 +175,7 @@ export function SidebarNav({
       {!isChatOpen && (
         <nav
           aria-label="Mobile navigation"
-          className="md:hidden fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 w-[calc(100%-1.5rem)] max-w-md rounded-full macos-glass-pill flex items-center gap-1 z-50 p-1.5 transition-colors duration-200"
+          className="md:hidden fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 w-[calc(100%-1.5rem)] max-w-md rounded-full macos-glass-dock flex items-center gap-1 z-50 p-1.5 transition-colors duration-200"
         >
           <div
             role="tablist"
@@ -236,13 +234,12 @@ export function SidebarNav({
             })}
           </div>
 
-          {/* Theme */}
-          <AdaptiveGlassButton
-            size="sm"
-            material="tinted"
+          {/* Theme toggle kept non-cohering so scrolled page GlassButtons never melt into the fixed nav */}
+          <button
+            type="button"
             onClick={handleToggleTheme}
             aria-label={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
-            className="!h-[46px] !px-3 bg-white/80 dark:bg-white/10 text-slate-700 dark:text-slate-200 flex-col !gap-0.5 shrink-0"
+            className="h-[46px] min-w-[54px] px-3 rounded-full macos-glass-pill glass-spring-press text-slate-700 dark:text-slate-200 flex flex-col items-center justify-center gap-0.5 shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#9102E0]"
           >
             {isDark ? (
               <Sun className="w-4 h-4 text-[#BC25FA]" aria-hidden="true" />
@@ -250,7 +247,7 @@ export function SidebarNav({
               <Moon className="w-4 h-4 text-[#9102E0]" aria-hidden="true" />
             )}
             <span className="text-[10px] font-semibold leading-none">{isDark ? "Light" : "Dark"}</span>
-          </AdaptiveGlassButton>
+          </button>
         </nav>
       )}
     </>
