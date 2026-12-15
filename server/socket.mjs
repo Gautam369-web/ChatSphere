@@ -157,6 +157,7 @@ const socketToUser = new Map();
 const userLastSeen = new Map();
 // Map of normalized roomId -> Instant Guest Chat Room state
 const instantRooms = new Map();
+const INSTANT_ROOM_TTL_MS = 24 * 60 * 60 * 1000;
 // Map of `${callerId}->${recipientId}` -> cached pre-offer signals while ringing
 const pendingCallSignals = new Map();
 
@@ -166,6 +167,40 @@ function normalizeRoomId(id) {
     .toUpperCase()
     .replace(/[^A-Z0-9_-]/g, "");
 }
+
+function purgeInstantRoomIfExpired(normalized, room, now = Date.now()) {
+  if (!room) return null;
+  if (typeof room.expiresAtMs === "number" && now >= room.expiresAtMs) {
+    if (room.cleanupTimer) {
+      clearTimeout(room.cleanupTimer);
+      room.cleanupTimer = null;
+    }
+    room.messages = [];
+    room.participants.clear();
+    instantRooms.delete(normalized);
+    if (io) {
+      io.to(`instant:${normalized}`).emit("instant_room_ended", {
+        roomId: normalized,
+        reason: "expired_24h",
+      });
+    }
+    return null;
+  }
+  if (Array.isArray(room.messages) && room.messages.length > 0) {
+    room.messages = room.messages.filter((msg) => {
+      const ts = msg?.createdAt ? Date.parse(msg.createdAt) : NaN;
+      return !Number.isFinite(ts) || now - ts < INSTANT_ROOM_TTL_MS;
+    });
+  }
+  return room;
+}
+
+setInterval(() => {
+  const now = Date.now();
+  for (const [rId, rm] of instantRooms.entries()) {
+    purgeInstantRoomIfExpired(rId, rm, now);
+  }
+}, 5 * 60 * 1000).unref?.();
 
 function getRoomParticipantsList(room) {
   const unique = new Map();
@@ -484,13 +519,16 @@ io.on("connection", (socket) => {
     }
 
     const displayName = (name || username || "Admin").trim().slice(0, 30) || "Admin";
-    let room = instantRooms.get(normalized);
+    const now = Date.now();
+    let room = purgeInstantRoomIfExpired(normalized, instantRooms.get(normalized), now);
     if (!room) {
       room = {
         id: normalized,
         adminId: userId,
         adminName: displayName,
-        createdAt: new Date().toISOString(),
+        createdAt: new Date(now).toISOString(),
+        createdAtMs: now,
+        expiresAtMs: now + INSTANT_ROOM_TTL_MS,
         messages: [],
         participants: new Map(),
         cleanupTimer: null,
@@ -513,6 +551,7 @@ io.on("connection", (socket) => {
       roomId: normalized,
       isAdmin: room.adminId === userId,
       adminName: room.adminName,
+      expiresAt: new Date(room.expiresAtMs).toISOString(),
       participants,
       messages: room.messages,
     });
@@ -529,12 +568,12 @@ io.on("connection", (socket) => {
       return;
     }
 
-    const room = instantRooms.get(normalized);
+    const room = purgeInstantRoomIfExpired(normalized, instantRooms.get(normalized));
     if (!room) {
       socket.emit("instant_room_error", {
         roomId: normalized,
         notFound: true,
-        message: `Room "${normalized}" does not exist yet. Ask the admin to create it, or create it yourself.`,
+        message: `Room "${normalized}" does not exist or expired after 24 hours. Ask the admin to create a fresh room.`,
       });
       return;
     }
@@ -557,6 +596,7 @@ io.on("connection", (socket) => {
       roomId: normalized,
       isAdmin: room.adminId === userId,
       adminName: room.adminName,
+      expiresAt: new Date(room.expiresAtMs || Date.now() + INSTANT_ROOM_TTL_MS).toISOString(),
       participants,
       messages: room.messages,
     });
@@ -568,7 +608,7 @@ io.on("connection", (socket) => {
 
   socket.on("instant_send_message", ({ roomId, message }, ack) => {
     const normalized = normalizeRoomId(roomId);
-    const room = instantRooms.get(normalized);
+    const room = purgeInstantRoomIfExpired(normalized, instantRooms.get(normalized));
     if (!room || !message) {
       if (typeof ack === "function") ack({ ok: false });
       return;
@@ -576,6 +616,7 @@ io.on("connection", (socket) => {
 
     const enrichedMessage = {
       ...message,
+      createdAt: message.createdAt || new Date().toISOString(),
       status: "SENT",
     };
 
@@ -593,7 +634,7 @@ io.on("connection", (socket) => {
 
   socket.on("instant_message_delivered", ({ roomId, messageId }) => {
     const normalized = normalizeRoomId(roomId);
-    const room = instantRooms.get(normalized);
+    const room = purgeInstantRoomIfExpired(normalized, instantRooms.get(normalized));
     if (!room || !messageId) return;
     const msg = room.messages.find((m) => m.id === messageId);
     if (msg && msg.senderId !== userId && msg.status !== "SEEN" && msg.status !== "DELIVERED") {
@@ -608,7 +649,7 @@ io.on("connection", (socket) => {
 
   socket.on("instant_messages_read", ({ roomId, messageIds }) => {
     const normalized = normalizeRoomId(roomId);
-    const room = instantRooms.get(normalized);
+    const room = purgeInstantRoomIfExpired(normalized, instantRooms.get(normalized));
     if (!room) return;
     const idSet = Array.isArray(messageIds) && messageIds.length > 0 ? new Set(messageIds) : null;
     const updatedIds = [];
@@ -640,7 +681,7 @@ io.on("connection", (socket) => {
 
   socket.on("instant_delete_message", ({ roomId, messageId }) => {
     const normalized = normalizeRoomId(roomId);
-    const room = instantRooms.get(normalized);
+    const room = purgeInstantRoomIfExpired(normalized, instantRooms.get(normalized));
     if (!room) return;
     room.messages = room.messages.filter((m) => m.id !== messageId);
     io.to(`instant:${normalized}`).emit("instant_message_deleted", {
@@ -651,7 +692,7 @@ io.on("connection", (socket) => {
 
   socket.on("instant_clear_room", ({ roomId }) => {
     const normalized = normalizeRoomId(roomId);
-    const room = instantRooms.get(normalized);
+    const room = purgeInstantRoomIfExpired(normalized, instantRooms.get(normalized));
     if (!room) return;
     room.messages = [];
     io.to(`instant:${normalized}`).emit("instant_room_cleared", {
@@ -667,8 +708,11 @@ io.on("connection", (socket) => {
     if (room.adminId === userId) {
       io.to(`instant:${normalized}`).emit("instant_room_ended", {
         roomId: normalized,
+        reason: "admin_ended",
       });
       if (room.cleanupTimer) clearTimeout(room.cleanupTimer);
+      room.messages = [];
+      room.participants.clear();
       instantRooms.delete(normalized);
     }
   });

@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { createConversationSchema } from "@/lib/validations/message";
 import { resolveMessageStatus, sortConversationsForSidebar } from "@/lib/utils";
 import { findBlockBetween, getViewerPrivacyContext, sanitizeConversationForViewer } from "@/lib/privacyServer";
+import { maybePurgeExpiredIncognitoData } from "@/lib/incognitoServer";
 
 export async function GET() {
   const session = await getServerSession(authOptions);
@@ -15,11 +16,17 @@ export async function GET() {
   const userId = session.user.id;
 
   try {
+    const now = new Date();
+    after(() => {
+      void maybePurgeExpiredIncognitoData(prisma).catch(() => {});
+    });
+
     const conversations = await prisma.conversation.findMany({
       where: {
-        members: {
-          some: { userId },
-        },
+        AND: [
+          { members: { some: { userId } } },
+          { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
+        ],
       },
       include: {
         members: {

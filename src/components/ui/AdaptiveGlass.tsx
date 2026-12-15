@@ -298,7 +298,7 @@ export function AdaptiveGlassTabs<T extends string>({
   onValueChange,
   options,
   className = "",
-  highlightClassName = "bg-white text-neutral-950 shadow-sm dark:bg-white/15 dark:text-white",
+  highlightClassName = "bg-[#F1DFFD] text-[#240251] shadow-sm dark:bg-[#430281] dark:text-[#FAFAFB]",
   "aria-label": ariaLabel,
 }: {
   size?: "sm" | "md";

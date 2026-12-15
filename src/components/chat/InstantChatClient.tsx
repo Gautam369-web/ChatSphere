@@ -5,6 +5,13 @@ import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { io, Socket } from "socket.io-client";
 import { formatTime, syncTextareaHeight, formatPushPreview, createTypingEmitter, mergeMonotonicStatus } from "@/lib/utils";
+import {
+  INCOGNITO_STORAGE_KEYS,
+  INCOGNITO_TTL_MS,
+  clearIncognitoBrowserStorage,
+  isIncognitoDeadlinePassed,
+  pruneExpiredIncognitoMessages,
+} from "@/lib/incognito";
 import { useMobileViewport } from "@/hooks/useMobileViewport";
 import {
   showDeviceNotification,
@@ -119,18 +126,19 @@ interface InstantChatClientProps {
 
 function getPerTabIdentity(sessionUser?: { id?: string; name?: string | null; username?: string }) {
   if (typeof window !== "undefined") {
+    clearIncognitoBrowserStorage(false);
     // sessionStorage is unique per browser tab/window and persists across refresh in that tab,
     // so two tabs on the same browser never collide onto the same "right-side" senderId.
-    let tabGuestId = sessionStorage.getItem("chatsphere_instant_tab_id");
+    let tabGuestId = sessionStorage.getItem(INCOGNITO_STORAGE_KEYS.tabId);
     if (!tabGuestId) {
       tabGuestId = `inst_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
-      sessionStorage.setItem("chatsphere_instant_tab_id", tabGuestId);
+      sessionStorage.setItem(INCOGNITO_STORAGE_KEYS.tabId, tabGuestId);
     }
     const savedName =
-      sessionStorage.getItem("chatsphere_instant_tab_name") ||
+      sessionStorage.getItem(INCOGNITO_STORAGE_KEYS.tabName) ||
       sessionUser?.name ||
       sessionUser?.username ||
-      localStorage.getItem("chatsphere_guest_name") ||
+      localStorage.getItem(INCOGNITO_STORAGE_KEYS.guestName) ||
       "";
     return { id: tabGuestId, name: savedName };
   }
@@ -198,6 +206,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
   const autoTriggeredRef = useRef(false);
   const activeRoomIdRef = useRef<string | null>(null);
   activeRoomIdRef.current = activeRoomId;
+  const roomExpiresAtRef = useRef<number | null>(null);
   const displayNameRef = useRef(displayName);
   displayNameRef.current = displayName;
 
@@ -276,7 +285,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
       setIsConnected(false);
     });
 
-    sock.on("instant_room_joined", ({ roomId, isAdmin: adminFlag, adminName: hostName, participants: parts, messages: history }) => {
+    sock.on("instant_room_joined", ({ roomId, isAdmin: adminFlag, adminName: hostName, expiresAt, participants: parts, messages: history }) => {
       setIsJoining(false);
       setErrorMsg(null);
       setNotFoundRoomId(null);
@@ -284,11 +293,28 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
       setIsAdmin(!!adminFlag);
       setAdminName(hostName || "Admin");
       setParticipants(parts || []);
-      const historyList: InstantMessage[] = history || [];
+      const parsedExp = expiresAt ? Date.parse(expiresAt) : NaN;
+      const deadlineMs = Number.isFinite(parsedExp) ? parsedExp : Date.now() + INCOGNITO_TTL_MS;
+      roomExpiresAtRef.current = deadlineMs;
+
+      const historyList: InstantMessage[] = pruneExpiredIncognitoMessages(history || []);
       setMessages(historyList);
       if (typeof window !== "undefined") {
-        sessionStorage.setItem("chatsphere_instant_active_room", roomId);
+        sessionStorage.setItem(INCOGNITO_STORAGE_KEYS.activeRoom, roomId);
+        sessionStorage.setItem(INCOGNITO_STORAGE_KEYS.expiresAt, String(deadlineMs));
         window.history.replaceState(null, "", `/instant/${roomId}`);
+      }
+      if (adminFlag) {
+        void fetch("/api/incognito", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            roomId,
+            adminId: guestId,
+            adminName: hostName || displayNameRef.current || "Admin",
+            expiresAt: new Date(deadlineMs).toISOString(),
+          }),
+        }).catch(() => {});
       }
       const unseenIds = historyList
         .filter((m) => m.senderId !== guestId && m.status !== "SEEN")
@@ -401,7 +427,10 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
       setReplyingTo(null);
     });
 
-    sock.on("instant_room_ended", () => {
+    sock.on("instant_room_ended", (payload?: { roomId?: string; reason?: string }) => {
+      const expired = payload?.reason === "expired_24h";
+      const endedRoomId = payload?.roomId || activeRoomIdRef.current;
+      roomExpiresAtRef.current = null;
       setActiveRoomId(null);
       setMessages([]);
       setParticipants([]);
@@ -411,10 +440,19 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
       setIsDragOver(false);
       setLightboxMedia(null);
       setShowParticipants(false);
-      setErrorMsg("The admin ended this instant chat room.");
+      setErrorMsg(
+        expired
+          ? "Incognito room expired after 24 hours — all history, media & database records were automatically deleted."
+          : "The admin ended this instant chat room."
+      );
+      clearIncognitoBrowserStorage(true);
       if (typeof window !== "undefined") {
-        sessionStorage.removeItem("chatsphere_instant_active_room");
         window.history.replaceState(null, "", "/instant");
+      }
+      if (endedRoomId) {
+        void fetch(`/api/incognito?roomId=${encodeURIComponent(endedRoomId)}`, {
+          method: "DELETE",
+        }).catch(() => {});
       }
     });
 
@@ -435,12 +473,53 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
     el.scrollTop = el.scrollHeight;
   }, [messages.length, typers]);
 
+  // Enforce 24h auto-purge locally if an open Incognito room remains mounted past expiration
+  useEffect(() => {
+    if (!activeRoomId) return;
+    const sweepInterval = setInterval(() => {
+      const nowMs = Date.now();
+      setMessages((prev) => {
+        const next = pruneExpiredIncognitoMessages(prev, nowMs);
+        return next.length === prev.length ? prev : next;
+      });
+      if (isIncognitoDeadlinePassed(roomExpiresAtRef.current, nowMs)) {
+        const expiredId = activeRoomIdRef.current;
+        roomExpiresAtRef.current = null;
+        setActiveRoomId(null);
+        setMessages([]);
+        setParticipants([]);
+        setTypers({});
+        setStagedAttachments([]);
+        setLightboxMedia(null);
+        setShowParticipants(false);
+        setErrorMsg("Incognito room expired after 24 hours — all history, media & database records were automatically deleted.");
+        clearIncognitoBrowserStorage(true, nowMs);
+        if (typeof window !== "undefined") {
+          window.history.replaceState(null, "", "/instant");
+        }
+        if (expiredId) {
+          void fetch(`/api/incognito?roomId=${encodeURIComponent(expiredId)}`, {
+            method: "DELETE",
+          }).catch(() => {});
+        }
+      }
+    }, 60 * 1000);
+    return () => clearInterval(sweepInterval);
+  }, [activeRoomId]);
+
   const saveGuestName = (name: string) => {
     setDisplayName(name);
     displayNameRef.current = name;
     if (typeof window !== "undefined") {
-      sessionStorage.setItem("chatsphere_instant_tab_name", name);
-      localStorage.setItem("chatsphere_guest_name", name);
+      sessionStorage.setItem(INCOGNITO_STORAGE_KEYS.tabName, name);
+      if (!sessionStorage.getItem(INCOGNITO_STORAGE_KEYS.expiresAt)) {
+        sessionStorage.setItem(INCOGNITO_STORAGE_KEYS.expiresAt, String(Date.now() + INCOGNITO_TTL_MS));
+      }
+      localStorage.setItem(INCOGNITO_STORAGE_KEYS.guestName, name);
+      localStorage.setItem(
+        INCOGNITO_STORAGE_KEYS.guestNameExpiresAt,
+        String(Date.now() + INCOGNITO_TTL_MS)
+      );
     }
   };
 
@@ -797,6 +876,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
     if (activeRoomId && socketRef.current) {
       socketRef.current.emit("instant_leave_room", { roomId: activeRoomId });
     }
+    roomExpiresAtRef.current = null;
     setActiveRoomId(null);
     setMessages([]);
     setParticipants([]);
@@ -807,7 +887,8 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
     setLightboxMedia(null);
     setShowParticipants(false);
     if (typeof window !== "undefined") {
-      sessionStorage.removeItem("chatsphere_instant_active_room");
+      sessionStorage.removeItem(INCOGNITO_STORAGE_KEYS.activeRoom);
+      sessionStorage.removeItem(INCOGNITO_STORAGE_KEYS.expiresAt);
       window.history.replaceState(null, "", "/instant");
     }
   };
@@ -1263,7 +1344,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
                   Instant Room Ready
                 </h3>
                 <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                  Share Room ID <strong className="font-mono text-[#7C02C0] dark:text-[#BC25FA]">#{activeRoomId}</strong> or the invite link so anyone can join cleanly.
+                  Share Room ID <strong className="font-mono text-[#7C02C0] dark:text-[#BC25FA]">#{activeRoomId}</strong> or the invite link so anyone can join cleanly. Auto-deletes after 24 hours.
                 </p>
               </div>
 

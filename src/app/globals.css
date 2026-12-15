@@ -3,6 +3,7 @@
 @custom-variant dark (&:where(.dark, .dark *, [data-theme=dark], [data-theme=dark] *));
 
 :root {
+  color-scheme: light;
   --glass-surface: #eff0f4;
   --background: 228 20% 97%;
   --foreground: 258 24% 11%;
@@ -27,6 +28,7 @@
 }
 
 .dark {
+  color-scheme: dark;
   --glass-surface: #161021;
   --background: 263 42% 6%;
   --foreground: 240 20% 98%;

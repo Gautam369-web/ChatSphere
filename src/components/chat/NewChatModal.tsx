@@ -167,8 +167,8 @@ export function NewChatModal({
     >
       <AdaptiveGlassDialogContent className="!p-0 max-h-[88dvh] flex flex-col !overflow-hidden">
         {/* Modal Header */}
-        <div className="p-4 border-b border-black/[0.08] dark:border-white/10 flex items-center justify-between gap-2 shrink-0">
-          <div className="min-w-0 flex-1 overflow-x-auto no-scrollbar">
+        <div className="p-4 border-b border-black/[0.08] dark:border-white/10 bg-[#FAFAFB]/92 dark:bg-[#171024]/92 flex items-center justify-between gap-2 shrink-0">
+          <div className="min-w-0 flex-1 overflow-x-auto sm:overflow-visible no-scrollbar">
             <AdaptiveGlassTabs
               aria-label="New conversation type"
               size="sm"
@@ -259,7 +259,7 @@ export function NewChatModal({
                 Incognito · Instant Chat
               </h3>
               <p className="text-xs text-slate-600 dark:text-[#C0C2D0] leading-relaxed">
-                Start a temporary chat room with zero saved database history. Guests can join with just the Room ID — no account needed.
+                Temporary room chat by Room ID. All messages, media, caches &amp; database room records auto-delete completely after 24 hours.
               </p>
             </div>
 
@@ -270,7 +270,7 @@ export function NewChatModal({
                   Instant Chat (No History)
                 </span>
                 <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#9102E0]/15 text-[#7C02C0] dark:text-[#F1DFFD] border border-[#BC25FA]/25">
-                  Ephemeral
+                  Auto-deletes 24h
                 </span>
               </div>
 

@@ -190,15 +190,17 @@ model Conversation {
   isPublic    Boolean  @default(false)
   avatar      String?
   description String?
-  inviteCode  String?  @unique
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  inviteCode  String?   @unique
+  expiresAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 
   members        ConversationMember[]
   messages       Message[]
   pinnedMessages PinnedMessage[]
 
   @@index([createdAt])
+  @@index([expiresAt])
   @@index([updatedAt(sort: Desc)])
 }
 
@@ -378,4 +380,15 @@ model Report {
 
   @@index([reporterId])
   @@index([status])
+}
+
+model IncognitoRoom {
+  id        String   @id @default(cuid())
+  roomId    String   @unique
+  adminId   String
+  adminName String   @default("Admin")
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+
+  @@index([expiresAt])
 }

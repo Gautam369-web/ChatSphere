@@ -659,7 +659,7 @@ export function ConversationList({
               size="sm"
               value={activeFilter}
               onValueChange={setActiveFilter}
-              highlightClassName="bg-[#F1DFFD] text-[#430281] dark:bg-[#430281]/75 dark:text-[#FAFAFB]"
+              highlightClassName="bg-[#F1DFFD] text-[#430281] dark:bg-[#430281] dark:text-[#FAFAFB]"
               options={[
                 { value: "all", label: "All" },
                 { value: "unread", label: "Unread" },
