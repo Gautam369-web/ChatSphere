@@ -1128,7 +1128,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
             </div>
           )}
 
-          <InstallAppPrompt />
+          <InstallAppPrompt flat />
         </AdaptiveGlassCard>
       </div>
     );

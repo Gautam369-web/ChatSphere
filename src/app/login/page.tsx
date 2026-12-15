@@ -417,7 +417,7 @@ export default function LoginPage() {
             </div>
           </div>
 
-          <InstallAppPrompt className="mt-4" />
+          <InstallAppPrompt flat className="mt-4" />
 
           {/* Footer Navigation */}
           <p className="text-center text-xs text-slate-600 dark:text-slate-400 mt-5 pt-4 border-t border-black/[0.07] dark:border-white/[0.08]">

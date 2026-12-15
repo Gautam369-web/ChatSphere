@@ -1541,7 +1541,10 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
       </div>
       {/* 1-Tap Device Notification Prompt (when inside a chat on mobile or desktop) */}
       {showNotifPrompt && !liveNotification && activeConversationId && (
-        <SurfaceCard className="!fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] md:bottom-5 right-3 left-3 sm:left-auto sm:w-80 z-50 !rounded-2xl p-3 h-auto flex items-center gap-2.5 shadow-lg">
+        <SurfaceCard
+          variant="elevated"
+          className="!fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] md:bottom-5 right-3 left-3 sm:left-auto sm:w-80 z-50 !rounded-2xl p-3 h-auto flex items-center gap-2.5 shadow-lg"
+        >
           <div className="size-9 rounded-full bg-[#F1DFFD] dark:bg-[#430281]/75 text-[#7C02C0] dark:text-[#BC25FA] flex items-center justify-center shrink-0">
             <Bell className="w-4 h-4" aria-hidden="true" />
           </div>
@@ -1570,16 +1573,17 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
               localStorage.setItem("chatsphere_notif_prompt_dismissed", "1");
               setShowNotifPrompt(false);
             }}
-            className="macos-glass-pill size-7 flex items-center justify-center rounded-full text-slate-500 hover:text-slate-800 dark:text-slate-300 dark:hover:text-white cursor-pointer shrink-0"
+            className="size-7 flex items-center justify-center rounded-full hover:bg-black/[0.06] dark:hover:bg-white/10 text-slate-500 hover:text-slate-800 dark:text-slate-300 dark:hover:text-white cursor-pointer shrink-0 transition-colors"
           >
             <X className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
         </SurfaceCard>
       )}
 
-      {/* WhatsApp-Style Crisp Live In-App Banner (z-50 above headers, compact mobile pill) */}
+      {/* WhatsApp-Style Crisp Live In-App Banner (z-60 above headers, opaque-frosted mobile pill) */}
       {liveNotification && (
         <SurfaceCard
+          variant="elevated"
           role="status"
           className="!fixed top-[max(0.75rem,env(safe-area-inset-top))] inset-x-3 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:w-[420px] z-[60] !rounded-2xl px-3 py-2.5 h-auto max-h-20 flex items-center justify-between gap-2.5 shadow-xl cursor-pointer animate-in slide-in-from-top-4 duration-200"
           onClick={() => {
@@ -1623,7 +1627,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
               e.stopPropagation();
               setLiveNotification(null);
             }}
-            className="macos-glass-pill size-8 flex items-center justify-center text-slate-500 hover:text-slate-800 dark:text-slate-300 dark:hover:text-white rounded-full transition-colors shrink-0 cursor-pointer"
+            className="size-8 flex items-center justify-center text-slate-500 hover:text-slate-800 dark:text-slate-300 dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-white/10 rounded-full transition-colors shrink-0 cursor-pointer"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -1771,7 +1775,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
                         type="button"
                         aria-label="Clear selected messages"
                         onClick={() => setSelectedMessageIds(new Set())}
-                        className="macos-glass-pill size-8 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-200 cursor-pointer"
+                        className="size-8 rounded-full bg-black/[0.06] hover:bg-black/[0.1] dark:bg-white/[0.08] dark:hover:bg-white/[0.14] flex items-center justify-center text-slate-700 dark:text-slate-200 cursor-pointer transition-colors"
                       >
                         <X className="w-4 h-4" />
                       </button>
@@ -1794,7 +1798,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
                           }
                           setSelectedMessageIds(new Set());
                         }}
-                        className="macos-glass-pill px-3 py-1.5 rounded-full text-slate-800 dark:text-slate-200 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                        className="px-3 py-1.5 rounded-full bg-black/[0.06] hover:bg-black/[0.1] dark:bg-white/[0.08] dark:hover:bg-white/[0.14] text-slate-800 dark:text-slate-200 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
                       >
                         <Copy className="w-3.5 h-3.5" />
                         <span>Copy</span>
@@ -1969,6 +1973,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
           onClick={() => setForwardModalMessages(null)}
         >
           <SurfaceCard
+            variant="elevated"
             className="w-full sm:max-w-md rounded-t-3xl rounded-b-none sm:rounded-[28px] overflow-hidden flex flex-col max-h-[82dvh]"
             onClick={(e) => e.stopPropagation()}
           >
@@ -1985,7 +1990,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
                 type="button"
                 aria-label="Close forward modal"
                 onClick={() => setForwardModalMessages(null)}
-                className="macos-glass-pill size-8 rounded-full flex items-center justify-center text-slate-500 hover:text-slate-800 dark:text-slate-300 dark:hover:text-white cursor-pointer"
+                className="size-8 rounded-full hover:bg-black/[0.06] dark:hover:bg-white/10 flex items-center justify-center text-slate-500 hover:text-slate-800 dark:text-slate-300 dark:hover:text-white cursor-pointer transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -2069,7 +2074,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
               <button
                 type="button"
                 onClick={() => setForwardModalMessages(null)}
-                className="macos-glass-pill px-4 py-2 rounded-full text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+                className="px-4 py-2 rounded-full bg-black/[0.06] hover:bg-black/[0.1] dark:bg-white/[0.08] dark:hover:bg-white/[0.14] text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer transition-colors"
               >
                 Cancel
               </button>

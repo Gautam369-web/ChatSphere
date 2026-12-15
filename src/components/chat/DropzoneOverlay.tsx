@@ -24,6 +24,7 @@ export function DropzoneOverlay({ visible, accent = "indigo" }: DropzoneOverlayP
 
   return (
     <SurfaceCard
+      variant="elevated"
       className={`pointer-events-none absolute inset-3 z-50 border-2 border-dashed ${borderClass} flex flex-col items-center justify-center p-6 text-center animate-in fade-in duration-150`}
     >
       <div
@@ -39,15 +40,15 @@ export function DropzoneOverlay({ visible, accent = "indigo" }: DropzoneOverlayP
       </p>
 
       <div className="flex flex-wrap items-center justify-center gap-2 mt-4">
-        <span className="macos-glass-pill inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-slate-700 dark:text-slate-200">
+        <span className="bg-black/[0.05] dark:bg-white/[0.08] border border-black/[0.08] dark:border-white/[0.12] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-slate-700 dark:text-slate-200">
           <ImageIcon className="w-3.5 h-3.5" />
           Pictures & Videos
         </span>
-        <span className="macos-glass-pill inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-slate-700 dark:text-slate-200">
+        <span className="bg-black/[0.05] dark:bg-white/[0.08] border border-black/[0.08] dark:border-white/[0.12] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-slate-700 dark:text-slate-200">
           <FileText className="w-3.5 h-3.5" />
           PDF / Docs / All Files
         </span>
-        <span className="macos-glass-pill inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-slate-700 dark:text-slate-200">
+        <span className="bg-black/[0.05] dark:bg-white/[0.08] border border-black/[0.08] dark:border-white/[0.12] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-slate-700 dark:text-slate-200">
           <FolderArchive className="w-3.5 h-3.5" />
           Folders
         </span>

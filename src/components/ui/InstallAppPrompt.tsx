@@ -9,12 +9,14 @@ import { AdaptiveGlassButton } from "@/components/ui/AdaptiveGlass";
 interface InstallAppPromptProps {
   dismissKey?: string;
   alwaysShow?: boolean;
+  flat?: boolean;
   className?: string;
 }
 
 export function InstallAppPrompt({
   dismissKey = "chatsphere_install_banner_dismissed",
   alwaysShow = false,
+  flat = false,
   className = "",
 }: InstallAppPromptProps) {
   const { isStandalone, platform, canNativeInstall, triggerInstall } = useInstallPrompt();
@@ -42,6 +44,7 @@ export function InstallAppPrompt({
 
   return (
     <SurfaceCard
+      variant={flat ? "flat" : "panel"}
       className={`rounded-2xl p-2.5 sm:p-3 space-y-2 ${className}`}
     >
       <div className="flex items-center justify-between gap-2">
@@ -62,14 +65,24 @@ export function InstallAppPrompt({
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
-          <AdaptiveGlassButton
-            size="sm"
-            material="tinted"
-            onClick={handleInstallClick}
-            className="bg-[#9102E0] hover:bg-[#7C02C0] text-[#FAFAFB]"
-          >
-            Install
-          </AdaptiveGlassButton>
+          {flat ? (
+            <button
+              type="button"
+              onClick={handleInstallClick}
+              className="h-8 px-3 rounded-full bg-[#9102E0] hover:bg-[#7C02C0] text-[#FAFAFB] text-xs font-semibold transition active:scale-95 cursor-pointer"
+            >
+              Install
+            </button>
+          ) : (
+            <AdaptiveGlassButton
+              size="sm"
+              material="tinted"
+              onClick={handleInstallClick}
+              className="bg-[#9102E0] hover:bg-[#7C02C0] text-[#FAFAFB]"
+            >
+              Install
+            </AdaptiveGlassButton>
+          )}
           {!alwaysShow && (
             <button
               type="button"

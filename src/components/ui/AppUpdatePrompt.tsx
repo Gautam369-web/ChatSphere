@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Download, RefreshCw, Sparkles, X } from "lucide-react";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
-import { AdaptiveGlassActionButton } from "@/components/ui/AdaptiveGlass";
+import { sweepFrom, sweepPage } from "@/components/liquid-glass/glass-sweep";
 import { registerNotificationServiceWorker } from "@/lib/notifications";
 import { shouldOfferAndroidApkUpdate, shouldOfferAppUpdate } from "@/lib/utils";
 
@@ -338,46 +338,47 @@ export function AppUpdatePrompt() {
       <div
         role="status"
         aria-live="polite"
-        className="fixed top-[max(0.75rem,env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-[120] w-[calc(100%-1.5rem)] max-w-md animate-in slide-in-from-top-3 fade-in duration-200"
+        className="fixed top-[max(0.75rem,env(safe-area-inset-top))] inset-x-3 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:w-[440px] z-[120] animate-in slide-in-from-top-3 fade-in duration-150"
       >
-        <SurfaceCard className="rounded-2xl p-3 flex items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="size-9 rounded-xl bg-[#9102E0]/12 text-[#9102E0] dark:text-[#BC25FA] flex items-center justify-center shrink-0">
+        <SurfaceCard
+          variant="elevated"
+          className="rounded-2xl p-3 flex items-center justify-between gap-2.5"
+        >
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+            <div className="size-9 rounded-xl bg-[#9102E0]/15 text-[#7C02C0] dark:text-[#BC25FA] flex items-center justify-center shrink-0">
               <Download className="w-4 h-4" aria-hidden="true" />
             </div>
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5">
-                <p className="text-xs sm:text-sm font-bold text-neutral-900 dark:text-white truncate">
-                  Android update available
+                <p className="text-xs sm:text-sm font-bold text-slate-950 dark:text-white truncate">
+                  Android update
                 </p>
-                <span className="px-1.5 py-0.5 rounded-full bg-black/[0.05] dark:bg-white/10 text-[10px] font-mono text-neutral-600 dark:text-neutral-300 shrink-0">
+                <span className="px-1.5 py-0.5 rounded-full bg-black/[0.06] dark:bg-white/10 text-[10px] font-mono text-slate-700 dark:text-slate-200 shrink-0">
                   v{apkUpdate.versionName}
                 </span>
               </div>
-              <p className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate">
-                Tap Update APK and open the download notification
+              <p className="text-[11px] text-slate-600 dark:text-slate-300 truncate">
+                Tap Update APK to install
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            <AdaptiveGlassActionButton
-              size="sm"
-              material="tinted"
-              className="bg-[#9102E0] hover:bg-[#7C02C0] text-[#FAFAFB]"
-              pendingLabel="Starting"
-              successLabel="Downloading"
-              icon={<Download className="w-3.5 h-3.5" aria-hidden="true" />}
-              onAction={handleDownloadApk}
+            <button
+              type="button"
+              disabled={isDownloadingApk}
+              onClick={handleDownloadApk}
+              className="h-8 px-3 rounded-full bg-[#9102E0] hover:bg-[#7C02C0] text-[#FAFAFB] text-xs font-semibold flex items-center gap-1.5 shadow-sm transition active:scale-95 shrink-0 cursor-pointer disabled:opacity-60"
             >
-              Update APK
-            </AdaptiveGlassActionButton>
+              <Download className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{isDownloadingApk ? "Starting..." : "Update APK"}</span>
+            </button>
 
             <button
               type="button"
               aria-label="Dismiss Android update notification"
               onClick={handleDismissApk}
-              className="macos-glass-pill size-8 rounded-full flex items-center justify-center text-neutral-500 hover:text-neutral-900 dark:text-neutral-300 dark:hover:text-white transition-colors cursor-pointer"
+              className="size-8 rounded-full flex items-center justify-center text-slate-500 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
             >
               <X className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
@@ -391,53 +392,64 @@ export function AppUpdatePrompt() {
     <div
       role="status"
       aria-live="polite"
-      className="fixed top-[max(0.75rem,env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-[120] w-[calc(100%-1.5rem)] max-w-md animate-in slide-in-from-top-3 fade-in duration-200"
+      className="fixed top-[max(0.75rem,env(safe-area-inset-top))] inset-x-3 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:w-[440px] z-[120] animate-in slide-in-from-top-3 fade-in duration-150"
     >
-      <SurfaceCard className="rounded-2xl p-3 flex items-center justify-between gap-2.5">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="size-9 rounded-xl bg-[#9102E0]/12 text-[#9102E0] dark:text-[#BC25FA] flex items-center justify-center shrink-0">
+      <SurfaceCard
+        variant="elevated"
+        className="rounded-2xl p-3 flex items-center justify-between gap-2.5"
+      >
+        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+          <div className="size-9 rounded-xl bg-[#9102E0]/15 text-[#7C02C0] dark:text-[#BC25FA] flex items-center justify-center shrink-0">
             <Sparkles className="w-4 h-4" aria-hidden="true" />
           </div>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5">
-              <p className="text-xs sm:text-sm font-bold text-neutral-900 dark:text-white truncate">
-                New version available
+              <p className="text-xs sm:text-sm font-bold text-slate-950 dark:text-white truncate">
+                Update available
               </p>
               {latestVersion && (
-                <span className="px-1.5 py-0.5 rounded-full bg-black/[0.05] dark:bg-white/10 text-[10px] font-mono text-neutral-600 dark:text-neutral-300 shrink-0">
+                <span className="px-1.5 py-0.5 rounded-full bg-black/[0.06] dark:bg-white/10 text-[10px] font-mono text-slate-700 dark:text-slate-200 shrink-0">
                   v{latestVersion}
                 </span>
               )}
             </div>
-            <p className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate">
-              Update now to get the latest improvements
+            <p className="text-[11px] text-slate-600 dark:text-slate-300 truncate">
+              Tap Update to apply latest build
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          <AdaptiveGlassActionButton
-            size="sm"
-            material="tinted"
-            className="bg-[#9102E0] hover:bg-[#7C02C0] text-[#FAFAFB]"
-            pendingLabel="Updating"
-            successLabel="Updated"
-            icon={<RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />}
-            onAction={handleApplyUpdate}
-            sweep={{
-              from: "center",
-              colors: UPDATE_WAVE_VIOLET,
-              change: triggerReloadAfterWave,
+          <button
+            type="button"
+            disabled={isUpdating}
+            onClick={(e) => {
+              const origin = sweepFrom(e.currentTarget, "center");
+              const work = handleApplyUpdate();
+              const started = sweepPage({
+                ...origin,
+                from: "center",
+                colors: [...UPDATE_WAVE_VIOLET],
+                under: null,
+                work,
+                change: triggerReloadAfterWave,
+                tune: { gather: 0, snap: 80, run: 420, wave: { anticipation: 0.02 } },
+              });
+              if (!started) {
+                work.finally(() => window.location.reload());
+              }
             }}
+            className="h-8 px-3 rounded-full bg-[#9102E0] hover:bg-[#7C02C0] text-[#FAFAFB] text-xs font-semibold flex items-center gap-1.5 shadow-sm transition active:scale-95 shrink-0 cursor-pointer disabled:opacity-60"
           >
-            Update
-          </AdaptiveGlassActionButton>
+            <RefreshCw className={`w-3.5 h-3.5 ${isUpdating ? "animate-spin" : ""}`} aria-hidden="true" />
+            <span>{isUpdating ? "Updating..." : "Update"}</span>
+          </button>
 
           <button
             type="button"
             aria-label="Dismiss update notification"
             onClick={handleDismiss}
-            className="macos-glass-pill size-8 rounded-full flex items-center justify-center text-neutral-500 hover:text-neutral-900 dark:text-neutral-300 dark:hover:text-white transition-colors cursor-pointer"
+            className="size-8 rounded-full flex items-center justify-center text-slate-500 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
           >
             <X className="w-3.5 h-3.5" aria-hidden="true" />
           </button>

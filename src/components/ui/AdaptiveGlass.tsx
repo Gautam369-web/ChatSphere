@@ -935,6 +935,7 @@ export function AdaptiveGlassDialogContent({
         }}
         render={
           <SurfaceCard
+            variant="elevated"
             className={`${place} inset-0 m-auto flex h-fit flex-col gap-4 ${within} ${widthCls} rounded-[32px] p-5 sm:p-6 text-[15px] text-neutral-900 dark:text-white outline-none overflow-visible ${APPLE_DIALOG_MOTION} ${className}`}
           />
         }

@@ -30,7 +30,7 @@ export function AttachmentTray({
   if (attachments.length === 0 && !isProcessing) return null;
 
   return (
-    <SurfaceCard className="w-full min-w-0 overflow-hidden mb-2.5 p-2 sm:p-2.5 !rounded-2xl space-y-2">
+    <SurfaceCard variant="flat" className="w-full min-w-0 overflow-hidden mb-2.5 p-2 sm:p-2.5 !rounded-2xl space-y-2">
       <div className="flex items-center justify-between gap-2 px-1">
         <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 tabular-nums truncate">
           {isProcessing
@@ -103,7 +103,7 @@ export function AttachmentTray({
               <button
                 type="button"
                 onClick={() => onRemove(att.id)}
-                className="macos-glass-pill absolute top-1.5 right-1.5 w-5 h-5 rounded-full hover:bg-rose-500 hover:text-white text-slate-600 dark:text-slate-200 flex items-center justify-center transition-colors cursor-pointer"
+                className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-black/55 hover:bg-rose-500 text-white flex items-center justify-center transition-colors cursor-pointer"
                 title="Remove attachment"
               >
                 <X className="w-3 h-3" />
