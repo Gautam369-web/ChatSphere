@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { applyPresenceMaskToUser } from "@/lib/privacy";
+import { findBlockBetween, getViewerPrivacyContext } from "@/lib/privacyServer";
 
 export async function GET() {
   const session = await getServerSession(authOptions);
@@ -20,10 +22,10 @@ export async function GET() {
       },
       include: {
         sender: {
-          select: { id: true, name: true, username: true, email: true, image: true, bio: true, statusMessage: true, isOnline: true, lastSeen: true },
+          select: { id: true, name: true, username: true, email: true, image: true, bio: true, statusMessage: true, isOnline: true, lastSeen: true, profile: { select: { privacyLastSeen: true } } },
         },
         receiver: {
-          select: { id: true, name: true, username: true, email: true, image: true, bio: true, statusMessage: true, isOnline: true, lastSeen: true },
+          select: { id: true, name: true, username: true, email: true, image: true, bio: true, statusMessage: true, isOnline: true, lastSeen: true, profile: { select: { privacyLastSeen: true } } },
         },
       },
     });
@@ -36,7 +38,7 @@ export async function GET() {
       },
       include: {
         sender: {
-          select: { id: true, name: true, username: true, email: true, image: true, bio: true, statusMessage: true, isOnline: true, lastSeen: true },
+          select: { id: true, name: true, username: true, email: true, image: true, bio: true, statusMessage: true, isOnline: true, lastSeen: true, profile: { select: { privacyLastSeen: true } } },
         },
       },
     });
@@ -49,7 +51,7 @@ export async function GET() {
       },
       include: {
         receiver: {
-          select: { id: true, name: true, username: true, email: true, image: true, bio: true, statusMessage: true, isOnline: true, lastSeen: true },
+          select: { id: true, name: true, username: true, email: true, image: true, bio: true, statusMessage: true, isOnline: true, lastSeen: true, profile: { select: { privacyLastSeen: true } } },
         },
       },
     });
@@ -62,10 +64,22 @@ export async function GET() {
       };
     });
 
+    const privacyCtx = await getViewerPrivacyContext(userId);
+    const maskUser = <T extends { id: string; isOnline: boolean; lastSeen: Date | string | null; profile?: { privacyLastSeen?: string | null } | null }>(u: T) => {
+      const { profile, ...pub } = u;
+      return applyPresenceMaskToUser(pub, {
+        viewerId: userId,
+        targetPrivacy: profile?.privacyLastSeen,
+        viewerPrivacy: privacyCtx.myPrivacy.privacyLastSeen,
+        acceptedContactIds: privacyCtx.acceptedContactIds,
+        blockedUserIds: privacyCtx.eitherBlockedIds,
+      });
+    };
+
     return NextResponse.json({
-      contacts: formattedContacts,
-      receivedRequests,
-      sentRequests,
+      contacts: formattedContacts.map((c) => ({ ...c, user: maskUser(c.user) })),
+      receivedRequests: receivedRequests.map((r) => ({ ...r, sender: maskUser(r.sender) })),
+      sentRequests: sentRequests.map((r) => ({ ...r, receiver: maskUser(r.receiver) })),
     });
   } catch (error: any) {
     console.error("Error fetching contacts:", error);
@@ -98,6 +112,14 @@ export async function POST(req: Request) {
 
     if (target.id === userId) {
       return NextResponse.json({ error: "Cannot add yourself as a contact" }, { status: 400 });
+    }
+
+    const activeBlock = await findBlockBetween(userId, target.id);
+    if (activeBlock) {
+      return NextResponse.json(
+        { error: "Cannot send contact request while a block is active" },
+        { status: 403 }
+      );
     }
 
     // Check existing relationship

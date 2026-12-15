@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { getViewerPrivacyContext, sanitizeConversationForViewer } from "@/lib/privacyServer";
 import { z } from "zod";
 
 const patchConversationSchema = z.object({
@@ -45,6 +46,7 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
                 role: true,
                 isOnline: true,
                 lastSeen: true,
+                profile: { select: { privacyLastSeen: true } },
               },
             },
           },
@@ -74,7 +76,10 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
       return NextResponse.json({ error: "You are not a member of this chat" }, { status: 403 });
     }
 
-    return NextResponse.json({ conversation });
+    const privacyCtx = await getViewerPrivacyContext(session.user.id);
+    return NextResponse.json({
+      conversation: sanitizeConversationForViewer(conversation, session.user.id, privacyCtx),
+    });
   } catch (error: any) {
     console.error("Error fetching conversation:", error);
     return NextResponse.json({ error: "Failed to fetch conversation" }, { status: 500 });

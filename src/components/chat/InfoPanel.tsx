@@ -5,6 +5,7 @@ import { useSession } from "next-auth/react";
 import { ConversationItem, MessageItem } from "@/types";
 import { useChatStore } from "@/store/useChatStore";
 import { formatLastSeen } from "@/lib/utils";
+import { getVisibleUserPresence } from "@/lib/privacy";
 import { MediaLightbox } from "./MediaLightbox";
 import {
   AdaptiveGlassButton,
@@ -24,6 +25,7 @@ import {
   Pin,
   BellOff,
   Bell,
+  Ban,
   ShieldAlert,
   LogOut,
   Trash2,
@@ -55,6 +57,10 @@ export function InfoPanel({
     onlineUsers,
     userLastSeen,
     presenceSynced,
+    privacySettings,
+    blockedUserIds,
+    addBlockedUser,
+    removeBlockedUser,
     removeConversation,
     setActiveConversationId,
     setInfoPanelOpen,
@@ -64,6 +70,8 @@ export function InfoPanel({
   const [isMuted, setIsMuted] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [showBlockModal, setShowBlockModal] = useState(false);
+  const [isUpdatingBlock, setIsUpdatingBlock] = useState(false);
   const [lightboxMedia, setLightboxMedia] = useState<MessageItem | null>(null);
 
   const handleConfirmDelete = async () => {
@@ -90,12 +98,44 @@ export function InfoPanel({
 
   const otherMember = conversation.members.find((m) => m.userId !== currentUserId);
   const otherUser = otherMember?.user;
-  const isOnline = otherUser
-    ? presenceSynced
-      ? onlineUsers.has(otherUser.id)
-      : onlineUsers.has(otherUser.id) || otherUser.isOnline
-    : false;
-  const lastSeenValue = otherUser ? userLastSeen[otherUser.id] || otherUser.lastSeen : null;
+  const { isOnline, lastSeen: lastSeenValue } = getVisibleUserPresence({
+    user: otherUser,
+    onlineUsers,
+    userLastSeen,
+    presenceSynced,
+    viewerPrivacyLastSeen: privacySettings.privacyLastSeen,
+    blockedUserIds,
+  });
+  const isOtherBlocked = Boolean(!conversation.isGroup && otherUser && blockedUserIds.has(otherUser.id));
+
+  const handleToggleBlock = async () => {
+    if (!otherUser) return;
+    try {
+      setIsUpdatingBlock(true);
+      if (isOtherBlocked) {
+        const res = await fetch(`/api/blocks?targetUserId=${encodeURIComponent(otherUser.id)}`, {
+          method: "DELETE",
+        });
+        if (res.ok) {
+          removeBlockedUser(otherUser.id);
+        }
+      } else {
+        const res = await fetch("/api/blocks", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ targetUserId: otherUser.id }),
+        });
+        if (res.ok) {
+          addBlockedUser(otherUser.id);
+          setShowBlockModal(false);
+        }
+      }
+    } catch (err) {
+      console.error("Failed to toggle block:", err);
+    } finally {
+      setIsUpdatingBlock(false);
+    }
+  };
 
   const title = conversation.isGroup
     ? conversation.name || "Group Chat"
@@ -158,9 +198,7 @@ export function InfoPanel({
               <span className="text-slate-500 dark:text-slate-400">
                 last seen {formatLastSeen(lastSeenValue)}
               </span>
-            ) : (
-              <span className="text-slate-500 dark:text-slate-400">Offline</span>
-            )}
+            ) : null}
           </p>
           {conversation.description && (
             <p className="text-xs text-slate-600 dark:text-slate-300 mt-2.5 px-3 py-1.5 bg-slate-100 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700/50">
@@ -222,9 +260,25 @@ export function InfoPanel({
               <span>Leave Group</span>
             </AdaptiveGlassButton>
           ) : (
-            <AdaptiveGlassButton size="md" material="tinted">
-              <ShieldAlert className="w-3.5 h-3.5 text-rose-500" />
-              <span>Report User</span>
+            <AdaptiveGlassButton
+              size="md"
+              material="tinted"
+              disabled={isUpdatingBlock}
+              onClick={() => {
+                if (isOtherBlocked) {
+                  void handleToggleBlock();
+                } else {
+                  setShowBlockModal(true);
+                }
+              }}
+              className={
+                isOtherBlocked
+                  ? "bg-[#F1DFFD] dark:bg-[#430281]/60 text-[#430281] dark:text-[#BC25FA] border border-[#9102E0]/35"
+                  : "text-rose-600 dark:text-rose-300"
+              }
+            >
+              <Ban className="w-3.5 h-3.5 text-rose-500" />
+              <span>{isOtherBlocked ? "Unblock" : "Block"}</span>
             </AdaptiveGlassButton>
           )}
         </div>
@@ -248,7 +302,13 @@ export function InfoPanel({
           <div className="space-y-2">
             {conversation.members.map((member) => {
               const u = member.user;
-              const isUserOnline = onlineUsers.has(u.id) || u.isOnline;
+              const { isOnline: isUserOnline } = getVisibleUserPresence({
+                user: u,
+                onlineUsers,
+                presenceSynced,
+                viewerPrivacyLastSeen: privacySettings.privacyLastSeen,
+                blockedUserIds,
+              });
               return (
                 <div
                   key={member.id}
@@ -395,6 +455,34 @@ export function InfoPanel({
               disabled={isDeleting}
             >
               {isDeleting ? "Deleting..." : "Delete Chat"}
+            </AdaptiveGlassDialogClose>
+          </AdaptiveGlassDialogFooter>
+        </AdaptiveGlassDialogContent>
+      </AdaptiveGlassDialog>
+
+      <AdaptiveGlassDialog
+        alert
+        open={showBlockModal}
+        onOpenChange={(open) => {
+          if (!open && !isUpdatingBlock) setShowBlockModal(false);
+        }}
+      >
+        <AdaptiveGlassDialogContent>
+          <AdaptiveGlassDialogIcon className="bg-rose-500/12 text-rose-500">
+            <Ban className="w-5 h-5" />
+          </AdaptiveGlassDialogIcon>
+          <AdaptiveGlassDialogTitle>Block {title}?</AdaptiveGlassDialogTitle>
+          <AdaptiveGlassDialogDescription>
+            Blocked contacts can no longer call you or send you messages. You can unblock them anytime in Settings or Chat Info.
+          </AdaptiveGlassDialogDescription>
+          <AdaptiveGlassDialogFooter>
+            <AdaptiveGlassDialogClose disabled={isUpdatingBlock}>Cancel</AdaptiveGlassDialogClose>
+            <AdaptiveGlassDialogClose
+              variant="destructive"
+              action={handleToggleBlock}
+              disabled={isUpdatingBlock}
+            >
+              {isUpdatingBlock ? "Blocking..." : "Block Contact"}
             </AdaptiveGlassDialogClose>
           </AdaptiveGlassDialogFooter>
         </AdaptiveGlassDialogContent>

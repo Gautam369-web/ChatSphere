@@ -144,34 +144,47 @@ export async function sendPushToConversationRecipients(params: {
   fileName?: string | null;
   messageId: string;
 }) {
-  const conversation = await prisma.conversation.findUnique({
-    where: { id: params.conversationId },
-    select: {
-      isGroup: true,
-      name: true,
-      members: {
-        where: { userId: { not: params.senderId } },
-        select: {
-          mutedUntil: true,
-          user: {
-            select: {
-              id: true,
-              profile: { select: { notificationsEnabled: true } },
-              pushSubscriptions: {
-                select: { id: true, endpoint: true, p256dh: true, auth: true },
+  const [conversation, blocks] = await Promise.all([
+    prisma.conversation.findUnique({
+      where: { id: params.conversationId },
+      select: {
+        isGroup: true,
+        name: true,
+        members: {
+          where: { userId: { not: params.senderId } },
+          select: {
+            mutedUntil: true,
+            user: {
+              select: {
+                id: true,
+                profile: { select: { notificationsEnabled: true } },
+                pushSubscriptions: {
+                  select: { id: true, endpoint: true, p256dh: true, auth: true },
+                },
               },
             },
           },
         },
       },
-    },
-  });
+    }),
+    prisma.block.findMany({
+      where: {
+        OR: [{ blockerId: params.senderId }, { blockedId: params.senderId }],
+      },
+      select: { blockerId: true, blockedId: true },
+    }),
+  ]);
 
   if (!conversation) return { sent: 0, failed: 0 };
+
+  const blockedUserIds = new Set(
+    blocks.map((b) => (b.blockerId === params.senderId ? b.blockedId : b.blockerId))
+  );
 
   const seenEndpoints = new Set<string>();
   const recipientBuckets: Array<{ recipientId: string; subscriptions: StoredSubscription[] }> = [];
   for (const member of conversation.members) {
+    if (blockedUserIds.has(member.user.id)) continue;
     if (member.user.profile?.notificationsEnabled === false) continue;
     if (isMutedUntilActive(member.mutedUntil)) continue;
     const subs: StoredSubscription[] = [];

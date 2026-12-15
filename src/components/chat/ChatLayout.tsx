@@ -25,6 +25,7 @@ import {
   shouldPrefetchConversationMessages,
 } from "@/lib/utils";
 import { sounds } from "@/lib/sound";
+import { shouldEmitReadReceipt } from "@/lib/privacy";
 import { fastLogout } from "@/lib/logout";
 import {
   getDeviceNotificationPermission,
@@ -110,6 +111,10 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
   const recordingUsers = useChatStore((s) => s.recordingUsers);
   const liveNotification = useChatStore((s) => s.liveNotification);
   const setLiveNotification = useChatStore((s) => s.setLiveNotification);
+  const setPrivacySettings = useChatStore((s) => s.setPrivacySettings);
+  const blockedUserIds = useChatStore((s) => s.blockedUserIds);
+  const setBlockedUserIds = useChatStore((s) => s.setBlockedUserIds);
+  const removeBlockedUser = useChatStore((s) => s.removeBlockedUser);
 
   const {
     socket,
@@ -651,6 +656,21 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
       }
       if (res.ok) {
         const data = await res.json();
+        if (data.myPrivacy) {
+          setPrivacySettings(data.myPrivacy);
+          sounds.setEnabled(data.myPrivacy.soundEnabled !== false);
+          if (typeof window !== "undefined") {
+            try {
+              localStorage.setItem(
+                "chatsphere_notifications_enabled",
+                String(data.myPrivacy.notificationsEnabled !== false)
+              );
+            } catch {}
+          }
+        }
+        if (Array.isArray(data.blockedUserIds)) {
+          setBlockedUserIds(data.blockedUserIds);
+        }
         const convs = data.conversations || [];
         setConversations(convs);
         if (Array.isArray(data.deliveredAcks) && data.deliveredAcks.length > 0) {
@@ -712,7 +732,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
     } finally {
       setIsInitialConversationsLoading(false);
     }
-  }, [currentUser?.id, setConversations, setActiveConversationId, socket, emitDeliveredBatch, syncMessages]);
+  }, [currentUser?.id, setConversations, setActiveConversationId, socket, emitDeliveredBatch, syncMessages, setPrivacySettings, setBlockedUserIds]);
 
   useEffect(() => {
     loadConversations();
@@ -753,12 +773,19 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
 
       if (!hasUnread) return;
 
-      const memberIds = conv?.members.map((m) => m.userId);
-      markAsRead(convId, {
-        memberIds,
-        ...(unseenIds.length > 0 && { messageIds: unseenIds }),
-        ...(latestIncomingId && { upToMessageId: latestIncomingId }),
-      });
+      if (
+        shouldEmitReadReceipt({
+          isGroup: Boolean(conv?.isGroup),
+          myReadReceiptsEnabled: latestState.privacySettings.privacyReadReceipts,
+        })
+      ) {
+        const memberIds = conv?.members.map((m) => m.userId);
+        markAsRead(convId, {
+          memberIds,
+          ...(unseenIds.length > 0 && { messageIds: unseenIds }),
+          ...(latestIncomingId && { upToMessageId: latestIncomingId }),
+        });
+      }
       markConversationAsRead(convId);
       clearConversationNotifications(convId);
       markConversationReadOnServer(convId, 300);
@@ -1754,6 +1781,40 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
                         <span>Forward</span>
                       </button>
                     </div>
+                  </div>
+                ) : !activeConversation.isGroup &&
+                  (() => {
+                    const otherMember = activeConversation.members.find(
+                      (m) => m.userId !== currentUser.id
+                    );
+                    return Boolean(otherMember && blockedUserIds.has(otherMember.userId));
+                  })() ? (
+                  <div className="px-4 py-3 border-t border-[#E3E5EB] dark:border-white/[0.08] bg-[#F5F6F9]/90 dark:bg-[#0E0916]/95 backdrop-blur-md flex items-center justify-between gap-3">
+                    <p className="text-xs text-slate-600 dark:text-slate-300">
+                      You blocked this contact. Unblock them to send messages or calls.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const otherMember = activeConversation.members.find(
+                          (m) => m.userId !== currentUser.id
+                        );
+                        if (!otherMember) return;
+                        try {
+                          const res = await fetch(
+                            `/api/blocks?targetUserId=${encodeURIComponent(otherMember.userId)}`,
+                            { method: "DELETE" }
+                          );
+                          if (res.ok) {
+                            removeBlockedUser(otherMember.userId);
+                            void loadConversations();
+                          }
+                        } catch {}
+                      }}
+                      className="px-3.5 py-1.5 rounded-full bg-[#9102E0] hover:bg-[#7C02C0] text-[#FAFAFB] text-xs font-semibold shrink-0 cursor-pointer"
+                    >
+                      Unblock
+                    </button>
                   </div>
                 ) : (
                 <ChatInput

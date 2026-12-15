@@ -9,6 +9,7 @@ import {
   formatCallSummaryText,
   parseCallLogContent,
 } from "@/lib/utils";
+import { capStatusForReadReceiptPrivacy, getVisibleUserPresence } from "@/lib/privacy";
 import {
   getDeviceNotificationPermission,
   requestAndEnableDeviceNotifications,
@@ -87,7 +88,10 @@ export function ConversationList({
     setActiveConversationId,
     activeConversationId,
     onlineUsers,
+    userLastSeen,
     presenceSynced,
+    privacySettings,
+    blockedUserIds,
     typingUsers,
     recordingUsers,
     searchQuery,
@@ -301,11 +305,14 @@ export function ConversationList({
 
     const otherMember = conv.members.find((m) => m.userId !== currentUserId);
     const otherUser = otherMember?.user;
-    const isOnline = otherUser
-      ? presenceSynced
-        ? onlineUsers.has(otherUser.id)
-        : onlineUsers.has(otherUser.id) || otherUser.isOnline
-      : false;
+    const { isOnline } = getVisibleUserPresence({
+      user: otherUser,
+      onlineUsers,
+      userLastSeen,
+      presenceSynced,
+      viewerPrivacyLastSeen: privacySettings.privacyLastSeen,
+      blockedUserIds,
+    });
 
     return {
       title: otherUser?.name || otherUser?.username || "Direct Chat",
@@ -344,14 +351,18 @@ export function ConversationList({
     }
 
     const isMine = lastMsg.senderId === currentUserId;
+    const lastStatus = capStatusForReadReceiptPrivacy(lastMsg.status, {
+      isGroup: conv.isGroup,
+      myReadReceiptsEnabled: privacySettings.privacyReadReceipts,
+    });
 
     return (
       <div className="flex items-center gap-1.5 truncate text-slate-500 dark:text-slate-400">
         {isMine && (
           <span className="text-slate-400 dark:text-slate-500 shrink-0">
-            {lastMsg.status === "SEEN" ? (
+            {lastStatus === "SEEN" ? (
               <CheckCheck className="w-3.5 h-3.5 text-[#9102E0] dark:text-[#BC25FA]" />
-            ) : lastMsg.status === "DELIVERED" ? (
+            ) : lastStatus === "DELIVERED" ? (
               <CheckCheck className="w-3.5 h-3.5 text-slate-400 dark:text-[#C0C2D0]" />
             ) : (
               <Check className="w-3.5 h-3.5 text-slate-400 dark:text-[#C0C2D0]/70" />

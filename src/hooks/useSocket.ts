@@ -7,6 +7,7 @@ import { useChatStore } from "@/store/useChatStore";
 import { MessageItem } from "@/types";
 import { sounds } from "@/lib/sound";
 import { formatPushPreview, createKeyedDebouncer, isMutedUntilActive, buildSlimSocketMessage } from "@/lib/utils";
+import { shouldEmitReadReceipt } from "@/lib/privacy";
 import {
   showDeviceNotification,
   syncPushSubscriptionOnLoad,
@@ -141,15 +142,18 @@ export function useSocket() {
       "user_typing",
       ({
         conversationId,
+        userId: typerId,
         username,
         isTyping,
         mode,
       }: {
         conversationId: string;
+        userId?: string;
         username: string;
         isTyping: boolean;
         mode?: "typing" | "recording" | "all";
       }) => {
+        if (typerId && useChatStore.getState().blockedUserIds.has(typerId)) return;
         if (mode === "recording") {
           const recKey = `${conversationId}::${username}::recording`;
           if (isTyping) {
@@ -192,6 +196,7 @@ export function useSocket() {
     const notifiedSocketIds = new Set<string>();
     const maybeShowSocketDeviceNotification = async (message: MessageItem) => {
       if (!message?.id || typeof document === "undefined") return;
+      if (!useChatStore.getState().privacySettings.notificationsEnabled) return;
       if (!isNativeAndroidApp() && isDeviceAppInForeground()) return;
       if (isConversationMuted(message.conversationId)) return;
       if (notifiedSocketIds.has(message.id)) return;
@@ -229,9 +234,11 @@ export function useSocket() {
 
     socket.on("receive_message", (message: MessageItem) => {
       const state = useChatStore.getState();
+      if (state.blockedUserIds.has(message.senderId)) return;
       const muted = isConversationMuted(message.conversationId);
+      const notificationsAllowed = state.privacySettings.notificationsEnabled;
       const alreadyInStore = (state.messages[message.conversationId] || []).some((m) => m.id === message.id);
-      if (!alreadyInStore && !muted && message.senderId !== session.user.id) {
+      if (!alreadyInStore && !muted && notificationsAllowed && message.senderId !== session.user.id) {
         sounds.playReceived();
       }
       addMessage(message.conversationId, message, session.user.id);
@@ -254,15 +261,22 @@ export function useSocket() {
 
       if (isViewing) {
         const conv = state.conversations.find((c) => c.id === message.conversationId);
-        const memberIds = conv?.members.map((m) => m.userId);
-        socket.emit("mark_messages_read", {
-          conversationId: message.conversationId,
-          readerId: session.user.id,
-          memberIds,
-          messageIds: [message.id],
-          upToMessageId: message.id,
-        });
-        // Single debounced /read sync handles 0ms socket timing and collapses burst messages into 1 POST
+        if (
+          shouldEmitReadReceipt({
+            isGroup: Boolean(conv?.isGroup),
+            myReadReceiptsEnabled: state.privacySettings.privacyReadReceipts,
+          })
+        ) {
+          const memberIds = conv?.members.map((m) => m.userId);
+          socket.emit("mark_messages_read", {
+            conversationId: message.conversationId,
+            readerId: session.user.id,
+            memberIds,
+            messageIds: [message.id],
+            upToMessageId: message.id,
+          });
+        }
+        // Single debounced /read sync clears own unread count and respects privacyReadReceipts on server
         markConversationReadOnServer(message.conversationId, 500);
       } else {
         if (markDeliveredAcked(message.id)) {
@@ -274,8 +288,8 @@ export function useSocket() {
           scheduleDeliveredAck(message.conversationId, message.id, 500);
         }
 
-        // WhatsApp-style live in-app dropdown banner (suppressed when chat is muted)
-        if (!muted) {
+        // WhatsApp-style live in-app dropdown banner (suppressed when muted or notifications disabled)
+        if (!muted && notificationsAllowed) {
           state.setLiveNotification(message);
           setTimeout(() => {
             if (useChatStore.getState().liveNotification?.id === message.id) {
@@ -285,7 +299,7 @@ export function useSocket() {
         }
 
         // OS / Hardware-level tray notification fallback when Web Push is not active
-        if (!alreadyInStore) {
+        if (!alreadyInStore && notificationsAllowed) {
           void maybeShowSocketDeviceNotification(message);
         }
       }
@@ -294,7 +308,9 @@ export function useSocket() {
     socket.on("new_message_notification", (message: MessageItem) => {
       if (!message?.conversationId || message.senderId === session.user.id) return;
       const state = useChatStore.getState();
+      if (state.blockedUserIds.has(message.senderId)) return;
       const muted = isConversationMuted(message.conversationId);
+      const notificationsAllowed = state.privacySettings.notificationsEnabled;
       const alreadyInStore = (state.messages[message.conversationId] || []).some((m) => m.id === message.id);
 
       // Persist message and update conversation preview immediately even when viewing another chat or list
@@ -320,7 +336,7 @@ export function useSocket() {
         !isDeviceAppInForeground()
       ) {
         if (!alreadyInStore) {
-          if (!muted) sounds.playReceived();
+          if (!muted && notificationsAllowed) sounds.playReceived();
           if (markDeliveredAcked(message.id)) {
             socket.emit("message_delivered", {
               conversationId: message.conversationId,
@@ -330,7 +346,7 @@ export function useSocket() {
             scheduleDeliveredAck(message.conversationId, message.id, 500);
           }
         }
-        if (!muted) {
+        if (!muted && notificationsAllowed) {
           state.setLiveNotification(message);
           setTimeout(() => {
             if (useChatStore.getState().liveNotification?.id === message.id) {
@@ -338,7 +354,7 @@ export function useSocket() {
             }
           }, 4500);
         }
-        if (!alreadyInStore) {
+        if (!alreadyInStore && notificationsAllowed) {
           void maybeShowSocketDeviceNotification(message);
         }
       }
@@ -434,6 +450,7 @@ export function useSocket() {
 
     // Call signaling events
     socket.on("incoming_call", ({ caller, callType, conversationId, offer }: any) => {
+      if (caller?.id && useChatStore.getState().blockedUserIds.has(caller.id)) return;
       setActiveCall({
         caller,
         callType,
@@ -441,6 +458,25 @@ export function useSocket() {
         status: "incoming",
         offer,
       });
+    });
+
+    socket.on("peer_presence_policy_changed", ({ userId: changedUserId }: { userId?: string }) => {
+      if (!changedUserId || changedUserId === session.user.id) return;
+      const sharesChat = useChatStore
+        .getState()
+        .conversations.some((c) => c.members.some((m) => m.userId === changedUserId));
+      if (!sharesChat || convListFetchInFlight) return;
+      convListFetchInFlight = fetch("/api/conversations")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d?.conversations) {
+            useChatStore.getState().setConversations(d.conversations);
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          convListFetchInFlight = null;
+        });
     });
 
     socket.on("call_accepted", ({ from, answer }: any) => {
@@ -584,6 +620,12 @@ export function useSocket() {
     });
   }, []);
 
+  const emitPrivacyUpdated = useCallback((privacyLastSeen?: string) => {
+    (socketInstance || socketRef.current)?.emit("privacy_updated", {
+      privacyLastSeen,
+    });
+  }, []);
+
   const emitMessageEdit = useCallback(
     (conversationId: string, messageId: string, content: string, editedAt: string) => {
       (socketInstance || socketRef.current)?.emit("message_edit", {
@@ -707,6 +749,7 @@ export function useSocket() {
       emitReaction,
       emitClearChat,
       emitDeleteConversation,
+      emitPrivacyUpdated,
       emitMessageEdit,
       emitMessageDelete,
       emitCall,
@@ -728,6 +771,7 @@ export function useSocket() {
       emitReaction,
       emitClearChat,
       emitDeleteConversation,
+      emitPrivacyUpdated,
       emitMessageEdit,
       emitMessageDelete,
       emitCall,

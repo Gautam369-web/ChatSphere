@@ -691,6 +691,14 @@ io.on("connection", (socket) => {
     }
   });
 
+  // Privacy policy updates (Last Seen visibility changes trigger peer refresh without polling)
+  socket.on("privacy_updated", ({ privacyLastSeen } = {}) => {
+    socket.broadcast.emit("peer_presence_policy_changed", {
+      userId,
+      privacyLastSeen: privacyLastSeen || undefined,
+    });
+  });
+
   // Disconnection handler
   socket.on("disconnect", () => {
     console.log(`[Socket] User disconnected: ${username} (${userId})`);

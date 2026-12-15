@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { useSession } from "next-auth/react";
 import { formatLastSeen } from "@/lib/utils";
+import { getVisibleUserPresence } from "@/lib/privacy";
 import { useChatStore } from "@/store/useChatStore";
 import { useSocket } from "@/hooks/useSocket";
 import {
@@ -61,6 +62,8 @@ export function ChatHeader({
     onlineUsers,
     userLastSeen,
     presenceSynced,
+    privacySettings,
+    blockedUserIds,
     typingUsers,
     recordingUsers,
     toggleInfoPanel,
@@ -175,12 +178,14 @@ export function ChatHeader({
 
   const otherMember = conversation.members.find((m) => m.userId !== currentUserId);
   const otherUser = otherMember?.user;
-  const isOnline = otherUser
-    ? presenceSynced
-      ? onlineUsers.has(otherUser.id)
-      : onlineUsers.has(otherUser.id) || otherUser.isOnline
-    : false;
-  const lastSeenValue = otherUser ? userLastSeen[otherUser.id] || otherUser.lastSeen : null;
+  const { isOnline, lastSeen: lastSeenValue } = getVisibleUserPresence({
+    user: otherUser,
+    onlineUsers,
+    userLastSeen,
+    presenceSynced,
+    viewerPrivacyLastSeen: privacySettings.privacyLastSeen,
+    blockedUserIds,
+  });
 
   const typers = typingUsers[conversation.id];
   const isTyping = typers && typers.size > 0;
@@ -224,7 +229,7 @@ export function ChatHeader({
     if (lastSeenValue) {
       return <span>last seen {formatLastSeen(lastSeenValue)}</span>;
     }
-    return <span>Offline</span>;
+    return null;
   };
 
   const pinnedCount = conversation.pinnedMessages?.length || 0;

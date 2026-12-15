@@ -2,6 +2,12 @@ import { DeliveryStatus } from "@prisma/client";
 import { create } from "zustand";
 import { ConversationItem, ConversationMemberItem, MessageItem } from "@/types";
 import { mergeChronologicalMessages, mergeMonotonicStatus, sortConversationsForSidebar } from "@/lib/utils";
+import {
+  capStatusForReadReceiptPrivacy,
+  DEFAULT_PRIVACY_PREFERENCES,
+  shouldEmitReadReceipt,
+  type PrivacyPreferences,
+} from "@/lib/privacy";
 
 export interface ActiveCallState {
   caller: {
@@ -27,6 +33,8 @@ interface ChatStore {
   onlineUsers: Set<string>;
   userLastSeen: Record<string, string>;
   presenceSynced: boolean;
+  privacySettings: PrivacyPreferences;
+  blockedUserIds: Set<string>;
   typingUsers: Record<string, Set<string>>; // conversationId -> Set<username>
   recordingUsers: Record<string, Set<string>>; // conversationId -> Set<username>
   infoPanelOpen: boolean;
@@ -78,6 +86,10 @@ interface ChatStore {
   ) => void;
   removeConversation: (conversationId: string) => void;
   setLiveNotification: (notification: MessageItem | null) => void;
+  setPrivacySettings: (patch: Partial<PrivacyPreferences>) => void;
+  setBlockedUserIds: (ids: string[] | Set<string>) => void;
+  addBlockedUser: (userId: string) => void;
+  removeBlockedUser: (userId: string) => void;
 }
 
 const toggleUserActivitySet = (
@@ -106,6 +118,8 @@ export const useChatStore = create<ChatStore>((set, get) => ({
   onlineUsers: new Set(),
   userLastSeen: {},
   presenceSynced: false,
+  privacySettings: { ...DEFAULT_PRIVACY_PREFERENCES },
+  blockedUserIds: new Set(),
   typingUsers: {},
   recordingUsers: {},
   infoPanelOpen: false,
@@ -115,6 +129,29 @@ export const useChatStore = create<ChatStore>((set, get) => ({
   liveNotification: null,
 
   setCurrentUserId: (id) => set({ currentUserId: id }),
+
+  setPrivacySettings: (patch) =>
+    set((state) => ({
+      privacySettings: { ...state.privacySettings, ...patch },
+    })),
+
+  setBlockedUserIds: (ids) =>
+    set({ blockedUserIds: ids instanceof Set ? new Set(ids) : new Set(ids) }),
+
+  addBlockedUser: (userId) =>
+    set((state) => {
+      const next = new Set(state.blockedUserIds);
+      next.add(userId);
+      return { blockedUserIds: next };
+    }),
+
+  removeBlockedUser: (userId) =>
+    set((state) => {
+      if (!state.blockedUserIds.has(userId)) return state;
+      const next = new Set(state.blockedUserIds);
+      next.delete(userId);
+      return { blockedUserIds: next };
+    }),
 
   setLiveNotification: (notification) => set({ liveNotification: notification }),
 
@@ -175,10 +212,22 @@ export const useChatStore = create<ChatStore>((set, get) => ({
 
   addMessage: (conversationId, message, currentUserId) =>
     set((state) => {
+      const targetConv = state.conversations.find((c) => c.id === conversationId);
+      const effectiveStatus = capStatusForReadReceiptPrivacy(message.status, {
+        isGroup: Boolean(targetConv?.isGroup),
+        myReadReceiptsEnabled: state.privacySettings.privacyReadReceipts,
+      }) as DeliveryStatus | undefined;
+      const normalizedMessage =
+        effectiveStatus !== message.status ? { ...message, status: effectiveStatus } : message;
+
       const currentMessages = state.messages[conversationId] || [];
       // Prevent duplicates by checking if message with same id or optimistic content already exists
       const existingIndex = currentMessages.findIndex(
-        (m) => m.id === message.id || (m.isOptimistic && m.content === message.content && m.senderId === message.senderId)
+        (m) =>
+          m.id === normalizedMessage.id ||
+          (m.isOptimistic &&
+            m.content === normalizedMessage.content &&
+            m.senderId === normalizedMessage.senderId)
       );
 
       const isDuplicate = existingIndex >= 0;
@@ -188,34 +237,40 @@ export const useChatStore = create<ChatStore>((set, get) => ({
         updatedMessages = [...currentMessages];
         updatedMessages[existingIndex] = {
           ...existing,
-          ...message,
-          status: mergeMonotonicStatus(existing.status, message.status) as DeliveryStatus,
-          isOptimistic: existing.isOptimistic === false && message.isOptimistic ? false : message.isOptimistic,
+          ...normalizedMessage,
+          status: mergeMonotonicStatus(existing.status, normalizedMessage.status) as DeliveryStatus,
+          isOptimistic:
+            existing.isOptimistic === false && normalizedMessage.isOptimistic
+              ? false
+              : normalizedMessage.isOptimistic,
         };
       } else {
-        updatedMessages = [...currentMessages, message];
+        updatedMessages = [...currentMessages, normalizedMessage];
       }
 
       const shouldIncrementUnread =
         !isDuplicate &&
         (state.activeConversationId !== conversationId || !state.isChatVisible) &&
-        (!currentUserId || message.senderId !== currentUserId);
+        (!currentUserId || normalizedMessage.senderId !== currentUserId);
 
       // Also update conversation preview in list
       const updatedConvs = state.conversations.map((c) => {
         if (c.id === conversationId) {
           const prevLast = c.messages[0];
           const nextPreview =
-            prevLast && prevLast.id === message.id
+            prevLast && prevLast.id === normalizedMessage.id
               ? {
                   ...prevLast,
-                  ...message,
-                  status: mergeMonotonicStatus(prevLast.status, message.status) as DeliveryStatus,
+                  ...normalizedMessage,
+                  status: mergeMonotonicStatus(
+                    prevLast.status,
+                    normalizedMessage.status
+                  ) as DeliveryStatus,
                 }
-              : message;
+              : normalizedMessage;
           return {
             ...c,
-            updatedAt: message.createdAt,
+            updatedAt: normalizedMessage.createdAt,
             messages: [nextPreview],
             unreadCount:
               state.activeConversationId === conversationId && state.isChatVisible
@@ -275,12 +330,17 @@ export const useChatStore = create<ChatStore>((set, get) => ({
       const byConv = new Map<string, Map<string, DeliveryStatus>>();
       for (const u of updates) {
         if (!u?.conversationId || !u?.messageId || !u?.status) continue;
+        const conv = state.conversations.find((c) => c.id === u.conversationId);
+        const capped = capStatusForReadReceiptPrivacy(u.status, {
+          isGroup: Boolean(conv?.isGroup),
+          myReadReceiptsEnabled: state.privacySettings.privacyReadReceipts,
+        }) as DeliveryStatus;
         let map = byConv.get(u.conversationId);
         if (!map) {
           map = new Map<string, DeliveryStatus>();
           byConv.set(u.conversationId, map);
         }
-        map.set(u.messageId, mergeMonotonicStatus(map.get(u.messageId), u.status) as DeliveryStatus);
+        map.set(u.messageId, mergeMonotonicStatus(map.get(u.messageId), capped) as DeliveryStatus);
       }
       if (byConv.size === 0) return state;
 
@@ -327,6 +387,15 @@ export const useChatStore = create<ChatStore>((set, get) => ({
   markMessagesAsSeen: (conversationId, readerId, options) =>
     set((state) => {
       if (!conversationId || !readerId) return state;
+      const targetConv = state.conversations.find((c) => c.id === conversationId);
+      if (
+        !shouldEmitReadReceipt({
+          isGroup: Boolean(targetConv?.isGroup),
+          myReadReceiptsEnabled: state.privacySettings.privacyReadReceipts,
+        })
+      ) {
+        return state;
+      }
       const idSet =
         options?.messageIds && options.messageIds.length > 0
           ? new Set(options.messageIds)

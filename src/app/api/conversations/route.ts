@@ -4,6 +4,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { createConversationSchema } from "@/lib/validations/message";
 import { resolveMessageStatus, sortConversationsForSidebar } from "@/lib/utils";
+import { findBlockBetween, getViewerPrivacyContext, sanitizeConversationForViewer } from "@/lib/privacyServer";
 
 export async function GET() {
   const session = await getServerSession(authOptions);
@@ -35,6 +36,7 @@ export async function GET() {
                 role: true,
                 isOnline: true,
                 lastSeen: true,
+                profile: { select: { privacyLastSeen: true } },
               },
             },
           },
@@ -118,6 +120,7 @@ export async function GET() {
       }
     }
 
+    const privacyCtx = await getViewerPrivacyContext(userId);
     const formatted = conversations.map((conv) => {
       const formattedMessages = conv.messages.map((msg) => ({
         ...msg,
@@ -126,11 +129,15 @@ export async function GET() {
       const myMember = conv.members.find((m) => m.userId === session.user.id);
       const rawUnread = unreadCountsMap.get(conv.id) || 0;
 
-      return {
-        ...conv,
-        messages: formattedMessages,
-        unreadCount: Math.max(rawUnread, myMember?.unreadMarked ? 1 : 0),
-      };
+      return sanitizeConversationForViewer(
+        {
+          ...conv,
+          messages: formattedMessages,
+          unreadCount: Math.max(rawUnread, myMember?.unreadMarked ? 1 : 0),
+        },
+        userId,
+        privacyCtx
+      );
     });
 
     const sorted = sortConversationsForSidebar(formatted, session.user.id);
@@ -190,7 +197,12 @@ export async function GET() {
       }
     }
 
-    return NextResponse.json({ conversations: sorted, deliveredAcks });
+    return NextResponse.json({
+      conversations: sorted,
+      deliveredAcks,
+      myPrivacy: privacyCtx.myPrivacy,
+      blockedUserIds: Array.from(privacyCtx.blockedByMeIds),
+    });
   } catch (error: any) {
     console.error("Failed to fetch conversations:", error);
     return NextResponse.json({ error: "Failed to load chats" }, { status: 500 });
@@ -249,6 +261,7 @@ export async function POST(req: Request) {
                   role: true,
                   isOnline: true,
                   lastSeen: true,
+                  profile: { select: { privacyLastSeen: true } },
                 },
               },
             },
@@ -266,8 +279,19 @@ export async function POST(req: Request) {
         },
       });
 
+      const privacyCtx = await getViewerPrivacyContext(userId);
       if (existing) {
-        return NextResponse.json({ conversation: existing });
+        return NextResponse.json({
+          conversation: sanitizeConversationForViewer(existing, userId, privacyCtx),
+        });
+      }
+
+      const activeBlock = await findBlockBetween(userId, recipientId);
+      if (activeBlock) {
+        return NextResponse.json(
+          { error: "Cannot start a new chat while a block is active" },
+          { status: 403 }
+        );
       }
 
       // Create new 1-to-1 conversation
@@ -296,6 +320,7 @@ export async function POST(req: Request) {
                   role: true,
                   isOnline: true,
                   lastSeen: true,
+                  profile: { select: { privacyLastSeen: true } },
                 },
               },
             },
@@ -304,7 +329,10 @@ export async function POST(req: Request) {
         },
       });
 
-      return NextResponse.json({ conversation: newConv }, { status: 201 });
+      return NextResponse.json(
+        { conversation: sanitizeConversationForViewer(newConv, userId, privacyCtx) },
+        { status: 201 }
+      );
     }
 
     // Handle Group conversation
@@ -345,6 +373,7 @@ export async function POST(req: Request) {
                 role: true,
                 isOnline: true,
                 lastSeen: true,
+                profile: { select: { privacyLastSeen: true } },
               },
             },
           },
@@ -353,7 +382,11 @@ export async function POST(req: Request) {
       },
     });
 
-    return NextResponse.json({ conversation: newGroup }, { status: 201 });
+    const privacyCtx = await getViewerPrivacyContext(userId);
+    return NextResponse.json(
+      { conversation: sanitizeConversationForViewer(newGroup, userId, privacyCtx) },
+      { status: 201 }
+    );
   } catch (error: any) {
     console.error("Conversation creation error:", error);
     return NextResponse.json({ error: "Failed to create conversation" }, { status: 500 });

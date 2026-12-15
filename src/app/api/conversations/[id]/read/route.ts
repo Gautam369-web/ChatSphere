@@ -4,6 +4,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getVapidConfig, verifyPushReadToken } from "@/lib/webpush";
 import { notifySocketServer } from "@/lib/socketNotify";
+import { shouldEmitReadReceipt } from "@/lib/privacy";
 
 export async function POST(req: Request, context: { params: Promise<{ id: string }> }) {
   const { id: conversationId } = await context.params;
@@ -29,8 +30,8 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
 
   try {
     const now = new Date();
-    // Run member timestamp update and unread lookup in parallel, skipping messages already SEEN
-    const [, unreadMessages] = await Promise.all([
+    // Run member timestamp update, read-receipt privacy check, and unread lookup in parallel
+    const [, conversationMeta, readerProfile, unreadMessages] = await Promise.all([
       prisma.conversationMember.update({
         where: {
           conversationId_userId: {
@@ -39,6 +40,14 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
           },
         },
         data: { lastReadAt: now, unreadMarked: false },
+      }),
+      prisma.conversation.findUnique({
+        where: { id: conversationId },
+        select: { isGroup: true },
+      }),
+      prisma.profile.findUnique({
+        where: { userId },
+        select: { privacyReadReceipts: true },
       }),
       prisma.message.findMany({
         where: {
@@ -55,6 +64,15 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
         orderBy: { createdAt: "desc" },
       }),
     ]);
+
+    const emitReadReceipt = shouldEmitReadReceipt({
+      isGroup: Boolean(conversationMeta?.isGroup),
+      myReadReceiptsEnabled: readerProfile?.privacyReadReceipts ?? true,
+    });
+
+    if (!emitReadReceipt) {
+      return NextResponse.json({ success: true, count: 0, readReceiptsSuppressed: true });
+    }
 
     if (unreadMessages.length > 0) {
       const messageIds = unreadMessages.map((msg) => msg.id);

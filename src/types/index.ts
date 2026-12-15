@@ -11,7 +11,8 @@ export interface UserSummary {
   statusMessage?: string | null;
   role: UserRole;
   isOnline: boolean;
-  lastSeen: Date | string;
+  lastSeen: Date | string | null;
+  presenceHidden?: boolean;
 }
 
 export interface ReactionItem {

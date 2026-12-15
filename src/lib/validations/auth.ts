@@ -1,5 +1,33 @@
 import { z } from "zod";
 
+export const MAX_AVATAR_DATA_URI_LENGTH = 160_000;
+
+const SAFE_AVATAR_DATA_URI_RE =
+  /^data:image\/(?:png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/i;
+
+/** Validates uploaded data-URI avatars, relative app icons, or http(s) URLs without allowing XSS/SVG scripts. */
+export function isSafeAvatarImageValue(val?: string | null): boolean {
+  if (val == null || val === "") return true;
+  const trimmed = val.trim();
+  if (!trimmed) return true;
+
+  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) {
+    return trimmed.length <= 512 && !trimmed.includes("..");
+  }
+
+  if (trimmed.startsWith("data:")) {
+    return trimmed.length <= MAX_AVATAR_DATA_URI_LENGTH && SAFE_AVATAR_DATA_URI_RE.test(trimmed);
+  }
+
+  if (trimmed.length > 2048) return false;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
 export const passcodeField = z
   .string()
   .regex(/^\d{4}$/, "Passcode must be exactly 4 digits");
@@ -41,7 +69,14 @@ export const updateProfileSchema = z.object({
     .optional(),
   bio: z.string().max(200).optional().nullable(),
   statusMessage: z.string().max(100).optional().nullable(),
-  image: z.string().trim().url("Avatar URL must be a valid URL").optional().or(z.literal("")).nullable(),
+  image: z
+    .string()
+    .trim()
+    .refine((val) => isSafeAvatarImageValue(val), {
+      message: "Avatar must be a valid image URL or PNG/JPEG/WebP upload under 120 KB",
+    })
+    .optional()
+    .nullable(),
   theme: z.enum(["light", "dark", "system"]).optional(),
   soundEnabled: z.boolean().optional(),
   notificationsEnabled: z.boolean().optional(),

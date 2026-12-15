@@ -213,26 +213,28 @@ export async function loadOfflineOutbox(userId: string): Promise<OfflineOutboxEn
   });
 }
 
-export async function clearOfflineUserData(userId?: string): Promise<void> {
+async function clearOfflineStores(storeNames: string[], userId?: string): Promise<void> {
   const db = await openOfflineDb();
   if (!db) return;
 
   await new Promise<void>((resolve) => {
     try {
-      const tx = db.transaction([STORE_SNAPSHOTS, STORE_MESSAGES, STORE_OUTBOX], "readwrite");
-      if (userId) {
-        tx.objectStore(STORE_SNAPSHOTS).delete(userId);
-        tx.objectStore(STORE_OUTBOX).delete(userId);
-        const msgStore = tx.objectStore(STORE_MESSAGES);
-        const req = msgStore.index("byUser").getAllKeys(userId);
-        req.onsuccess = () => {
-          const keys = Array.isArray(req.result) ? req.result : [];
-          keys.forEach((k) => msgStore.delete(k));
-        };
-      } else {
-        tx.objectStore(STORE_SNAPSHOTS).clear();
-        tx.objectStore(STORE_MESSAGES).clear();
-        tx.objectStore(STORE_OUTBOX).clear();
+      const tx = db.transaction(storeNames, "readwrite");
+      for (const storeName of storeNames) {
+        const store = tx.objectStore(storeName);
+        if (userId) {
+          if (storeName === STORE_MESSAGES) {
+            const req = store.index("byUser").getAllKeys(userId);
+            req.onsuccess = () => {
+              const keys = Array.isArray(req.result) ? req.result : [];
+              keys.forEach((k) => store.delete(k));
+            };
+          } else {
+            store.delete(userId);
+          }
+        } else {
+          store.clear();
+        }
       }
       tx.oncomplete = () => resolve();
       tx.onerror = () => resolve();
@@ -240,4 +242,13 @@ export async function clearOfflineUserData(userId?: string): Promise<void> {
       resolve();
     }
   });
+}
+
+export async function clearOfflineUserData(userId?: string): Promise<void> {
+  await clearOfflineStores([STORE_SNAPSHOTS, STORE_MESSAGES, STORE_OUTBOX], userId);
+}
+
+/** Clears cached conversation snapshots & messages without dropping pending offline outbox items. */
+export async function clearOfflineCacheOnly(userId?: string): Promise<void> {
+  await clearOfflineStores([STORE_SNAPSHOTS, STORE_MESSAGES], userId);
 }

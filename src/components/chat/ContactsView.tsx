@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { UserSummary } from "@/types";
 import { useChatStore } from "@/store/useChatStore";
+import { getVisibleUserPresence } from "@/lib/privacy";
 import { ContactsSkeleton } from "@/components/ui/Skeleton";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
 import {
@@ -36,7 +37,7 @@ interface ContactsViewProps {
 }
 
 export function ContactsView({ onStartChat }: ContactsViewProps) {
-  const { onlineUsers } = useChatStore();
+  const { onlineUsers, presenceSynced, privacySettings, blockedUserIds } = useChatStore();
   const [contacts, setContacts] = useState<any[]>([]);
   const [receivedRequests, setReceivedRequests] = useState<any[]>([]);
   const [sentRequests, setSentRequests] = useState<any[]>([]);
@@ -203,7 +204,13 @@ export function ContactsView({ onStartChat }: ContactsViewProps) {
             ) : (
               filteredContacts.map((c) => {
                 const u = c.user;
-                const isOnline = onlineUsers.has(u.id) || u.isOnline;
+                const { isOnline } = getVisibleUserPresence({
+                  user: u,
+                  onlineUsers,
+                  presenceSynced,
+                  viewerPrivacyLastSeen: privacySettings.privacyLastSeen,
+                  blockedUserIds,
+                });
                 return (
                   <SurfaceCard
                     key={c.contactId}

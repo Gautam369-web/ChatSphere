@@ -5,6 +5,8 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { sendMessageSchema } from "@/lib/validations/message";
 import { resolveMessageStatus } from "@/lib/utils";
+import { capStatusForReadReceiptPrivacy } from "@/lib/privacy";
+import { findBlockBetween } from "@/lib/privacyServer";
 import { sanitizeMessageText } from "@/lib/sanitize";
 import { sendPushToConversationRecipients } from "@/lib/webpush";
 
@@ -43,12 +45,21 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
   const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(rawLimit, 1), 100) : 40;
 
   try {
-    // Single query fetches members and verifies current user's membership
-    const members = await prisma.conversationMember.findMany({
-      where: { conversationId },
-      select: { userId: true, lastReadAt: true },
-    });
+    const [conversationMeta, viewerProfile] = await Promise.all([
+      prisma.conversation.findUnique({
+        where: { id: conversationId },
+        select: {
+          isGroup: true,
+          members: { select: { userId: true, lastReadAt: true } },
+        },
+      }),
+      prisma.profile.findUnique({
+        where: { userId: session.user.id },
+        select: { privacyReadReceipts: true },
+      }),
+    ]);
 
+    const members = conversationMeta?.members || [];
     if (!members.some((m) => m.userId === session.user.id)) {
       return NextResponse.json({ error: "Forbidden: Not a member" }, { status: 403 });
     }
@@ -110,10 +121,14 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
       nextCursor = messages[messages.length - 1]?.id || null;
     }
 
-    // Return messages in chronological ascending order with resolved tick status
+    const readReceiptsEnabled = viewerProfile?.privacyReadReceipts ?? true;
+    // Return messages in chronological ascending order with privacy-capped tick status
     const formattedMessages = messages.reverse().map((msg) => ({
       ...msg,
-      status: resolveMessageStatus(msg, members),
+      status: capStatusForReadReceiptPrivacy(resolveMessageStatus(msg, members), {
+        isGroup: Boolean(conversationMeta?.isGroup),
+        myReadReceiptsEnabled: readReceiptsEnabled,
+      }),
     }));
 
     return NextResponse.json({
@@ -136,17 +151,34 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
   const userId = session.user.id;
 
   try {
-    const membership = await prisma.conversationMember.findUnique({
-      where: {
-        conversationId_userId: {
-          conversationId,
-          userId,
-        },
+    const conversationMeta = await prisma.conversation.findUnique({
+      where: { id: conversationId },
+      select: {
+        isGroup: true,
+        members: { select: { userId: true } },
       },
     });
 
-    if (!membership) {
+    if (!conversationMeta || !conversationMeta.members.some((m) => m.userId === userId)) {
       return NextResponse.json({ error: "Forbidden: Not a member of this chat" }, { status: 403 });
+    }
+
+    if (!conversationMeta.isGroup) {
+      const otherMember = conversationMeta.members.find((m) => m.userId !== userId);
+      if (otherMember) {
+        const activeBlock = await findBlockBetween(userId, otherMember.userId);
+        if (activeBlock) {
+          return NextResponse.json(
+            {
+              error:
+                activeBlock.blockerId === userId
+                  ? "You blocked this contact. Unblock them to send messages."
+                  : "You cannot send messages to this user.",
+            },
+            { status: 403 }
+          );
+        }
+      }
     }
 
     const body = await req.json();

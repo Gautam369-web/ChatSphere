@@ -35,6 +35,13 @@ export async function fastLogout(userId?: string) {
       onlineUsers: new Set(),
       userLastSeen: {},
       presenceSynced: false,
+      privacySettings: {
+        notificationsEnabled: true,
+        soundEnabled: true,
+        privacyLastSeen: "everyone",
+        privacyReadReceipts: true,
+      },
+      blockedUserIds: new Set(),
       typingUsers: {},
       infoPanelOpen: false,
       replyingTo: null,
@@ -43,6 +50,8 @@ export async function fastLogout(userId?: string) {
     });
 
     if (typeof window !== "undefined") {
+      localStorage.removeItem("chatsphere_sound_enabled");
+      localStorage.removeItem("chatsphere_notifications_enabled");
       if (userId) {
         localStorage.removeItem(`chatsphere_cache_${userId}`);
         localStorage.removeItem(`chatsphere_outbox_${userId}`);
