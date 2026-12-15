@@ -23,10 +23,13 @@ import {
   Lock,
   KeyRound,
   Sparkles,
+  EyeOff,
+  LogIn,
 } from "lucide-react";
 
 interface NewChatModalProps {
   isOpen: boolean;
+  initialTab?: "direct" | "group" | "code" | "incognito";
   onClose: () => void;
   onCreateDirectChat: (recipientId: string) => void;
   onConnectByCode?: (conversation: any) => void;
@@ -40,12 +43,13 @@ interface NewChatModalProps {
 
 export function NewChatModal({
   isOpen,
+  initialTab = "direct",
   onClose,
   onCreateDirectChat,
   onConnectByCode,
   onCreateGroupChat,
 }: NewChatModalProps) {
-  const [tab, setTab] = useState<"direct" | "group" | "code">("direct");
+  const [tab, setTab] = useState<"direct" | "group" | "code" | "incognito">(initialTab);
   const [codeVal, setCodeVal] = useState("");
   const [codeFeedback, setCodeFeedback] = useState<string | null>(null);
   const [isSubmittingCode, setIsSubmittingCode] = useState(false);
@@ -58,6 +62,12 @@ export function NewChatModal({
   const [groupDescription, setGroupDescription] = useState("");
   const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
   const [isPublic, setIsPublic] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) {
+      setTab(initialTab);
+    }
+  }, [isOpen, initialTab]);
 
   // Search users API
   useEffect(() => {
@@ -143,17 +153,20 @@ export function NewChatModal({
       <AdaptiveGlassDialogContent className="!p-0 max-h-[88dvh] flex flex-col !overflow-hidden">
         {/* Modal Header */}
         <div className="p-4 border-b border-black/[0.08] dark:border-white/10 flex items-center justify-between gap-2 shrink-0">
-          <AdaptiveGlassTabs
-            aria-label="New conversation type"
-            size="sm"
-            value={tab}
-            onValueChange={setTab}
-            options={[
-              { value: "code", label: "Direct ID" },
-              { value: "direct", label: "People" },
-              { value: "group", label: "New Group" },
-            ]}
-          />
+          <div className="min-w-0 flex-1 overflow-x-auto no-scrollbar">
+            <AdaptiveGlassTabs
+              aria-label="New conversation type"
+              size="sm"
+              value={tab}
+              onValueChange={setTab}
+              options={[
+                { value: "code", label: "Direct ID" },
+                { value: "direct", label: "People" },
+                { value: "group", label: "Group" },
+                { value: "incognito", label: "Incognito" },
+              ]}
+            />
+          </div>
 
           <AdaptiveGlassButton
             size="sm"
@@ -217,6 +230,57 @@ export function NewChatModal({
               </Link>
             </div>
           </form>
+        )}
+
+        {/* Incognito / Instant Chat Tab (Same Room ID mode as login page) */}
+        {tab === "incognito" && (
+          <div className="flex-1 p-5 sm:p-6 flex flex-col items-center justify-center text-center gap-5 overflow-y-auto">
+            <div className="w-14 h-14 rounded-2xl bg-[#9102E0]/15 border border-[#BC25FA]/35 flex items-center justify-center shadow-lg shadow-[#9102E0]/15">
+              <EyeOff className="w-7 h-7 text-[#7C02C0] dark:text-[#BC25FA]" aria-hidden="true" />
+            </div>
+
+            <div className="space-y-1.5 max-w-xs">
+              <h3 className="text-base font-bold text-slate-900 dark:text-[#FAFAFB]">
+                Incognito · Instant Chat
+              </h3>
+              <p className="text-xs text-slate-600 dark:text-[#C0C2D0] leading-relaxed">
+                Start a temporary chat room with zero saved database history. Guests can join with just the Room ID — no account needed.
+              </p>
+            </div>
+
+            <div className="w-full rounded-2xl border border-black/10 dark:border-white/10 bg-black/[0.03] dark:bg-white/[0.03] p-4 space-y-3 text-left">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-[#D0D2DC] flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-[#7C02C0] dark:text-[#BC25FA]" aria-hidden="true" />
+                  Instant Chat (No History)
+                </span>
+                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#9102E0]/15 text-[#7C02C0] dark:text-[#F1DFFD] border border-[#BC25FA]/25">
+                  Ephemeral
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <Link
+                  href="/instant"
+                  prefetch={false}
+                  onClick={onClose}
+                  className="py-2.5 px-3 rounded-xl font-semibold text-xs text-slate-900 dark:text-[#FAFAFB] bg-black/[0.06] hover:bg-black/[0.1] dark:bg-white/10 dark:hover:bg-white/15 border border-black/10 dark:border-white/15 transition flex items-center justify-center gap-1.5"
+                >
+                  <LogIn className="w-3.5 h-3.5 text-[#7C02C0] dark:text-[#BC25FA]" aria-hidden="true" />
+                  <span>Join by ID</span>
+                </Link>
+                <Link
+                  href="/instant?create=1"
+                  prefetch={false}
+                  onClick={onClose}
+                  className="py-2.5 px-3 rounded-xl font-semibold text-xs text-[#FAFAFB] bg-gradient-to-r from-[#9102E0] via-[#7C02C0] to-[#BC25FA] hover:brightness-110 shadow-md shadow-[#9102E0]/25 transition flex items-center justify-center gap-1.5"
+                >
+                  <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Create Instant ID</span>
+                </Link>
+              </div>
+            </div>
+          </div>
         )}
 
         {/* Tab 1: Direct Message */}

@@ -33,6 +33,7 @@ import { AvatarImage, isGeneratedPlaceholderAvatar } from "@/components/ui/Avata
 import {
   Search,
   Plus,
+  EyeOff,
   Pin,
   PinOff,
   CheckCheck,
@@ -64,6 +65,7 @@ interface ConversationListProps {
   isLoading?: boolean;
   onSelectConversation: (id: string) => void;
   onOpenNewChatModal: () => void;
+  onOpenIncognitoModal: () => void;
   onOpenCommandPalette?: () => void;
 }
 
@@ -71,6 +73,7 @@ export function ConversationList({
   isLoading = false,
   onSelectConversation,
   onOpenNewChatModal,
+  onOpenIncognitoModal,
   onOpenCommandPalette,
 }: ConversationListProps) {
   const { data: session } = useSession();
@@ -472,7 +475,19 @@ export function ConversationList({
               <span className="font-mono tabular-nums">{myConnectCode}</span>
             </AdaptiveGlassButton>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
+              <AdaptiveGlassButton
+                size="sm"
+                material="clear"
+                tint={0.14}
+                onClick={onOpenIncognitoModal}
+                aria-label="Incognito Instant Chat"
+                className="min-h-[36px] px-2.5 text-xs font-semibold text-slate-800 dark:text-white"
+                title="Open Incognito Instant Chat"
+              >
+                <EyeOff className="w-3.5 h-3.5 text-[#7C02C0] dark:text-[#BC25FA]" aria-hidden="true" />
+                <span className="max-[340px]:hidden">Incognito</span>
+              </AdaptiveGlassButton>
               <AdaptiveGlassButton
                 size="sm"
                 material="clear"

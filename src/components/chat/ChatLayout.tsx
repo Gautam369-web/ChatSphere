@@ -153,6 +153,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
 
   const [currentTab, setCurrentTab] = useState<"chats" | "groups" | "contacts" | "settings" | "admin">("chats");
   const [isNewChatModalOpen, setIsNewChatModalOpen] = useState(false);
+  const [newChatModalTab, setNewChatModalTab] = useState<"direct" | "group" | "code" | "incognito">("direct");
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [isInitialConversationsLoading, setIsInitialConversationsLoading] = useState(true);
   const [isLoadingActiveMessages, setIsLoadingActiveMessages] = useState(false);
@@ -1661,7 +1662,14 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
             <ConversationList
               isLoading={isInitialConversationsLoading}
               onSelectConversation={(id) => setActiveConversationId(id)}
-              onOpenNewChatModal={() => setIsNewChatModalOpen(true)}
+              onOpenNewChatModal={() => {
+                setNewChatModalTab("direct");
+                setIsNewChatModalOpen(true);
+              }}
+              onOpenIncognitoModal={() => {
+                setNewChatModalTab("incognito");
+                setIsNewChatModalOpen(true);
+              }}
               onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
             />
           </div>
@@ -1916,7 +1924,10 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
                   <AdaptiveGlassButton
                     material="tinted"
                     size="md"
-                    onClick={() => setIsNewChatModalOpen(true)}
+                    onClick={() => {
+                      setNewChatModalTab("direct");
+                      setIsNewChatModalOpen(true);
+                    }}
                     className="mt-5 px-5 bg-[#9102E0] hover:bg-[#7C02C0] text-[#FAFAFB]"
                     icon={<Sparkles className="w-4 h-4" />}
                     iconPosition="start"
@@ -2103,6 +2114,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
       />
       <NewChatModal
         isOpen={isNewChatModalOpen}
+        initialTab={newChatModalTab}
         onClose={handleCloseNewChatModal}
         onCreateDirectChat={handleCreateDirectChat}
         onConnectByCode={(conv) => {
@@ -2114,7 +2126,10 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
       <CommandPalette
         isOpen={isCommandPaletteOpen}
         onClose={handleCloseCommandPalette}
-        onOpenNewChat={() => setIsNewChatModalOpen(true)}
+        onOpenNewChat={() => {
+          setNewChatModalTab("direct");
+          setIsNewChatModalOpen(true);
+        }}
       />
     </div>
   );
