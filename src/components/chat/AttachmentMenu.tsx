@@ -5,7 +5,6 @@ import {
   Archive,
   FileText,
   FolderArchive,
-  FolderInput,
   Image as ImageIcon,
   Music,
   Paperclip,
@@ -21,9 +20,6 @@ import {
   AdaptiveGlassMenuContent,
   AdaptiveGlassMenuItem,
   AdaptiveGlassMenuSeparator,
-  AdaptiveGlassMenuSub,
-  AdaptiveGlassMenuSubContent,
-  AdaptiveGlassMenuSubTrigger,
   AdaptiveGlassMenuTrigger,
 } from "@/components/ui/AdaptiveGlass";
 
@@ -123,7 +119,7 @@ export function AttachmentMenu({
         <AdaptiveGlassMenuTrigger
           aria-label="Attach pictures, files, or folders"
           title="Attach pictures, documents, files, or folders"
-          className={`!h-[38px] !w-[38px] !px-0 ${buttonClassName}`}
+          className={`!h-[38px] !w-[38px] !px-0 touch-manipulation active:scale-95 transition-transform duration-100 ${buttonClassName}`}
         >
           <Paperclip className="w-4 h-4" aria-hidden="true" />
         </AdaptiveGlassMenuTrigger>
@@ -134,37 +130,31 @@ export function AttachmentMenu({
           sideOffset={8}
         >
           <AdaptiveGlassMenuItem onSelect={() => mediaInputRef.current?.click()}>
-            <ImageIcon aria-hidden="true" />
+            <ImageIcon className="text-[#7C02C0] dark:text-[#BC25FA]" aria-hidden="true" />
             <span>Pictures &amp; Videos</span>
           </AdaptiveGlassMenuItem>
 
           <AdaptiveGlassMenuItem onSelect={() => anyFileInputRef.current?.click()}>
-            <FileText aria-hidden="true" />
+            <FileText className="text-[#7C02C0] dark:text-[#BC25FA]" aria-hidden="true" />
             <span>Documents &amp; Any File</span>
           </AdaptiveGlassMenuItem>
 
           <AdaptiveGlassMenuSeparator />
 
-          <AdaptiveGlassMenuSub>
-            <AdaptiveGlassMenuSubTrigger>
-              <FolderInput aria-hidden="true" />
-              <span>Folder &amp; Formats</span>
-            </AdaptiveGlassMenuSubTrigger>
-            <AdaptiveGlassMenuSubContent>
-              <AdaptiveGlassMenuItem onSelect={() => folderInputRef.current?.click()}>
-                <FolderArchive aria-hidden="true" />
-                <span>Share Folder (ZIP)</span>
-              </AdaptiveGlassMenuItem>
-              <AdaptiveGlassMenuItem onSelect={() => audioInputRef.current?.click()}>
-                <Music aria-hidden="true" />
-                <span>Audio Files</span>
-              </AdaptiveGlassMenuItem>
-              <AdaptiveGlassMenuItem onSelect={() => archiveInputRef.current?.click()}>
-                <Archive aria-hidden="true" />
-                <span>Archives (.zip, .7z)</span>
-              </AdaptiveGlassMenuItem>
-            </AdaptiveGlassMenuSubContent>
-          </AdaptiveGlassMenuSub>
+          <AdaptiveGlassMenuItem onSelect={() => folderInputRef.current?.click()}>
+            <FolderArchive aria-hidden="true" />
+            <span>Share Folder (ZIP)</span>
+          </AdaptiveGlassMenuItem>
+
+          <AdaptiveGlassMenuItem onSelect={() => audioInputRef.current?.click()}>
+            <Music aria-hidden="true" />
+            <span>Audio Files</span>
+          </AdaptiveGlassMenuItem>
+
+          <AdaptiveGlassMenuItem onSelect={() => archiveInputRef.current?.click()}>
+            <Archive aria-hidden="true" />
+            <span>Archives (.zip, .7z)</span>
+          </AdaptiveGlassMenuItem>
         </AdaptiveGlassMenuContent>
       </AdaptiveGlassMenu>
     </div>

@@ -7,7 +7,11 @@ import { ThemeProvider, useTheme } from "./ThemeProvider";
 import { registerNotificationServiceWorker } from "@/lib/notifications";
 import { AppUpdatePrompt } from "@/components/ui/AppUpdatePrompt";
 import { useAdaptiveGlass } from "@/lib/useDesktopGlass";
-import { setGlassTempo } from "@/components/liquid-glass";
+import { getGlassEngine, setGlassTempo } from "@/components/liquid-glass/engine";
+
+if (typeof window !== "undefined") {
+  setGlassTempo("quick");
+}
 
 export { useTheme };
 
@@ -24,12 +28,18 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
       })
   );
 
-  useAdaptiveGlass();
+  const { enableWebGLControls } = useAdaptiveGlass();
 
   useEffect(() => {
     setGlassTempo("quick");
+    if (enableWebGLControls) {
+      // Pre-warm the WebGL glass engine before first 3-dot / paperclip / theme click
+      requestAnimationFrame(() => {
+        getGlassEngine();
+      });
+    }
     registerNotificationServiceWorker().catch(() => {});
-  }, []);
+  }, [enableWebGLControls]);
 
   return (
     <SessionProvider refetchOnWindowFocus={false} refetchWhenOffline={false}>

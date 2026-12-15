@@ -140,7 +140,6 @@ export function ThemeProvider({
           setThemeState(newTheme);
           applyThemeClass(newTheme);
         });
-        void root.offsetHeight;
         // Keep transitions suppressed across the ViewTransition post-state frame capture
         requestAnimationFrame(() => {
           root.removeAttribute("data-theme-switching");
@@ -164,10 +163,28 @@ export function ThemeProvider({
       const startedGlassWave = sweepPage({
         ...origin,
         from: "center",
-        colors: null,
+        colors: ["#430281", "#9102E0", "#BC25FA", "#F1DFFD"],
         under: null,
         work: Promise.resolve(),
         change: commitSync,
+        tune: {
+          gather: 0,
+          snap: 85,
+          letGo: 130,
+          run: 450,
+          wave: {
+            anticipation: 0.02,
+            travel: 1.5,
+            rimFade: 0.6,
+            hairlineLinger: 0.1,
+            hairlineFade: 0.5,
+            particleLife: 0.68,
+            linger: -0.2,
+            pull: 6,
+            inhale: 14,
+            gatherGlow: 0.14,
+          },
+        },
       });
 
       if (startedGlassWave) return;
@@ -192,8 +209,8 @@ export function ThemeProvider({
               ],
             },
             {
-              duration: 500,
-              easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+              duration: 280,
+              easing: "cubic-bezier(0.16, 1, 0.3, 1)",
               pseudoElement: "::view-transition-new(root)",
             }
           );

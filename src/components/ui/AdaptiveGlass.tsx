@@ -103,7 +103,7 @@ const TINTED_NEUTRAL_BG =
 const TINTED_CLEAR_MOBILE_BG =
   "bg-[#EFF0F4]/88 text-[#1A1625] border border-[#D0D2DC] dark:bg-[#140D20]/90 dark:text-[#FAFAFB] dark:border-[#C0C2D0]/15";
 const APPLE_DIALOG_MOTION =
-  "[transition:opacity_.2s_ease-out,scale_.5s_linear(0,0.094,0.303,0.54,0.752,0.914,1.02,1.076,1.094,1.089,1.07,1.048,1.027,1.011,1,0.993,0.991,0.991,0.993,0.995,1)] data-[starting-style]:scale-[0.92] data-[starting-style]:opacity-0 data-[ending-style]:scale-[0.97] data-[ending-style]:opacity-0 data-[ending-style]:[transition:opacity_.15s_cubic-bezier(0.23,1,0.32,1),scale_.15s_cubic-bezier(0.23,1,0.32,1)] motion-reduce:scale-100!";
+  "transform-gpu will-change-[transform,opacity] [transition:opacity_.13s_ease-out,transform_.22s_cubic-bezier(0.2,1.14,0.3,1)] data-[starting-style]:scale-[0.94] data-[starting-style]:opacity-0 data-[ending-style]:scale-[0.97] data-[ending-style]:opacity-0 data-[ending-style]:[transition:opacity_.1s_cubic-bezier(0.23,1,0.32,1),transform_.1s_cubic-bezier(0.23,1,0.32,1)] motion-reduce:scale-100!";
 const APPLE_ACTION_BTN =
   "inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-full px-5 text-[15px] font-semibold whitespace-nowrap outline-none transition-[background-color,scale,filter] duration-150 select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#BC25FA] active:scale-[0.97] motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-40 data-[pending]:opacity-60 [&_svg]:size-4 [&_svg]:shrink-0";
 const APPLE_ACTION_LOOK = {
@@ -1177,7 +1177,7 @@ export function AdaptiveGlassSearch({
 }
 
 const FALLBACK_MENU_ROW =
-  "relative flex min-h-9 cursor-pointer items-center gap-2.5 rounded-xl px-3 py-1.5 text-xs sm:text-[13px] font-medium whitespace-nowrap outline-none select-none transition-colors data-[disabled]:opacity-40 data-[disabled]:cursor-not-allowed data-[highlighted]:bg-black/[0.06] dark:data-[highlighted]:bg-white/[0.08] [&_svg]:size-4 [&_svg]:shrink-0";
+  "relative flex min-h-9 cursor-pointer items-center gap-2.5 rounded-xl px-3 py-1.5 text-xs sm:text-[13px] font-medium whitespace-nowrap outline-none select-none transition-[background-color,transform] duration-100 ease-out active:scale-[0.98] data-[disabled]:opacity-40 data-[disabled]:cursor-not-allowed data-[highlighted]:bg-black/[0.06] dark:data-[highlighted]:bg-white/[0.08] [&_svg]:size-4 [&_svg]:shrink-0";
 
 export function AdaptiveGlassMenu({
   children,
@@ -1257,7 +1257,7 @@ export function AdaptiveGlassMenuContent({
       side={side}
       align={align}
       sideOffset={sideOffset}
-      className={`glass-dropdown z-[90] min-w-44 rounded-2xl p-1.5 text-neutral-900 dark:text-white outline-none origin-(--transform-origin) transition-[opacity,scale] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] data-[starting-style]:scale-95 data-[starting-style]:opacity-0 data-[ending-style]:scale-95 data-[ending-style]:opacity-0 ${className}`}
+      className={`glass-dropdown z-[90] min-w-44 rounded-2xl p-1.5 text-neutral-900 dark:text-white outline-none origin-(--transform-origin) transform-gpu will-change-[transform,opacity] [transition:opacity_110ms_cubic-bezier(0.16,1,0.3,1),transform_160ms_cubic-bezier(0.2,1.16,0.3,1)] data-[starting-style]:scale-[0.92] data-[starting-style]:opacity-0 data-[side=top]:data-[starting-style]:translate-y-1.5 data-[side=bottom]:data-[starting-style]:-translate-y-1.5 data-[ending-style]:scale-[0.96] data-[ending-style]:opacity-0 data-[ending-style]:[transition:opacity_85ms_ease-out,transform_85ms_ease-out] motion-reduce:transition-none ${className}`}
       {...props}
     >
       <div className="flex flex-col">{children}</div>
@@ -1345,7 +1345,7 @@ export function AdaptiveGlassMenuSubContent({
     <MenuSubContent
       sideOffset={sideOffset}
       alignOffset={alignOffset}
-      className={`glass-dropdown z-[95] min-w-40 rounded-2xl p-1.5 text-neutral-900 dark:text-white outline-none origin-(--transform-origin) transition-[opacity,scale] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] data-[starting-style]:scale-95 data-[starting-style]:opacity-0 data-[ending-style]:scale-95 data-[ending-style]:opacity-0 ${className}`}
+      className={`glass-dropdown z-[95] min-w-40 rounded-2xl p-1.5 text-neutral-900 dark:text-white outline-none origin-(--transform-origin) transform-gpu will-change-[transform,opacity] [transition:opacity_110ms_cubic-bezier(0.16,1,0.3,1),transform_160ms_cubic-bezier(0.2,1.16,0.3,1)] data-[starting-style]:scale-[0.92] data-[starting-style]:opacity-0 data-[ending-style]:scale-[0.96] data-[ending-style]:opacity-0 data-[ending-style]:[transition:opacity_85ms_ease-out,transform_85ms_ease-out] motion-reduce:transition-none ${className}`}
       {...props}
     >
       <div className="flex flex-col">{children}</div>
@@ -1465,13 +1465,23 @@ export function AdaptiveGlassThemeMenuItem() {
   return (
     <AdaptiveGlassMenuItem
       onSelect={() => {
-        const origin = {
-          x: typeof window !== "undefined" ? Math.max(0, window.innerWidth - 34) : 0,
-          y: 30,
-        };
-        window.setTimeout(() => {
+        const anchorEl =
+          typeof document !== "undefined"
+            ? document.querySelector('[aria-label="Conversation options"], [aria-label="Room options"]')
+            : null;
+        const origin =
+          anchorEl ||
+          ({
+            x: typeof window !== "undefined" ? Math.max(0, window.innerWidth - 34) : 0,
+            y: 30,
+          } as const);
+        if (typeof requestAnimationFrame === "function") {
+          requestAnimationFrame(() => {
+            setTheme(isDark ? "light" : "dark", origin);
+          });
+        } else {
           setTheme(isDark ? "light" : "dark", origin);
-        }, 120);
+        }
       }}
     >
       {isDark ? (

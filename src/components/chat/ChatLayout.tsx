@@ -1536,8 +1536,8 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
       }
       className="fixed inset-0 isolate flex w-full overflow-clip bg-transparent text-slate-900 dark:text-slate-100 font-sans transition-colors duration-200 select-none"
     >
-      <div className="liquid-backdrop">
-        <div className="liquid-backdrop-grid" />
+      <div className="liquid-backdrop" data-glass-skip="">
+        <div className="liquid-backdrop-grid" data-glass-skip="" />
       </div>
       {/* 1-Tap Device Notification Prompt (when inside a chat on mobile or desktop) */}
       {showNotifPrompt && !liveNotification && activeConversationId && (
