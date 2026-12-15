@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { UserSummary } from "@/types";
 import { UserSearchSkeleton } from "@/components/ui/Skeleton";
 import {
@@ -49,6 +50,7 @@ export function NewChatModal({
   onConnectByCode,
   onCreateGroupChat,
 }: NewChatModalProps) {
+  const router = useRouter();
   const [tab, setTab] = useState<"direct" | "group" | "code" | "incognito">(initialTab);
   const [codeVal, setCodeVal] = useState("");
   const [codeFeedback, setCodeFeedback] = useState<string | null>(null);
@@ -68,6 +70,19 @@ export function NewChatModal({
       setTab(initialTab);
     }
   }, [isOpen, initialTab]);
+
+  const handleOpenInstantRoom = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
+    e.preventDefault();
+    if (typeof window !== "undefined" && window.history.state?.chatsphere === "modal") {
+      // Clear only our synthetic modal history marker without triggering history.back(),
+      // which would otherwise abort the forward router transition on mobile.
+      const nextState = { ...window.history.state };
+      delete nextState.chatsphere;
+      window.history.replaceState(nextState, "");
+    }
+    onClose();
+    router.push(href);
+  };
 
   // Search users API
   useEffect(() => {
@@ -222,7 +237,7 @@ export function NewChatModal({
               <Link
                 href="/instant?create=1"
                 prefetch={false}
-                onClick={onClose}
+                onClick={(e) => handleOpenInstantRoom(e, "/instant?create=1")}
                 className="w-full py-2.5 px-3 rounded-xl font-semibold text-xs text-[#FAFAFB] bg-[#9102E0]/18 hover:bg-[#9102E0]/28 border border-[#BC25FA]/35 transition flex items-center justify-center gap-2"
               >
                 <Sparkles className="w-3.5 h-3.5 text-[#BC25FA]" />
@@ -263,7 +278,7 @@ export function NewChatModal({
                 <Link
                   href="/instant"
                   prefetch={false}
-                  onClick={onClose}
+                  onClick={(e) => handleOpenInstantRoom(e, "/instant")}
                   className="py-2.5 px-3 rounded-xl font-semibold text-xs text-slate-900 dark:text-[#FAFAFB] bg-black/[0.06] hover:bg-black/[0.1] dark:bg-white/10 dark:hover:bg-white/15 border border-black/10 dark:border-white/15 transition flex items-center justify-center gap-1.5"
                 >
                   <LogIn className="w-3.5 h-3.5 text-[#7C02C0] dark:text-[#BC25FA]" aria-hidden="true" />
@@ -272,7 +287,7 @@ export function NewChatModal({
                 <Link
                   href="/instant?create=1"
                   prefetch={false}
-                  onClick={onClose}
+                  onClick={(e) => handleOpenInstantRoom(e, "/instant?create=1")}
                   className="py-2.5 px-3 rounded-xl font-semibold text-xs text-[#FAFAFB] bg-gradient-to-r from-[#9102E0] via-[#7C02C0] to-[#BC25FA] hover:brightness-110 shadow-md shadow-[#9102E0]/25 transition flex items-center justify-center gap-1.5"
                 >
                   <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
