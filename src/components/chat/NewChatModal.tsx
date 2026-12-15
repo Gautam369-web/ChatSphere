@@ -201,14 +201,14 @@ export function NewChatModal({
               <KeyRound className="w-6 h-6" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-white">Connect via Direct ID</h3>
-              <p className="text-xs text-slate-400 mt-1 max-w-xs">
-                Enter your partner&apos;s 5-digit Direct ID or any shared code (e.g. <span className="font-mono text-[#BC25FA]">45632</span>). Both users entering this code connect exclusively!
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">Connect via Direct ID</h3>
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 max-w-xs">
+                Enter your partner&apos;s 5-digit Direct ID or any shared code (e.g. <span className="font-mono text-[#7C02C0] dark:text-[#BC25FA]">45632</span>). Both users entering this code connect exclusively!
               </p>
             </div>
 
             {codeFeedback && (
-              <p className="text-xs text-rose-400 bg-rose-500/10 px-3 py-1.5 rounded-xl border border-rose-500/20 w-full">
+              <p className="text-xs text-rose-600 dark:text-rose-400 bg-rose-500/10 px-3 py-1.5 rounded-xl border border-rose-500/20 w-full">
                 {codeFeedback}
               </p>
             )}
@@ -220,7 +220,7 @@ export function NewChatModal({
               placeholder="e.g. 45632"
               required
               autoFocus
-              className="w-full text-center tracking-widest font-mono text-xl py-3 px-4 rounded-2xl bg-black/40 border border-white/15 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-[#9102E0]"
+              className="w-full text-center tracking-widest font-mono text-xl py-3 px-4 rounded-2xl bg-black/[0.04] dark:bg-black/40 border border-black/12 dark:border-white/15 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-[#9102E0]"
             />
 
             <AdaptiveGlassButton
@@ -233,14 +233,14 @@ export function NewChatModal({
               {isSubmittingCode ? "Connecting..." : "Pair & Open Chat"}
             </AdaptiveGlassButton>
 
-            <div className="w-full pt-3 border-t border-slate-800">
+            <div className="w-full pt-3 border-t border-black/10 dark:border-slate-800">
               <Link
                 href="/instant?create=1"
                 prefetch={false}
                 onClick={(e) => handleOpenInstantRoom(e, "/instant?create=1")}
-                className="w-full py-2.5 px-3 rounded-xl font-semibold text-xs text-[#FAFAFB] bg-[#9102E0]/18 hover:bg-[#9102E0]/28 border border-[#BC25FA]/35 transition flex items-center justify-center gap-2"
+                className="w-full py-2.5 px-3 rounded-xl font-semibold text-xs text-[#7C02C0] dark:text-[#FAFAFB] bg-[#9102E0]/12 hover:bg-[#9102E0]/20 dark:bg-[#9102E0]/18 dark:hover:bg-[#9102E0]/28 border border-[#9102E0]/30 dark:border-[#BC25FA]/35 transition flex items-center justify-center gap-2"
               >
-                <Sparkles className="w-3.5 h-3.5 text-[#BC25FA]" />
+                <Sparkles className="w-3.5 h-3.5 text-[#7C02C0] dark:text-[#BC25FA]" />
                 <span>Create Instant Guest Room (No Login for Guests)</span>
               </Link>
             </div>
@@ -308,7 +308,7 @@ export function NewChatModal({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Find people by name, username, or email..."
-                className="w-full bg-black/40 border border-white/12 rounded-xl py-2 pl-9 pr-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-[#9102E0]"
+                className="w-full bg-black/[0.04] dark:bg-black/40 border border-black/12 dark:border-white/12 rounded-xl py-2 pl-9 pr-3 text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-[#9102E0]"
               />
             </div>
 
@@ -325,10 +325,10 @@ export function NewChatModal({
                       onCreateDirectChat(u.id);
                       onClose();
                     }}
-                    className="p-2.5 rounded-xl hover:bg-slate-800/60 border border-transparent hover:border-slate-800 flex items-center justify-between cursor-pointer transition"
+                    className="p-2.5 rounded-xl hover:bg-black/[0.04] dark:hover:bg-slate-800/60 border border-transparent hover:border-black/10 dark:hover:border-slate-800 flex items-center justify-between cursor-pointer transition"
                   >
                     <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-xl overflow-hidden bg-slate-800 shrink-0">
+                      <div className="w-9 h-9 rounded-xl overflow-hidden bg-slate-200 dark:bg-slate-800 shrink-0">
                         <AvatarImage
                           src={u.image}
                           alt={u.name || "User"}
@@ -337,8 +337,8 @@ export function NewChatModal({
                         />
                       </div>
                       <div className="text-xs">
-                        <p className="font-semibold text-white">{u.name || u.username}</p>
-                        <p className="text-slate-400">@{u.username}</p>
+                        <p className="font-semibold text-slate-900 dark:text-white">{u.name || u.username}</p>
+                        <p className="text-slate-500 dark:text-slate-400">@{u.username}</p>
                       </div>
                     </div>
                     <button className="p-1.5 rounded-lg bg-[#9102E0]/20 text-[#BC25FA] hover:bg-[#9102E0] hover:text-[#FAFAFB] transition">
@@ -356,7 +356,7 @@ export function NewChatModal({
           <form onSubmit={handleGroupSubmit} className="flex-1 flex flex-col p-4 overflow-y-auto">
             <div className="space-y-3 mb-4">
               <div>
-                <label className="block text-[11px] font-semibold text-slate-400 uppercase mb-1">
+                <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 uppercase mb-1">
                   Group Name *
                 </label>
                 <input
@@ -365,12 +365,12 @@ export function NewChatModal({
                   onChange={(e) => setGroupName(e.target.value)}
                   placeholder="e.g. Design Systems, DevOps Guild"
                   required
-                  className="w-full bg-black/40 border border-white/12 rounded-xl py-2 px-3 text-sm text-white focus:outline-none focus:ring-1 focus:ring-[#9102E0]"
+                  className="w-full bg-black/[0.04] dark:bg-black/40 border border-black/12 dark:border-white/12 rounded-xl py-2 px-3 text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-[#9102E0]"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-slate-400 uppercase mb-1">
+                <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 uppercase mb-1">
                   Description
                 </label>
                 <input
@@ -378,7 +378,7 @@ export function NewChatModal({
                   value={groupDescription}
                   onChange={(e) => setGroupDescription(e.target.value)}
                   placeholder="What is this channel about?"
-                  className="w-full bg-black/40 border border-white/12 rounded-xl py-2 px-3 text-sm text-white focus:outline-none focus:ring-1 focus:ring-[#9102E0]"
+                  className="w-full bg-black/[0.04] dark:bg-black/40 border border-black/12 dark:border-white/12 rounded-xl py-2 px-3 text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-[#9102E0]"
                 />
               </div>
 
@@ -400,7 +400,7 @@ export function NewChatModal({
             </div>
 
             {/* Select Members Section */}
-            <label className="block text-[11px] font-semibold text-slate-400 uppercase mb-2">
+            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 uppercase mb-2">
               Add Members ({selectedMemberIds.length} selected)
             </label>
 
@@ -413,12 +413,12 @@ export function NewChatModal({
                     onClick={() => toggleSelectMember(u.id)}
                     className={`p-2 rounded-xl border flex items-center justify-between cursor-pointer transition ${
                       isSelected
-                        ? "bg-[#9102E0]/18 border-[#BC25FA]/55"
-                        : "border-slate-800 hover:bg-slate-800/40"
+                        ? "bg-[#9102E0]/14 dark:bg-[#9102E0]/18 border-[#9102E0]/50 dark:border-[#BC25FA]/55"
+                        : "border-black/10 dark:border-slate-800 hover:bg-black/[0.04] dark:hover:bg-slate-800/40"
                     }`}
                   >
                     <div className="flex items-center gap-2.5">
-                      <div className="w-7 h-7 rounded-lg overflow-hidden bg-slate-800 shrink-0">
+                      <div className="w-7 h-7 rounded-lg overflow-hidden bg-slate-200 dark:bg-slate-800 shrink-0">
                         <AvatarImage
                           src={u.image}
                           alt={u.name || "User"}
@@ -426,12 +426,12 @@ export function NewChatModal({
                           className="w-full h-full object-cover"
                         />
                       </div>
-                      <span className="text-xs font-medium text-white">{u.name || u.username}</span>
+                      <span className="text-xs font-medium text-slate-900 dark:text-white">{u.name || u.username}</span>
                     </div>
 
                     <div
                       className={`w-5 h-5 rounded-md flex items-center justify-center ${
-                        isSelected ? "bg-[#9102E0] text-[#FAFAFB]" : "border border-slate-700"
+                        isSelected ? "bg-[#9102E0] text-[#FAFAFB]" : "border border-slate-300 dark:border-slate-700"
                       }`}
                     >
                       {isSelected && <Check className="w-3.5 h-3.5" />}
