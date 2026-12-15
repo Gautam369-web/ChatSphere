@@ -10,6 +10,7 @@ import {
   extractUserIdFromMobileIdentifier,
   isValidMobileAuthCode,
 } from "@/lib/mobileAuth";
+import { sanitizeJwtAvatarUrl } from "@/lib/privacy";
 
 export const authOptions: NextAuthOptions = {
   adapter: PrismaAdapter(prisma),
@@ -87,7 +88,7 @@ export const authOptions: NextAuthOptions = {
           email: user.email,
           username: user.username || user.email.split("@")[0],
           connectCode: user.connectCode || Math.floor(10000 + Math.random() * 90000).toString(),
-          image: user.image,
+          image: sanitizeJwtAvatarUrl(user.image),
           role: user.role,
         };
       },
@@ -138,7 +139,7 @@ export const authOptions: NextAuthOptions = {
           email: user.email,
           username: user.username || user.email.split("@")[0],
           connectCode: user.connectCode || Math.floor(10000 + Math.random() * 90000).toString(),
-          image: user.image,
+          image: sanitizeJwtAvatarUrl(user.image),
           role: user.role,
         };
       },
@@ -211,6 +212,7 @@ export const authOptions: NextAuthOptions = {
         token.username = (user as any).username;
         token.role = (user as any).role;
         token.connectCode = (user as any).connectCode;
+        token.picture = sanitizeJwtAvatarUrl((user as any).image ?? token.picture);
 
         if (!token.connectCode || !token.username) {
           try {
@@ -230,10 +232,14 @@ export const authOptions: NextAuthOptions = {
       // Handle user profile update trigger
       if (trigger === "update" && session) {
         if (session.name) token.name = session.name;
-        if (session.image) token.picture = session.image;
+        if ("image" in session) token.picture = sanitizeJwtAvatarUrl(session.image);
         if (session.username) token.username = session.username;
         if (session.connectCode) token.connectCode = session.connectCode;
       }
+
+      token.picture = sanitizeJwtAvatarUrl(
+        typeof token.picture === "string" ? token.picture : null
+      );
 
       return token;
     },
@@ -243,6 +249,9 @@ export const authOptions: NextAuthOptions = {
         session.user.username = token.username as string;
         session.user.role = token.role as string;
         session.user.connectCode = token.connectCode as string;
+        session.user.image = sanitizeJwtAvatarUrl(
+          typeof token.picture === "string" ? token.picture : session.user.image
+        );
       }
       return session;
     },

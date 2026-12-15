@@ -29,6 +29,8 @@ export async function fastLogout(userId?: string) {
 
     // 2. Clear Zustand store and localStorage/IndexedDB/SW caches immediately
     useChatStore.setState({
+      currentUserId: null,
+      currentUserAvatar: undefined,
       conversations: [],
       activeConversationId: null,
       messages: {},

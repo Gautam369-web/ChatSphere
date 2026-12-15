@@ -6,6 +6,7 @@ import {
   getVisibleUserPresence,
   shouldEmitReadReceipt,
   capStatusForReadReceiptPrivacy,
+  sanitizeJwtAvatarUrl,
 } from "../src/lib/privacy.ts";
 import {
   updateProfileSchema,
@@ -174,4 +175,21 @@ test("avatar image validator accepts URLs, safe data images, and rejects unsafe 
     updateProfileSchema.safeParse({ image: "javascript:alert(1)" }).success,
     false
   );
+});
+
+test("sanitizeJwtAvatarUrl strips data URIs and oversized URLs from JWT session cookies", () => {
+  assert.equal(
+    sanitizeJwtAvatarUrl("data:image/webp;base64,UklGRu5HAABXRUJQ"),
+    null
+  );
+  assert.equal(
+    sanitizeJwtAvatarUrl(`https://example.com/${"a".repeat(1100)}.png`),
+    null
+  );
+  assert.equal(
+    sanitizeJwtAvatarUrl("https://lh3.googleusercontent.com/a/avatar"),
+    "https://lh3.googleusercontent.com/a/avatar"
+  );
+  assert.equal(sanitizeJwtAvatarUrl(""), null);
+  assert.equal(sanitizeJwtAvatarUrl(null), null);
 });

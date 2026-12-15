@@ -173,3 +173,13 @@ export function capStatusForReadReceiptPrivacy<T extends string | undefined>(
   if (params.isGroup || params.myReadReceiptsEnabled !== false) return status;
   return "DELIVERED" as T;
 }
+
+/** Ensures NextAuth JWT session cookies never embed inline data-URI images or oversized URLs (prevents HTTP 494). */
+export function sanitizeJwtAvatarUrl(image?: string | null): string | null {
+  if (typeof image !== "string") return null;
+  const trimmed = image.trim();
+  if (!trimmed || trimmed.startsWith("data:") || trimmed.length > 1024) {
+    return null;
+  }
+  return trimmed;
+}

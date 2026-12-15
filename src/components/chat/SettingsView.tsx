@@ -14,7 +14,7 @@ import {
   isSafeAvatarImageValue,
 } from "@/lib/validations/auth";
 import type { UserSummary } from "@/types";
-import type { LastSeenPrivacy } from "@/lib/privacy";
+import { sanitizeJwtAvatarUrl, type LastSeenPrivacy } from "@/lib/privacy";
 import {
   getDeviceNotificationPermission,
   requestAndEnableDeviceNotifications,
@@ -93,7 +93,7 @@ async function compressAvatarFile(file: File): Promise<string> {
       el.src = objectUrl;
     });
 
-    const maxEdge = 256;
+    const maxEdge = 192;
     const scale = Math.min(1, maxEdge / Math.max(img.width || 1, img.height || 1));
     const width = Math.max(1, Math.round(img.width * scale));
     const height = Math.max(1, Math.round(img.height * scale));
@@ -105,14 +105,14 @@ async function compressAvatarFile(file: File): Promise<string> {
     if (!ctx) throw new Error("Canvas image encoder unavailable");
     ctx.drawImage(img, 0, 0, width, height);
 
-    const qualities = [0.84, 0.7, 0.54, 0.38];
+    const qualities = [0.8, 0.65, 0.5, 0.35];
     const mimes = ["image/webp", "image/jpeg"];
     for (const mime of mimes) {
       for (const q of qualities) {
         const dataUrl = canvas.toDataURL(mime, q);
         if (
           dataUrl.startsWith(`data:${mime};base64,`) &&
-          dataUrl.length <= MAX_AVATAR_DATA_URI_LENGTH - 10_000
+          dataUrl.length <= Math.min(48_000, MAX_AVATAR_DATA_URI_LENGTH - 10_000)
         ) {
           return dataUrl;
         }
@@ -167,6 +167,7 @@ export function SettingsView({ fallbackUser }: { fallbackUser?: UserSummary } = 
 
   const privacySettings = useChatStore((s) => s.privacySettings);
   const setPrivacySettings = useChatStore((s) => s.setPrivacySettings);
+  const setCurrentUserAvatar = useChatStore((s) => s.setCurrentUserAvatar);
   const blockedUserIds = useChatStore((s) => s.blockedUserIds);
   const setBlockedUserIds = useChatStore((s) => s.setBlockedUserIds);
   const removeBlockedUser = useChatStore((s) => s.removeBlockedUser);
@@ -285,6 +286,7 @@ export function SettingsView({ fallbackUser }: { fallbackUser?: UserSummary } = 
         dirtyProfileRef.current = false;
         setFormData(loaded);
         setPrivacySettings(nextPrivacy);
+        setCurrentUserAvatar(u.image || null);
         sounds.setEnabled(nextPrivacy.soundEnabled);
         writeCachedProfile(u.id || activeUserId, loaded);
       } else {
@@ -423,11 +425,12 @@ export function SettingsView({ fallbackUser }: { fallbackUser?: UserSummary } = 
         showToast("error", detailError || data.error || "Failed to save profile");
       } else {
         dirtyProfileRef.current = false;
+        setCurrentUserAvatar(payload.image || null);
         writeCachedProfile(activeUserId, { ...formData, ...payload });
         await update({
           name: formData.name.trim(),
           username: formData.username.trim(),
-          image: payload.image || undefined,
+          image: sanitizeJwtAvatarUrl(payload.image),
         });
         showToast("success", "Profile updated!");
       }
@@ -459,7 +462,12 @@ export function SettingsView({ fallbackUser }: { fallbackUser?: UserSummary } = 
         () => setFormData((prev) => ({ ...prev, image: prevImage }))
       );
       if (ok) {
-        await update({ image: compressed });
+        setCurrentUserAvatar(compressed);
+        writeCachedProfile(activeUserId, { ...formData, image: compressed });
+        await update({
+          name: formData.name.trim() || seedName || undefined,
+          image: null,
+        });
       }
     } catch (err: any) {
       showToast("error", err?.message || "Could not process selected photo.");
@@ -478,7 +486,9 @@ export function SettingsView({ fallbackUser }: { fallbackUser?: UserSummary } = 
       () => setFormData((prev) => ({ ...prev, image: prevImage }))
     );
     if (ok) {
-      await update({ image: "" });
+      setCurrentUserAvatar(null);
+      writeCachedProfile(activeUserId, { ...formData, image: "" });
+      await update({ image: null });
     }
   };
 

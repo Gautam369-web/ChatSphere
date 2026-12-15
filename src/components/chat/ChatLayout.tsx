@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
 import dynamic from "next/dynamic";
 import { useSession } from "next-auth/react";
 import { useChatStore } from "@/store/useChatStore";
@@ -88,7 +88,20 @@ const AdminView = dynamic(() => import("./AdminView").then((m) => m.AdminView), 
 
 export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
   const { data: session } = useSession();
-  const currentUser = (session?.user as unknown as UserSummary) || initialUser;
+  const currentUserAvatar = useChatStore((s) => s.currentUserAvatar);
+  const currentUser = useMemo<UserSummary>(() => {
+    const sessUser = session?.user as unknown as Partial<UserSummary> | undefined;
+    const base = (initialUser || sessUser || {}) as UserSummary;
+    const mergedImage =
+      currentUserAvatar !== undefined
+        ? currentUserAvatar
+        : initialUser?.image || sessUser?.image || null;
+    return {
+      ...base,
+      ...(sessUser || {}),
+      image: mergedImage,
+    };
+  }, [initialUser, session?.user, currentUserAvatar]);
 
   const conversations = useChatStore((s) => s.conversations);
   const setConversations = useChatStore((s) => s.setConversations);

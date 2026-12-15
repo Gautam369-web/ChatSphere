@@ -24,6 +24,7 @@ export interface ActiveCallState {
 
 interface ChatStore {
   currentUserId: string | null;
+  currentUserAvatar: string | null | undefined;
   conversations: ConversationItem[];
   activeConversationId: string | null;
   isChatVisible: boolean;
@@ -75,6 +76,7 @@ interface ChatStore {
   setReplyingTo: (message: MessageItem | null) => void;
   setActiveCall: (call: ActiveCallState | null) => void;
   setCurrentUserId: (id: string | null) => void;
+  setCurrentUserAvatar: (image: string | null | undefined) => void;
   setSearchQuery: (query: string) => void;
   markConversationAsRead: (conversationId: string) => void;
   updateMyMemberPrefs: (
@@ -109,6 +111,7 @@ const toggleUserActivitySet = (
 
 export const useChatStore = create<ChatStore>((set, get) => ({
   currentUserId: null,
+  currentUserAvatar: undefined,
   conversations: [],
   activeConversationId: null,
   isChatVisible: true,
@@ -129,6 +132,8 @@ export const useChatStore = create<ChatStore>((set, get) => ({
   liveNotification: null,
 
   setCurrentUserId: (id) => set({ currentUserId: id }),
+
+  setCurrentUserAvatar: (image) => set({ currentUserAvatar: image }),
 
   setPrivacySettings: (patch) =>
     set((state) => ({
