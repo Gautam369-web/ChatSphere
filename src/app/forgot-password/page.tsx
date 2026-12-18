@@ -13,7 +13,7 @@ import {
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const [status, setStatus] = useState<{ type: "success" | "error"; text: string; link?: string } | null>(null);
+  const [status, setStatus] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -36,7 +36,6 @@ export default function ForgotPasswordPage() {
         setStatus({
           type: "success",
           text: data.message,
-          link: data.devResetLink,
         });
       }
     } catch {
@@ -90,14 +89,6 @@ export default function ForgotPasswordPage() {
                 )}
                 <span>{status.text}</span>
               </div>
-              {status.link && (
-                <div className="mt-2 p-2 rounded bg-[#F5F6F9] dark:bg-[#171024] border border-[#E3E5EB] dark:border-white/10">
-                  <span className="text-slate-500 dark:text-slate-400 block mb-1">Development quick reset link:</span>
-                  <Link href={status.link} className="text-[#7C02C0] dark:text-[#BC25FA] underline break-all">
-                    {status.link}
-                  </Link>
-                </div>
-              )}
             </div>
           )}
 

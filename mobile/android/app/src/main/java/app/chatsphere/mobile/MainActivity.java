@@ -38,6 +38,7 @@ import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebViewClient;
@@ -83,6 +84,13 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        // The inset margins expose the native window behind the system bars.
+        getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0xFF140D21));
+        androidx.core.view.WindowInsetsControllerCompat bars =
+            WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+        bars.setAppearanceLightStatusBars(false);
+        bars.setAppearanceLightNavigationBars(false);
 
         ChatSphereNotificationHelper.createChannel(this);
         ChatSphereNotificationHelper.saveOrigin(this, getBaseOrigin());
@@ -323,6 +331,7 @@ public class MainActivity extends BridgeActivity {
             String code = data.getQueryParameter("code");
             if (code != null && code.trim().matches("^[a-fA-F0-9]{64}$")) {
                 pendingAuthCode = code.trim();
+                intent.setData(null);
             }
         }
     }
@@ -343,7 +352,7 @@ public class MainActivity extends BridgeActivity {
         if (pendingAuthCode == null || pendingAuthCode.isEmpty()) return;
         String code = pendingAuthCode;
         pendingAuthCode = null;
-        String callbackUrl = getBaseOrigin() + "/mobile-auth/callback?code=" + Uri.encode(code);
+        String callbackUrl = getBaseOrigin() + "/mobile-auth/callback#code=" + Uri.encode(code);
         webView.post(() -> {
             webView.stopLoading();
             webView.loadUrl(callbackUrl);
@@ -718,7 +727,10 @@ public class MainActivity extends BridgeActivity {
             if (
                 !"https".equalsIgnoreCase(targetUri.getScheme()) ||
                 targetUri.getHost() == null ||
-                !targetUri.getHost().equalsIgnoreCase(baseUri.getHost())
+                !targetUri.getHost().equalsIgnoreCase(baseUri.getHost()) ||
+                targetUri.getPort() != baseUri.getPort() ||
+                targetUri.getUserInfo() != null ||
+                !"/mobile-auth/start".equals(targetUri.getPath())
             ) {
                 return;
             }
@@ -770,7 +782,7 @@ public class MainActivity extends BridgeActivity {
             try {
                 Uri targetUri = Uri.parse(rawUrl.trim());
                 String scheme = targetUri.getScheme();
-                String host = targetUri.getHost() != null ? targetUri.getHost().toLowerCase() : "";
+                String host = targetUri.getHost() != null ? targetUri.getHost().toLowerCase(java.util.Locale.ROOT) : "";
                 String baseHost = Uri.parse(getBaseOrigin()).getHost();
                 boolean allowedHost =
                     "github.com".equals(host) ||

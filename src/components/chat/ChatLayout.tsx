@@ -7,6 +7,7 @@ import { useChatStore } from "@/store/useChatStore";
 import { useSocket } from "@/hooks/useSocket";
 import { useMobileViewport } from "@/hooks/useMobileViewport";
 import { SidebarNav } from "./SidebarNav";
+import { PrivateChats, usePrivateChats } from "./PrivateChats";
 import { ConversationList } from "./ConversationList";
 import { ChatHeader } from "./ChatHeader";
 import { MessageList } from "./MessageList";
@@ -106,9 +107,14 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
   const conversations = useChatStore((s) => s.conversations);
   const setConversations = useChatStore((s) => s.setConversations);
   const upsertConversation = useChatStore((s) => s.upsertConversation);
-  const activeConversationId = useChatStore((s) => s.activeConversationId);
+  const rawActive = useChatStore((s) => s.activeConversationId);
   const setActiveConversationId = useChatStore((s) => s.setActiveConversationId);
   const setIsChatVisible = useChatStore((s) => s.setIsChatVisible);
+  const gate = usePrivateChats(currentUser.id, rawActive, setActiveConversationId);
+  const activeConversationId = gate.unavailable ? null : rawActive && gate.ids.includes(rawActive) && gate.allowed!==rawActive ? null : rawActive;
+  useEffect(()=>{
+    if(rawActive && !activeConversationId)setActiveConversationId(null);
+  },[rawActive,activeConversationId,setActiveConversationId]);
   const messages = useChatStore((s) => s.messages);
   const hasMoreMessages = useChatStore((s) => s.hasMoreMessages);
   const setMessages = useChatStore((s) => s.setMessages);
@@ -760,6 +766,14 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
     loadConversations();
   }, [loadConversations]);
 
+  useEffect(()=>{if(currentTab!=="chats" && gate.allowed)gate.lock();},[currentTab,gate.allowed,gate.lock]);
+  useEffect(()=>{
+    if(!activeConversationId){
+      setReplyingTo(null);
+      setChatSearchQuery("");
+      setInfoPanelOpen(false);
+    }
+  },[activeConversationId,setReplyingTo,setInfoPanelOpen]);
   const isChatTabVisible = currentTab === "chats" || currentTab === "groups";
   useEffect(() => {
     setIsChatVisible(isChatTabVisible);
@@ -1521,7 +1535,8 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
   const activeConversation = conversations.find((c) => c.id === activeConversationId);
   const activeMessages = (activeConversationId && messages[activeConversationId]) || [];
 
-  const unreadTotal = conversations.reduce((acc, c) => acc + (c.unreadCount || 0), 0);
+  if(gate.unavailable)return <main className="glass-panel m-6 p-6 rounded-2xl">Device privacy settings unavailable. Allow local storage and reload to view chats.<button className="block p-3" onClick={()=>location.reload()}>Reload</button></main>;
+  const unreadTotal = conversations.filter(c=>!gate.ids.includes(c.id)).reduce((acc, c) => acc + (c.unreadCount || 0), 0);
 
   return (
     <div
@@ -1581,7 +1596,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
       )}
 
       {/* WhatsApp-Style Crisp Live In-App Banner (z-60 above headers, opaque-frosted mobile pill) */}
-      {liveNotification && (
+      {liveNotification && !gate.ids.includes(liveNotification.conversationId) && (
         <SurfaceCard
           variant="elevated"
           role="status"
@@ -1650,7 +1665,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
 
       {/* 2. Middle Views based on tab */}
       {currentTab === "settings" ? (
-        <SettingsView fallbackUser={currentUser} />
+        <SettingsView privateChats={()=>gate.ask("")} fallbackUser={currentUser} />
       ) : currentTab === "contacts" ? (
         <ContactsView onStartChat={handleCreateDirectChat} />
       ) : currentTab === "admin" ? (
@@ -1663,7 +1678,8 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
               activeConversationId ? "hidden md:flex" : "flex w-full"
             } md:w-auto h-full shrink-0`}
           >
-            <ConversationList
+            <ConversationList hiddenIds={gate.ids} hideChat={gate.ask}
+              onBroadcast={(id,content)=>sendMessageToConversation(id,{content,type:'TEXT'})}
               isLoading={isInitialConversationsLoading}
               onSelectConversation={(id) => setActiveConversationId(id)}
               onOpenNewChatModal={() => {
@@ -1877,6 +1893,8 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
                   </div>
                 ) : (
                 <ChatInput
+                  key={activeConversation.id}
+                  userId={currentUser.id}
                   conversationId={activeConversation.id}
                   onSendMessage={handleSendMessage}
                   onStartTyping={() =>
@@ -2010,7 +2028,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
             </div>
 
             <div className="flex-1 overflow-y-auto p-2 space-y-1">
-              {conversations
+              {conversations.filter(c=>!gate.ids.includes(c.id))
                 .filter((c) => {
                   const q = forwardSearch.trim().toLowerCase();
                   if (!q) return true;
@@ -2128,7 +2146,8 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
         }}
         onCreateGroupChat={handleCreateGroupChat}
       />
-      <CommandPalette
+      {gate.request!==null && <PrivateChats gate={gate} onEnter={()=>setCurrentTab("chats")} items={conversations.filter(c=>gate.ids.includes(c.id)).map(c=>({id:c.id,title:c.name||c.members.find(m=>m.userId!==currentUser.id)?.user?.name||"Private chat"}))}/>}
+      <CommandPalette hiddenIds={gate.ids}
         isOpen={isCommandPaletteOpen}
         onClose={handleCloseCommandPalette}
         onOpenNewChat={() => {

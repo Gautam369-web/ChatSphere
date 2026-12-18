@@ -491,6 +491,7 @@ export async function requestAndEnableDeviceNotifications(): Promise<Notificatio
   if (androidBridge) {
     androidBridge.requestPermission?.();
     const perm = getDeviceNotificationPermission();
+    await syncAndroidFcmToken(androidBridge.getFcmToken?.(), true);
     window.dispatchEvent(new CustomEvent("chatsphere:push_status"));
     return perm;
   }

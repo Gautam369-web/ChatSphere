@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect, useCallback } from "react";
+import { useDrafts } from "@/store/useDrafts";
 import { useChatStore } from "@/store/useChatStore";
 import { MessageItem } from "@/types";
 import { syncTextareaHeight, createTypingEmitter, downsampleWaveform } from "@/lib/utils";
@@ -23,6 +24,7 @@ import {
 } from "lucide-react";
 
 interface ChatInputProps {
+  userId: string;
   conversationId: string;
   onSendMessage: (payload: {
     content?: string;
@@ -44,6 +46,7 @@ interface ChatInputProps {
 }
 
 export function ChatInput({
+  userId,
   conversationId,
   onSendMessage,
   onStartTyping,
@@ -53,7 +56,9 @@ export function ChatInput({
   isDroppingFiles = false,
   dropProgress = null,
 }: ChatInputProps) {
-  const [content, setContent] = useState("");
+  const draftKey = userId + ":" + conversationId;
+  const content = useDrafts(state => state.text[draftKey] ?? "");
+  const setContent = (value: string) => useDrafts.getState().save(draftKey, value);
   const [stagedAttachments, setStagedAttachments] = useState<PreparedAttachment[]>([]);
   const [isProcessingFiles, setIsProcessingFiles] = useState(false);
   const [prepProgress, setPrepProgress] = useState<AttachmentPrepProgress | null>(null);

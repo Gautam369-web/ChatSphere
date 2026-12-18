@@ -1,6 +1,9 @@
 "use client";
 
+import { ChatLists } from "./ChatLists";
+import { ActivityPanel, type Section } from "./ActivityPanel";
 import React, { useState, useMemo, useRef, useEffect } from "react";
+import { useDrafts } from "@/store/useDrafts";
 import { useSession, signOut } from "next-auth/react";
 import {
   formatTime,
@@ -54,6 +57,7 @@ import {
   Mail,
   X,
   AlertTriangle,
+  Star,
   Archive,
   ArchiveRestore,
   ChevronLeft,
@@ -62,6 +66,8 @@ import {
 import { ConversationListSkeleton } from "@/components/ui/Skeleton";
 
 interface ConversationListProps {
+  hiddenIds:string[]; hideChat:(id:string)=>void;
+  onBroadcast: (id:string,text:string)=>void;
   isLoading?: boolean;
   onSelectConversation: (id: string) => void;
   onOpenNewChatModal: () => void;
@@ -70,6 +76,7 @@ interface ConversationListProps {
 }
 
 export function ConversationList({
+  hiddenIds, hideChat, onBroadcast,
   isLoading = false,
   onSelectConversation,
   onOpenNewChatModal,
@@ -81,7 +88,7 @@ export function ConversationList({
   const currentUserId = session?.user?.id || storeCurrentUserId || undefined;
 
   const {
-    conversations,
+    conversations:allChats,
     setConversations,
     syncMessages,
     upsertConversation,
@@ -100,8 +107,21 @@ export function ConversationList({
     searchQuery,
     setSearchQuery,
   } = useChatStore();
+  const conversations=useMemo(()=>allChats.filter(c=>!hiddenIds.includes(c.id)),[allChats,hiddenIds]);
 
-  const [activeFilter, setActiveFilter] = useState<"all" | "direct" | "groups" | "unread">("all");
+  const drafts = useDrafts(state => state.text);
+  const favoritesKey = "chatsphere:favorites:" + currentUserId;
+  const [favorites, setFavorites] = useState<string[]>([]);
+  useEffect(() => {
+    try {
+      const ids = JSON.parse(localStorage.getItem(favoritesKey) || "[]");
+      setFavorites(Array.isArray(ids) ? ids.filter(id => typeof id === "string") : []);
+    } catch { setFavorites([]); }
+  }, [favoritesKey]);
+
+  const [listsOpen, showLists] = useState(false);
+  const [section, setSection] = useState<Section | null>(null);
+  const [activeFilter, setActiveFilter] = useState<"all" | "direct" | "groups" | "unread" | "favorites" | "drafts">("all");
   const [showArchived, setShowArchived] = useState(false);
   const [showMuteChoices, setShowMuteChoices] = useState(false);
   const [connectInput, setConnectInput] = useState("");
@@ -274,6 +294,9 @@ export function ConversationList({
       const isArchived = Boolean(getMyMember(c)?.isArchived);
       if (showArchived ? !isArchived : isArchived) return false;
 
+      const draft = drafts[currentUserId + ":" + c.id]?.trim();
+      if (activeFilter === "favorites" && !favorites.includes(c.id)) return false;
+      if (activeFilter === "drafts" && !draft) return false;
       // Tab filter
       if (activeFilter === "direct" && c.isGroup) return false;
       if (activeFilter === "groups" && !c.isGroup) return false;
@@ -281,9 +304,10 @@ export function ConversationList({
 
       // Search filter
       if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
+        const q = searchQuery.trim().toLowerCase();
+        if (draft?.toLowerCase().includes(q)) return true;
         if (c.isGroup) {
-          return c.name?.toLowerCase().includes(q);
+          return c.name?.toLowerCase().includes(q) || c.messages[0]?.content?.toLowerCase().includes(q);
         }
         const otherMember = c.members.find((m) => m.userId !== currentUserId);
         const nameMatch = otherMember?.user?.name?.toLowerCase().includes(q);
@@ -294,7 +318,7 @@ export function ConversationList({
 
       return true;
     });
-  }, [conversations, activeFilter, showArchived, searchQuery, currentUserId]);
+  }, [conversations, activeFilter, showArchived, searchQuery, currentUserId, favorites, drafts]);
 
   const getConversationDetails = (conv: ConversationItem) => {
     if (conv.isGroup) {
@@ -326,6 +350,8 @@ export function ConversationList({
   };
 
   const renderLastMessagePreview = (conv: ConversationItem) => {
+    const draft = drafts[currentUserId + ":" + conv.id]?.trim();
+    if (draft) return <span className="truncate"><strong className="text-emerald-700 dark:text-emerald-300">Draft</strong> · {draft}</span>;
     const isRecordingAudio = recordingUsers[conv.id] && recordingUsers[conv.id].size > 0;
     if (isRecordingAudio) {
       const recorders = Array.from(recordingUsers[conv.id]).join(", ");
@@ -430,6 +456,10 @@ export function ConversationList({
 
   return (
     <div className="w-full md:w-80 lg:w-96 h-full bg-white/60 dark:bg-[#0E0916]/65 backdrop-blur-xl border-r border-black/[0.06] dark:border-white/[0.08] flex flex-col shrink-0 transition-colors duration-200">
+      {listsOpen && currentUserId && <ChatLists key={currentUserId} user={currentUserId} send={onBroadcast} open={onSelectConversation} close={()=>showLists(false)} chats={conversations.filter(c=>!c.isChannel && (c.isGroup || c.members.length===2)).map(c=>({id:c.id,title:getConversationDetails(c).title,group:c.isGroup}))}/>}
+      {section ? <ActivityPanel user={currentUserId || ""} section={section}
+        chats={conversations.map(c => ({ id: c.id, title: getConversationDetails(c).title, group: c.isGroup && !c.isChannel }))}
+        back={() => setSection(null)} open={id => { setSection(null); onSelectConversation(id); }} /> : <>
       {/* iOS Full-Width Hero Header with Floating Glass Controls */}
       <div className="relative shrink-0">
         <div className="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
@@ -521,11 +551,12 @@ export function ConversationList({
               <h1 className="text-[32px] leading-none font-bold tracking-tight text-slate-950 dark:text-white text-balance">
                 Chats
               </h1>
-              <img
-                src="/icons/logo.png"
-                alt="ChatSphere"
-                className="size-7 object-contain opacity-90 !outline-none"
-              />
+              <div className="macos-glass-pill flex rounded-full px-1">
+                <button type="button" className="min-h-11 px-2 text-xs font-semibold" onClick={()=>showLists(true)}>Lists</button>
+                {(["Calls", "Status", "Polls"] as const).map(label =>
+                  <button type="button" key={label} onClick={() => setSection(label)}
+                    className="min-h-11 px-2 text-xs font-semibold rounded-full hover:bg-purple-500/10">{label}</button>)}
+              </div>
             </div>
 
             <div className="flex items-center gap-2 min-h-[24px]">
@@ -565,7 +596,7 @@ export function ConversationList({
                 </>
               ) : (
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  All caught up · <span className="tabular-nums">{conversations.length}</span> chats
+                  All caught up · <span className="tabular-nums">{conversations.length}</span> {conversations.length===1?"chat":"chats"}
                 </p>
               )}
             </div>
@@ -665,6 +696,8 @@ export function ConversationList({
               options={[
                 { value: "all", label: "All" },
                 { value: "unread", label: "Unread" },
+                { value: "favorites", label: "Favorites" },
+                { value: "drafts", label: "Drafts" },
                 { value: "direct", label: "Direct" },
                 { value: "groups", label: "Groups" },
               ]}
@@ -792,6 +825,7 @@ export function ConversationList({
                 onTouchStart={(e) => handleItemTouchStart(conv, e)}
                 onTouchMove={handleItemTouchMove}
                 onTouchEnd={handleItemTouchEnd}
+                onTouchCancel={handleItemTouchEnd}
                 onContextMenu={(e) => {
                   e.preventDefault();
                   setSelectedConvForMenu(conv);
@@ -837,6 +871,7 @@ export function ConversationList({
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-2 mb-0.5">
                     <h3 className="text-[15px] leading-snug font-semibold text-slate-950 dark:text-white truncate">
+                      {favorites.includes(conv.id) && <Star aria-label="Favorite" className="inline size-4 mr-1 fill-amber-400 text-amber-600" />}
                       {details.title}
                     </h3>
                     {lastMsg && (
@@ -889,7 +924,8 @@ export function ConversationList({
                           e.stopPropagation();
                           setSelectedConvForMenu(conv);
                         }}
-                        className="opacity-0 group-hover:opacity-100 focus:opacity-100 p-1 rounded-full hover:bg-slate-200 dark:hover:bg-slate-700/70 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-opacity hidden sm:flex items-center justify-center cursor-pointer"
+                        onKeyDown={e => e.stopPropagation()}
+                        className="size-10 sm:size-8 sm:opacity-0 group-hover:opacity-100 focus:opacity-100 rounded-full hover:bg-slate-200 dark:hover:bg-slate-700/70 text-slate-500 dark:text-slate-300 transition-opacity flex items-center justify-center cursor-pointer"
                         title="Chat options"
                       >
                         <MoreVertical className="w-3.5 h-3.5" aria-hidden="true" />
@@ -952,6 +988,7 @@ export function ConversationList({
               </AdaptiveGlassButton>
             </div>
 
+            <button className="w-full text-left px-5 py-3 text-sm font-semibold" onClick={()=>{hideChat(selectedConvForMenu.id);setSelectedConvForMenu(null);}}>Hide and lock chat</button>
             {/* Menu Options */}
             <div className="py-2 text-sm text-slate-700 dark:text-slate-200">
               <button
@@ -968,6 +1005,7 @@ export function ConversationList({
 
               {(() => {
                 const menuMember = getMyMember(selectedConvForMenu);
+                const favorite = favorites.includes(selectedConvForMenu.id);
                 const isMenuPinned = Boolean(menuMember?.isPinned);
                 const isMenuMuted = isMutedUntilActive(menuMember?.mutedUntil);
                 const isMenuArchived = Boolean(menuMember?.isArchived);
@@ -1014,6 +1052,17 @@ export function ConversationList({
 
                 return (
                   <>
+                    <button type="button" className="w-full px-5 py-3 flex items-center gap-3.5 hover:bg-black/[0.04] dark:hover:bg-white/[0.06]"
+                      onClick={() => {
+                        const id = selectedConvForMenu.id;
+                        const next = favorite ? favorites.filter(value => value !== id) : [...favorites, id];
+                        setFavorites(next);
+                        try { localStorage.setItem(favoritesKey, JSON.stringify(next)); } catch { /* Session only */ }
+                        setSelectedConvForMenu(null);
+                      }}>
+                      <Star className="size-5 text-amber-500" aria-hidden="true" />
+                      {favorite ? "Remove from favorites" : "Add to favorites"}
+                    </button>
                     <button
                       type="button"
                       onClick={() => void persistPref({ isPinned: !isMenuPinned })}
@@ -1135,6 +1184,7 @@ export function ConversationList({
           </AdaptiveGlassDialogContent>
         )}
       </AdaptiveGlassDialog>
+      </>}
     </div>
   );
 }

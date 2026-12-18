@@ -1,3 +1,6 @@
+import { limited } from "@/lib/authLimits";
+import { tokenDigest } from "@/lib/authTokens";
+import { sendResetEmail } from "@/lib/email";
 import { NextResponse } from "next/server";
 import crypto from "crypto";
 import { prisma } from "@/lib/prisma";
@@ -13,35 +16,25 @@ export async function POST(req: Request) {
     }
 
     const email = result.data.email.toLowerCase().trim();
+    const response = NextResponse.json({
+      message: "If your account is eligible, check your inbox and spam folder for a reset link.",
+    });
+    if (limited("reset", email, 3)) return response;
     const user = await prisma.user.findUnique({ where: { email } });
+    if (!user?.emailVerified || !user.password) return response;
 
-    if (!user) {
-      // Don't reveal account existence for security
-      return NextResponse.json({
-        message: "If an account exists with this email, a password reset link has been dispatched.",
-      });
-    }
-
-    // Generate reset token
     const token = crypto.randomBytes(32).toString("hex");
-    const expires = new Date(Date.now() + 1000 * 60 * 60); // 1 hour
-
-    await prisma.verificationToken.create({
-      data: {
-        identifier: email,
-        token,
-        expires,
-      },
-    });
-
-    const resetLink = `${process.env.NEXTAUTH_URL || "http://localhost:3000"}/reset-password?token=${token}`;
-    console.log(`[ChatSphere Email] Password reset requested for ${email}: ${resetLink}`);
-
-    return NextResponse.json({
-      message: "Password reset link sent to your email.",
-      // Return link in development mode for easy testing without needing live SendGrid account
-      devResetLink: process.env.NODE_ENV !== "production" ? resetLink : undefined,
-    });
+    const link = new URL("/reset-password", process.env.NEXTAUTH_URL);
+    link.searchParams.set("token", token);
+    const identifier = "reset:" + email;
+    await prisma.$transaction([
+      prisma.verificationToken.deleteMany({ where: { identifier } }),
+      prisma.verificationToken.create({ data: {
+        identifier, token: tokenDigest("reset", token), expires: new Date(Date.now() + 3600000),
+      } }),
+    ]);
+    await sendResetEmail(email, link.href).catch(() => console.error("Reset email delivery failed"));
+    return response;
   } catch (error: any) {
     console.error("Forgot password error:", error);
     return NextResponse.json({ error: "Failed to process password reset" }, { status: 500 });

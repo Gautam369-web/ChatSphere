@@ -15,9 +15,11 @@ export default function MobileAuthCallbackPage() {
     let active = true;
 
     const completeLogin = async () => {
-      const params = new URLSearchParams(window.location.search);
+      const params = new URLSearchParams(window.location.hash.slice(1) || window.location.search);
       const code = params.get("code")?.trim() || "";
-      if (!CODE_REGEX.test(code)) {
+      window.history.replaceState(null, "", "/mobile-auth/callback");
+      const verifier = localStorage.getItem("cs.google.verifier") || "";
+      if (!CODE_REGEX.test(code) || !CODE_REGEX.test(verifier)) {
         if (active) {
           setError("Invalid Google sign-in token. Please sign in again.");
         }
@@ -27,17 +29,20 @@ export default function MobileAuthCallbackPage() {
       try {
         const res = await signIn("mobile-handoff", {
           code,
+          verifier,
+          callbackUrl: "/chat",
           redirect: false,
         });
         if (!active) return;
 
-        if (res?.ok) {
+        if (res?.ok && !res.error) {
+          localStorage.removeItem("cs.google.verifier");
           clearPasscodeSessionLock();
           await clearOfflineServiceWorkerCache();
           window.location.replace("/chat");
           return;
         }
-        setError(res?.error || "Unable to complete Google sign-in.");
+        setError("This sign-in expired or was already used. Start again from the app.");
       } catch {
         if (active) {
           setError("Network error while finishing Google sign-in.");
@@ -45,8 +50,11 @@ export default function MobileAuthCallbackPage() {
       }
     };
 
-    void completeLogin();
+    const timer = setTimeout(() => {
+      void completeLogin().catch(() => setError("Allow app storage and try signing in again."));
+    }, 0);
     return () => {
+      clearTimeout(timer);
       active = false;
     };
   }, []);

@@ -72,18 +72,7 @@ export function useSocket(fallbackUser?: SocketFallbackUser | null) {
   useEffect(() => {
     if (!activeUserId) return;
 
-    const isNonLocal =
-      typeof window !== "undefined" &&
-      window.location.hostname !== "localhost" &&
-      window.location.hostname !== "127.0.0.1";
-
-    const socketUrl =
-      process.env.NEXT_PUBLIC_SOCKET_URL &&
-      process.env.NEXT_PUBLIC_SOCKET_URL !== "http://localhost:3001"
-        ? process.env.NEXT_PUBLIC_SOCKET_URL
-        : isNonLocal
-        ? "https://chatsphere-socket-fbcz.onrender.com"
-        : process.env.NEXT_PUBLIC_SOCKET_URL || "http://localhost:3001";
+    const socketUrl = process.env.NEXT_PUBLIC_SOCKET_URL || "http://localhost:3001";
 
     if (socketInstance && socketUserId && socketUserId !== activeUserId) {
       resetSocket();
@@ -92,9 +81,10 @@ export function useSocket(fallbackUser?: SocketFallbackUser | null) {
     if (!socketInstance) {
       socketUserId = activeUserId;
       socketInstance = io(socketUrl, {
-        auth: {
-          userId: activeUserId,
-          username: activeUsername,
+        auth: (done) => {
+          fetch("/api/socket-ticket", { cache: "no-store" })
+            .then(res => res.ok ? res.json() : {})
+            .then(done, () => done({}));
         },
         reconnectionAttempts: Infinity,
         reconnectionDelay: 1000,

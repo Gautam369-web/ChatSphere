@@ -26,5 +26,5 @@ npm run android:release
 
 ## Notes
 - **Calls, Mic & Files**: `MainActivity` + `AndroidManifest.xml` configure camera, microphone, vibration, notifications, WebRTC playback, and WebView history back navigation.
-- **Google OAuth**: Google blocks `accounts.google.com` inside Android System WebView. Email + Password login and the 4-digit PIN work natively; to enable Google sign-in inside the APK, wire `@codetrix-studio/capacitor-google-auth` / native Google Credential Manager with a backend token exchange.
+- **Google OAuth** opens the system browser from the APK. The app keeps a random verifier, then exchanges the one-time return code in the WebView. See [deployment and device checks](../docs/auth-rollout.md).
 - **Signing for Distribution**: Sign `app-release-unsigned.apk` with Android Studio (*Build -> Generate Signed App Bundle / APK*) or `apksigner` using a release `.keystore` (keep `.keystore` files out of git).

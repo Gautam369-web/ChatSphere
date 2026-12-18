@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { signIn } from "next-auth/react";
+import { getProviders, signIn } from "next-auth/react";
 import { AdaptiveGlassButton } from "@/components/ui/AdaptiveGlass";
 
 interface AndroidAuthBridge {
@@ -23,6 +23,7 @@ export function GoogleButton({ text = "Continue with Google", callbackUrl = "/ch
   const [isLoading, setIsLoading] = useState(false);
   const [hasNativeAuthBridge, setHasNativeAuthBridge] = useState(false);
   const [isAndroidWebView, setIsAndroidWebView] = useState(false);
+  const [error, setError] = useState("");
   const [webViewNotice, setWebViewNotice] = useState(false);
 
   useEffect(() => {
@@ -36,19 +37,34 @@ export function GoogleButton({ text = "Continue with Google", callbackUrl = "/ch
     setIsAndroidWebView(isCapacitor || isWvUa);
 
     if (!nativeBridge) return;
-    const handleFocus = () => setIsLoading(false);
+    const handleFocus = (event: Event) => {
+      if (event instanceof CustomEvent && event.detail?.visible === false) return;
+      setIsLoading(false);
+      if (window.document.visibilityState === "visible" && localStorage.getItem("cs.google.verifier")) {
+        setError("If Google sign-in didn't finish, tap the button to try again.");
+      }
+    };
+    window.addEventListener("chatsphere:app_visibility", handleFocus);
     window.addEventListener("focus", handleFocus);
-    return () => window.removeEventListener("focus", handleFocus);
+    return () => {
+      window.removeEventListener("focus", handleFocus);
+      window.removeEventListener("chatsphere:app_visibility", handleFocus);
+    };
   }, []);
 
   const handleGoogleSignIn = async () => {
+    setError("");
     const authBridge = getAndroidAuthBridge();
     if (authBridge?.openGoogleAuth) {
       setWebViewNotice(false);
       setIsLoading(true);
       try {
-        authBridge.openGoogleAuth(`${window.location.origin}/mobile-auth/start`);
-        setTimeout(() => setIsLoading(false), 3000);
+        const hex = (bytes: Uint8Array) => Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
+        const verifier = hex(crypto.getRandomValues(new Uint8Array(32)));
+        const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
+        localStorage.setItem("cs.google.verifier", verifier);
+        authBridge.openGoogleAuth(window.location.origin + "/mobile-auth/start?challenge=" + hex(new Uint8Array(digest)));
+        setTimeout(() => setIsLoading(false), 10000);
       } catch {
         setIsLoading(false);
         setWebViewNotice(true);
@@ -63,9 +79,14 @@ export function GoogleButton({ text = "Continue with Google", callbackUrl = "/ch
 
     try {
       setIsLoading(true);
+      if (!(await getProviders())?.google) {
+        setError("Google sign-in is unavailable. Please use email and password.");
+        setIsLoading(false);
+        return;
+      }
       await signIn("google", { callbackUrl });
-    } catch (err) {
-      console.error("Google sign-in error:", err);
+    } catch {
+      setError("Could not open Google. Check your connection and try again.");
       setIsLoading(false);
     }
   };
@@ -75,6 +96,8 @@ export function GoogleButton({ text = "Continue with Google", callbackUrl = "/ch
       <AdaptiveGlassButton
         size="lg"
         material="tinted"
+        type="button"
+        aria-label={isLoading ? "Opening Google" : text}
         onClick={handleGoogleSignIn}
         disabled={isLoading}
         className="w-full bg-white/90 hover:bg-white text-slate-800 dark:bg-white/10 dark:hover:bg-white/15 dark:text-slate-100 border border-black/10 dark:border-white/15"
@@ -107,6 +130,7 @@ export function GoogleButton({ text = "Continue with Google", callbackUrl = "/ch
         )}
       </AdaptiveGlassButton>
 
+      {error && <p role="alert" className="text-sm text-center text-rose-700 dark:text-rose-300">{error}</p>}
       {webViewNotice && (
         <p role="status" className="text-[11px] text-[#7C02C0] dark:text-[#BC25FA] text-center px-2">
           Update the Android APK or open in your device browser to sign in with Google, or use Email &amp; Password below.

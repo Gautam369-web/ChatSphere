@@ -1,5 +1,9 @@
 import nodemailer from "nodemailer";
 
+function escapeHtml(value: string) {
+  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+}
+
 interface SendOtpOptions {
   to: string;
   name: string;
@@ -28,6 +32,7 @@ function createSmtpTransporter() {
       host: smtpHost,
       port: smtpPort,
       secure: smtpPort === 465,
+      requireTLS: smtpPort !== 465,
       auth: {
         user: smtpUser,
         pass: smtpPass,
@@ -45,8 +50,9 @@ export async function sendLoginAlertEmail({
   email,
   username,
   provider = "Credentials",
-}: LoginAlertOptions): Promise<{ success: boolean; simulated?: boolean }> {
-  const alertRecipient = process.env.ADMIN_ALERT_EMAIL || "gkk.devx@gmail.com";
+}: LoginAlertOptions): Promise<{ success: boolean }> {
+  const alertRecipient = process.env.ADMIN_ALERT_EMAIL;
+  if (!alertRecipient) return { success: false };
   const smtp = createSmtpTransporter();
   const fromEmail =
     process.env.SMTP_FROM ||
@@ -79,9 +85,9 @@ export async function sendLoginAlertEmail({
               A user activity was detected on your ChatSphere app.
             </p>
             <div style="background: #171024; border-radius: 12px; padding: 16px; font-size: 13px; line-height: 1.7;">
-              <div><strong style="color: #D0D2DC;">Name:</strong> ${name || "N/A"}</div>
-              <div><strong style="color: #D0D2DC;">Username:</strong> ${username ? `@${username}` : "N/A"}</div>
-              <div><strong style="color: #D0D2DC;">Email:</strong> ${email}</div>
+              <div><strong style="color: #D0D2DC;">Name:</strong> ${escapeHtml(name || "N/A")}</div>
+              <div><strong style="color: #D0D2DC;">Username:</strong> ${username ? `@${escapeHtml(username)}` : "N/A"}</div>
+              <div><strong style="color: #D0D2DC;">Email:</strong> ${escapeHtml(email)}</div>
               <div><strong style="color: #D0D2DC;">Provider:</strong> ${provider}</div>
               <div><strong style="color: #D0D2DC;">Time (IST):</strong> ${timestamp}</div>
             </div>
@@ -95,11 +101,10 @@ export async function sendLoginAlertEmail({
     }
   }
 
-  console.log(`[ChatSphere Alert -> ${alertRecipient}] ${label} | ${name || ""} (${email}) via ${provider} at ${timestamp}`);
-  return { success: true, simulated: true };
+  return { success: false };
 }
 
-export async function sendOtpEmail({ to, name, otp }: SendOtpOptions): Promise<{ success: boolean; simulated?: boolean }> {
+export async function sendOtpEmail({ to, name, otp }: SendOtpOptions): Promise<{ success: boolean }> {
   const smtp = createSmtpTransporter();
   const fromEmail =
     process.env.SMTP_FROM ||
@@ -122,7 +127,7 @@ export async function sendOtpEmail({ to, name, otp }: SendOtpOptions): Promise<{
             </div>
             <h2 style="font-size: 22px; font-weight: 700; text-align: center; margin-bottom: 8px; color: #FAFAFB;">Verify Your Email Address</h2>
             <p style="color: #D0D2DC; font-size: 14px; text-align: center; margin-bottom: 24px;">
-              Hi <strong>${name}</strong>, use the 6-digit verification code below to activate your ChatSphere account:
+              Hi <strong>${escapeHtml(name)}</strong>, use the 6-digit verification code below to activate your ChatSphere account:
             </p>
             <div style="text-align: center; margin: 28px 0;">
               <span style="display: inline-block; font-size: 36px; font-weight: 800; letter-spacing: 8px; padding: 14px 28px; background: #2E0260; color: #FAFAFB; border: 2px dashed #BC25FA; border-radius: 12px;">
@@ -143,11 +148,17 @@ export async function sendOtpEmail({ to, name, otp }: SendOtpOptions): Promise<{
     }
   }
 
-  // Fallback logger for development / when SMTP credentials are not yet set
-  console.log("==================================================");
-  console.log(`🔑 [ChatSphere OTP Verification for ${to}]`);
-  console.log(`👉 Verification Code: ${otp}`);
-  console.log("==================================================");
+  throw new Error("Verification email unavailable");
+}
 
-  return { success: true, simulated: true };
+export async function sendResetEmail(to: string, link: string) {
+  const smtp = createSmtpTransporter();
+  if (!smtp) throw new Error("SMTP unavailable");
+  await smtp.transporter.sendMail({
+    from: process.env.SMTP_FROM || process.env.EMAIL_FROM || smtp.smtpUser,
+    to,
+    subject: "Reset your ChatSphere password",
+    text: "Use this link within one hour to reset your password:\n" + link +
+      "\nIf you didn't request this, you can ignore this email.",
+  });
 }

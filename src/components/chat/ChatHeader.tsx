@@ -1,5 +1,6 @@
 "use client";
 
+import { TimedShares } from "./TimedShares";
 import React, { useState, useEffect } from "react";
 import { useSession } from "next-auth/react";
 import { formatLastSeen } from "@/lib/utils";
@@ -77,6 +78,7 @@ export function ChatHeader({
   } = useChatStore();
   const { emitClearChat, emitDeleteConversation } = useSocket();
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [shares, setShares] = useState<string | null>(null);
   const [showClearModal, setShowClearModal] = useState(false);
   const [isClearing, setIsClearing] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -354,6 +356,9 @@ export function ChatHeader({
           </AdaptiveGlassButtonGroup>
 
           <AdaptiveGlassMenuContent align="end" sideOffset={8}>
+            {!conversation.isGroup && <AdaptiveGlassMenuItem onSelect={() => setShares(conversation.id)}>
+              <span>Timed shares</span>
+            </AdaptiveGlassMenuItem>}
             <AdaptiveGlassMenuItem onSelect={toggleInfoPanel}>
               <Info aria-hidden="true" />
               <span>{conversation.isGroup ? "Group info" : "Contact info"}</span>
@@ -395,6 +400,7 @@ export function ChatHeader({
         </AdaptiveGlassMenu>
       </AdaptiveGlassButtonGroup>
 
+      {shares === conversation.id && <TimedShares chat={conversation.id} title={title} close={() => setShares(null)} />}
       {/* Apple-Style LiquidGlass Clear Chat Confirmation Alert */}
       <AdaptiveGlassDialog
         alert

@@ -662,16 +662,6 @@ export interface AdaptiveGlassProfile {
 export function resolveAdaptiveGlassProfile(
   signals: AdaptiveGlassSignals
 ): AdaptiveGlassProfile {
-  if (signals.reducedMotion) {
-    return {
-      tier: "light",
-      enableWebGL: false,
-      enableWebGLControls: false,
-      enableLiveBackdrop: false,
-      blurPx: 0,
-      reason: "reduced-motion",
-    };
-  }
 
   if (signals.saveData) {
     return {
@@ -719,6 +709,17 @@ export function resolveAdaptiveGlassProfile(
       enableLiveBackdrop: false,
       blurPx: 0,
       reason: "low-memory",
+    };
+  }
+
+  if (signals.reducedMotion) {
+    return {
+      tier: "frosted",
+      enableWebGL: false,
+      enableWebGLControls: false,
+      enableLiveBackdrop: false,
+      blurPx: 10,
+      reason: "reduced-motion",
     };
   }
 

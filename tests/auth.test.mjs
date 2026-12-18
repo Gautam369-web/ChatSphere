@@ -8,6 +8,8 @@ import {
   doesOAuthProfileMatchUser,
   extractUserIdFromMobileIdentifier,
   generateMobileAuthCode,
+  mobileChallenge,
+  mobileToken,
   isValidMobileAuthCode,
 } from "../src/lib/mobileAuth.ts";
 
@@ -89,10 +91,15 @@ test("Auth Validation - 4-digit passcode verify and setup schemas", () => {
   assert.equal(passcodeActionSchema.safeParse({ action: "verify", passcode: "abcd" }).success, false);
 });
 
-test("Mobile Auth Handoff - generates valid single-use hex codes, identifiers, and deep links", () => {
+test("Mobile Auth Handoff - generates valid single-use hex codes, identifiers, and deep links", async () => {
   const code = generateMobileAuthCode();
   assert.equal(isValidMobileAuthCode(code), true);
   assert.equal(code.length, 64);
+  const verifier = generateMobileAuthCode();
+  const challenge = mobileChallenge(verifier);
+  const webDigest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
+  assert.equal(challenge, Buffer.from(webDigest).toString("hex"));
+  assert.notEqual(mobileToken(code, challenge), mobileToken(code, mobileChallenge(generateMobileAuthCode())));
 
   assert.equal(isValidMobileAuthCode("not-hex"), false);
   assert.equal(isValidMobileAuthCode("a".repeat(63)), false);
@@ -107,5 +114,26 @@ test("Mobile Auth Handoff - generates valid single-use hex codes, identifiers, a
 
   assert.equal(doesOAuthProfileMatchUser("gkk.devx@gmail.com", "GKK.DevX@gmail.com"), true);
   assert.equal(doesOAuthProfileMatchUser("test@gmail.com", "gkk.devx@gmail.com"), false);
-  assert.equal(doesOAuthProfileMatchUser("test@gmail.com", null), true);
+  assert.equal(doesOAuthProfileMatchUser("test@gmail.com", null), false);
+});
+
+import { otpDigest, tokenDigest, newOtp } from "../src/lib/authTokens.ts";
+import { limited } from "../src/lib/authLimits.ts";
+import { resetPasswordSchema } from "../src/lib/validations/auth.ts";
+
+test("Verification and reset secrets are scoped and cannot be interchanged", () => {
+  const code = newOtp();
+  assert.match(code, /^\d{6}$/);
+  assert.notEqual(otpDigest("a@example.org", code), otpDigest("b@example.org", code));
+  assert.notEqual(tokenDigest("otp", code), tokenDigest("reset", code));
+  const password = "test-pass";
+  assert.equal(resetPasswordSchema.safeParse({ token: code, password }).success, false);
+  assert.equal(resetPasswordSchema.safeParse({ token: "a".repeat(64), password }).success, true);
+});
+
+test("Sign-in limits expire and do not block verification", () => {
+  assert.equal(limited("login", "user", 1, 0), false);
+  assert.equal(limited("login", "user", 1, 1), true);
+  assert.equal(limited("verify", "user", 1, 1), false);
+  assert.equal(limited("login", "user", 1, 60000), false);
 });

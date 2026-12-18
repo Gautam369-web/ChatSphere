@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect } from "react";
+import { signOut } from "next-auth/react";
+import React, { useEffect, useState } from "react";
 
 export function MobileAuthReturnClient({
   deepLink,
@@ -9,8 +10,18 @@ export function MobileAuthReturnClient({
   deepLink: string;
   email: string;
 }) {
+  const [expired, setExpired] = useState(false);
   useEffect(() => {
-    window.location.replace(deepLink);
+    const timer = setTimeout(() => setExpired(true), 120000);
+    // The temporary browser session is separate from the app's WebView session.
+    let active = true;
+    void signOut({ redirect: false, callbackUrl: "/login" }).catch(() => {}).then(() => {
+      if (active) window.location.replace(deepLink);
+    });
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
   }, [deepLink]);
 
   return (
@@ -24,16 +35,18 @@ export function MobileAuthReturnClient({
         <div className="space-y-1">
           <h1 className="text-lg font-bold">Signed in as {email}</h1>
           <p className="text-xs text-slate-600 dark:text-slate-400">
-            Returning you to ChatSphere... If it does not open automatically, tap the button below.
+            {expired
+              ? "This link expired. Open ChatSphere and tap Continue with Google again."
+              : "Tap Open ChatSphere if your app doesn't open automatically. This link works once for two minutes."}
           </p>
         </div>
 
-        <a
+        {!expired && <a
           href={deepLink}
           className="block w-full py-3 rounded-full bg-[#9102E0] hover:bg-[#7C02C0] text-[#FAFAFB] font-semibold text-sm transition-colors"
         >
           Open ChatSphere
-        </a>
+        </a>}
       </div>
     </div>
   );

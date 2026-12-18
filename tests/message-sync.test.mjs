@@ -425,6 +425,11 @@ test("resolveAdaptiveGlassProfile adapts glass tier cleanly for RAM, battery, mo
   );
 
   // Mobile/touch device with healthy specs uses lightweight WebGL controls while keeping card snapshots off
+  const calm = resolveAdaptiveGlassProfile({ reducedMotion: true, isDesktopWide: true, hasFinePointer: true });
+  assert.equal(calm.tier, "frosted");
+  assert.ok(calm.blurPx > 0);
+  assert.equal(calm.enableWebGLControls || calm.enableWebGL || calm.enableLiveBackdrop, false);
+
   const mobileProfile = resolveAdaptiveGlassProfile({
     isDesktopWide: false,
     hasFinePointer: false,

@@ -1,3 +1,6 @@
+import jwt from "jsonwebtoken";
+import { randomUUID } from "node:crypto";
+const secret = randomUUID();
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -8,7 +11,7 @@ const SERVER_URL = `http://127.0.0.1:${TEST_PORT}`;
 
 async function startSocketServer() {
   const proc = spawn(process.execPath, ["server/socket.mjs"], {
-    env: { ...process.env, PORT: String(TEST_PORT), RENDER_EXTERNAL_URL: "" },
+    env: { ...process.env, SOCKET_INTERNAL_SECRET: secret, PORT: String(TEST_PORT), RENDER_EXTERNAL_URL: "" },
     stdio: ["ignore", "pipe", "pipe"],
   });
 
@@ -36,10 +39,10 @@ async function startSocketServer() {
   return proc;
 }
 
-function connectClient(userId, username) {
+function connectClient(userId, username, guest = false) {
   return new Promise((resolve, reject) => {
     const client = io(SERVER_URL, {
-      auth: { userId, username },
+      auth: guest ? { guest, guestKey: randomUUID(), username } : { token: jwt.sign({ username, rooms: ["conv-123"] }, secret, { subject: userId, audience: "chat-socket", expiresIn: "60s" }) },
       transports: ["websocket", "polling"],
       tryAllTransports: true,
       reconnection: false,
@@ -57,6 +60,13 @@ test("Socket.IO ticks: no fake DELIVERED/SEEN, real ACKs, .except dedupe, batch 
   t.after(() => {
     for (const c of clients) c.disconnect();
     serverProc.kill("SIGTERM");
+  });
+
+  const unsigned = io(SERVER_URL, { auth: { userId: "user-alice" }, reconnection: false });
+  clients.push(unsigned);
+  await new Promise((resolve, reject) => {
+    unsigned.once("connect_error", resolve);
+    unsigned.once("connect", () => reject(new Error("Unsigned identity accepted")));
   });
 
   const alice = await connectClient("user-alice", "Alice");
@@ -148,23 +158,26 @@ test("Socket.IO ticks: no fake DELIVERED/SEEN, real ACKs, .except dedupe, batch 
   assert.equal(batchPayload.updates[0].status, "DELIVERED");
 
   // 5. Instant room: ACK confirms server receipt for file sends and tracks SENT -> DELIVERED -> SEEN
+  const guestAlice = await connectClient("user-alice", "Alice", true);
+  const guestBob = await connectClient("user-bob", "Bob", true);
+  clients.push(guestAlice, guestBob);
   const roomJoinedPromise = new Promise((resolve) => {
-    alice.once("instant_room_joined", resolve);
+    guestAlice.once("instant_room_joined", resolve);
   });
-  alice.emit("instant_create_room", { roomId: "TEST99", name: "Alice" });
+  guestAlice.emit("instant_create_room", { roomId: "TEST99", name: "Alice" });
   await roomJoinedPromise;
 
   const bobRoomJoinedPromise = new Promise((resolve) => {
-    bob.once("instant_room_joined", resolve);
+    guestBob.once("instant_room_joined", resolve);
   });
-  bob.emit("instant_join_room", { roomId: "TEST99", name: "Bob" });
+  guestBob.emit("instant_join_room", { roomId: "TEST99", name: "Bob" });
   await bobRoomJoinedPromise;
 
   const aliceInstantRecv = new Promise((resolve) => {
-    alice.once("instant_receive_message", resolve);
+    guestAlice.once("instant_receive_message", resolve);
   });
   const instantAck = await new Promise((resolve) => {
-    alice.emit(
+    guestAlice.emit(
       "instant_send_message",
       {
         roomId: "TEST99",
@@ -186,16 +199,30 @@ test("Socket.IO ticks: no fake DELIVERED/SEEN, real ACKs, .except dedupe, batch 
   assert.equal(receivedInstant.message.status, "SENT");
 
   const instantDelivered = new Promise((resolve) => {
-    alice.once("instant_message_status_update", resolve);
+    guestAlice.once("instant_message_status_update", resolve);
   });
-  bob.emit("instant_message_delivered", { roomId: "TEST99", messageId: "imsg_test_1" });
+  guestBob.emit("instant_message_delivered", { roomId: "TEST99", messageId: "imsg_test_1" });
   assert.equal((await instantDelivered).status, "DELIVERED");
 
   const instantSeen = new Promise((resolve) => {
-    alice.once("instant_messages_seen", resolve);
+    guestAlice.once("instant_messages_seen", resolve);
   });
-  bob.emit("instant_messages_read", { roomId: "TEST99", messageIds: ["imsg_test_1"] });
+  guestBob.emit("instant_messages_read", { roomId: "TEST99", messageIds: ["imsg_test_1"] });
   assert.deepEqual((await instantSeen).messageIds, ["imsg_test_1"]);
+
+  // Only the instant room admin may clear room messages
+  let cleared = null;
+  guestAlice.once("instant_room_cleared", (p) => {
+    cleared = p;
+  });
+  guestBob.emit("instant_clear_room", { roomId: "TEST99" });
+  await new Promise((r) => setTimeout(r, 80));
+  assert.equal(cleared, null);
+  const adminCleared = new Promise((resolve) => {
+    guestAlice.once("instant_room_cleared", resolve);
+  });
+  guestAlice.emit("instant_clear_room", { roomId: "TEST99" });
+  assert.equal((await adminCleared).roomId, "TEST99");
 
   // 6. Server-to-socket /internal/delivered & /internal/seen bridge delivers push notification ACKs to online sender
   const pushDeliveredPromise = new Promise((resolve) => {
@@ -203,7 +230,7 @@ test("Socket.IO ticks: no fake DELIVERED/SEEN, real ACKs, .except dedupe, batch 
   });
   const deliveredHttp = await fetch(`${SERVER_URL}/internal/delivered`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "x-socket-secret": secret, "Content-Type": "application/json" },
     body: JSON.stringify({
       updates: [
         {
@@ -225,7 +252,7 @@ test("Socket.IO ticks: no fake DELIVERED/SEEN, real ACKs, .except dedupe, batch 
   });
   const seenHttp = await fetch(`${SERVER_URL}/internal/seen`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "x-socket-secret": secret, "Content-Type": "application/json" },
     body: JSON.stringify({
       conversationId: convId,
       readerId: "user-bob",

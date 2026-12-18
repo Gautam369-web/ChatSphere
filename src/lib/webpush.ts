@@ -265,7 +265,7 @@ export async function sendTestPushToUser(userId: string) {
     subscriptions,
     {
       title: "ChatSphere Alerts Active",
-      body: "Device & lock-screen notifications are working properly.",
+      body: "You received a ChatSphere test push.",
       icon: "/icons/icon-192x192.png",
       badge: "/icons/badge-96x96.png",
       tag: `test-${Date.now()}`,

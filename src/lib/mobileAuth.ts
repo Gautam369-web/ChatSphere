@@ -33,6 +33,14 @@ export function doesOAuthProfileMatchUser(
 ): boolean {
   const cleanProfile = typeof profileEmail === "string" ? profileEmail.trim().toLowerCase() : "";
   const cleanUser = typeof userEmail === "string" ? userEmail.trim().toLowerCase() : "";
-  if (!cleanProfile || !cleanUser) return true;
+  if (!cleanProfile || !cleanUser) return false;
   return cleanProfile === cleanUser;
+}
+
+export function mobileChallenge(verifier: string) {
+  return crypto.createHash("sha256").update(verifier).digest("hex");
+}
+
+export function mobileToken(code: string, challenge: string) {
+  return crypto.createHash("sha256").update("mobile:" + code + ":" + challenge).digest("hex");
 }

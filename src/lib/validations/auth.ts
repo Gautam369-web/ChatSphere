@@ -55,7 +55,7 @@ export const passcodeActionSchema = z.object({
 
 export const loginSchema = z.object({
   email: z.string().email("Invalid email address"),
-  password: z.string().min(1, "Password is required"),
+  password: z.string().min(1, "Password is required").max(100),
 });
 
 export const updateProfileSchema = z.object({
@@ -89,6 +89,6 @@ export const forgotPasswordSchema = z.object({
 });
 
 export const resetPasswordSchema = z.object({
-  token: z.string().min(1, "Token is required"),
-  password: z.string().min(6, "Password must be at least 6 characters"),
+  token: z.string().regex(/^[a-f0-9]{64}$/),
+  password: z.string().min(6, "Password must be at least 6 characters").max(100),
 });

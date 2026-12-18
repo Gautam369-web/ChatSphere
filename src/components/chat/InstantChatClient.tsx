@@ -130,8 +130,8 @@ function getPerTabIdentity(sessionUser?: { id?: string; name?: string | null; us
     // sessionStorage is unique per browser tab/window and persists across refresh in that tab,
     // so two tabs on the same browser never collide onto the same "right-side" senderId.
     let tabGuestId = sessionStorage.getItem(INCOGNITO_STORAGE_KEYS.tabId);
-    if (!tabGuestId) {
-      tabGuestId = `inst_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+    if (!tabGuestId || !/^[a-f0-9-]{36}$/.test(tabGuestId)) {
+      tabGuestId = crypto.randomUUID();
       sessionStorage.setItem(INCOGNITO_STORAGE_KEYS.tabId, tabGuestId);
     }
     const savedName =
@@ -214,7 +214,9 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
   useEffect(() => {
     registerNotificationServiceWorker().catch(() => {});
     const identity = getPerTabIdentity(session?.user as any);
-    setGuestId(identity.id);
+    void crypto.subtle.digest("SHA-256", new TextEncoder().encode(identity.id)).then(hash => {
+      setGuestId(Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, "0")).join(""));
+    });
     if (identity.name && !displayName) {
       setDisplayName(identity.name);
       displayNameRef.current = identity.name;
@@ -225,22 +227,12 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
   useEffect(() => {
     if (!guestId) return;
 
-    const isNonLocal =
-      typeof window !== "undefined" &&
-      window.location.hostname !== "localhost" &&
-      window.location.hostname !== "127.0.0.1";
-
-    const socketUrl =
-      process.env.NEXT_PUBLIC_SOCKET_URL &&
-      process.env.NEXT_PUBLIC_SOCKET_URL !== "http://localhost:3001"
-        ? process.env.NEXT_PUBLIC_SOCKET_URL
-        : isNonLocal
-        ? "https://chatsphere-socket-fbcz.onrender.com"
-        : process.env.NEXT_PUBLIC_SOCKET_URL || "http://localhost:3001";
+    const socketUrl = process.env.NEXT_PUBLIC_SOCKET_URL || "http://localhost:3001";
 
     const sock = io(socketUrl, {
       auth: {
-        userId: guestId,
+        guest: true,
+        guestKey: sessionStorage.getItem(INCOGNITO_STORAGE_KEYS.tabId),
         username: displayName || "Guest",
       },
       reconnectionAttempts: Infinity,

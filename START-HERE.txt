@@ -1,0 +1,39 @@
+ChatSphere transfer guide for Windows
+
+Extract the entire ChatSphere folder to a short path such as C:\dev\ChatSphere.
+Install Node.js with npm. The source PC used Node.js 26.7.0.
+In PowerShell in the extracted folder run
+
+Copy-Item .env.example .env
+
+Edit .env before starting. Supply your actual DATABASE_URL and NEXTAUTH_SECRET via
+a secure channel. Set NEXTAUTH_URL=http://localhost:3000, NEXT_PUBLIC_SOCKET_URL=http://localhost:3001
+and SOCKET_PORT=3001. Configure SOCKET_INTERNAL_SECRET consistently for both services.
+Configure Redis, Google sign-in, mail, media and notification providers as needed.
+See docs/auth-rollout.md and docs/notifications.md. Keep credentials out of Git.
+
+npm.cmd ci
+npm.cmd run prisma:generate
+npm.cmd test
+npm.cmd run dev:all
+
+Open http://localhost:3000. The existing Neon database already received the activity
+migration. Do not run activity.sql again. Use a separate empty development database
+for isolated testing. Only for that empty database run npm.cmd run prisma:push.
+See docs/activity.md for the separate browser test environment.
+
+Optional Android development requires JDK 21, Android Studio and the Android SDK.
+Set JAVA_HOME and ANDROID_HOME for the new PC, then run from the project root
+
+npm.cmd --prefix mobile ci
+npm.cmd run android:sync
+npm.cmd run android:open
+
+The Android wrapper defaults to https://dosox.vercel.app/chat. To test local changes
+on an emulator, set $env:CAPACITOR_SERVER_URL="http://localhost:3000/chat" before
+syncing and run adb reverse tcp:3000 tcp:3000 with the emulator connected.
+Restore the HTTPS address and sync again before distributing a build.
+
+This source snapshot includes uncommitted work. Git history, live .env, installed
+dependencies, build outputs, signing keys, browser data and database contents are
+excluded. Transfer any required Android signing credentials separately.

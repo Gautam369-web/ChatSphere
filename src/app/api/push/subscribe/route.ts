@@ -124,7 +124,7 @@ export async function PUT() {
     const result = await sendTestPushToUser(session.user.id);
     if (result.noSubscription) {
       return NextResponse.json(
-        { error: "No push subscription registered for this device yet." },
+        { error: "No devices registered. Enable alerts first." },
         { status: 400 }
       );
     }

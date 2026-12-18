@@ -77,6 +77,9 @@ model User {
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
+  stories        Story[]
+  polls          Poll[]
+  votes          PollVote[]
   accounts       Account[]
   sessions       Session[]
   profile        Profile?
@@ -195,6 +198,8 @@ model Conversation {
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
+  drops          ChatDrop[]
+  polls          Poll[]
   members        ConversationMember[]
   messages       Message[]
   pinnedMessages PinnedMessage[]
@@ -390,5 +395,52 @@ model IncognitoRoom {
   createdAt DateTime @default(now())
   expiresAt DateTime
 
+  @@index([expiresAt])
+}
+
+model Story {
+  id String @id @default(cuid())
+  authorId String
+  author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  text String
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  @@index([expiresAt])
+}
+
+model Poll {
+  id String @id @default(cuid())
+  conversationId String
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  authorId String
+  author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  question String
+  options String[]
+  createdAt DateTime @default(now())
+  closed Boolean @default(false)
+  votes PollVote[]
+  @@index([conversationId, createdAt])
+}
+
+model PollVote {
+  pollId String
+  poll Poll @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  choice Int
+  @@id([pollId, userId])
+}
+
+model ChatDrop {
+  id String @id @default(cuid())
+  conversationId String
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  senderId String
+  recipientId String
+  kind String
+  body String @db.Text
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  @@index([conversationId,expiresAt])
   @@index([expiresAt])
 }

@@ -223,6 +223,10 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
+  // Local Next.js development reuses chunk URLs after code changes.
+  if (["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) &&
+      url.pathname.startsWith("/_next/static/")) return;
+
   // Never intercept OAuth / mobile handoff navigations
   if (
     url.pathname.startsWith("/mobile-auth/") ||

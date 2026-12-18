@@ -42,6 +42,7 @@ export default function nextConfig(phase) {
 
   return {
     reactStrictMode: true,
+    devIndicators: false, // Keep the bottom-left attachment control reachable on phones.
     compress: true,
     poweredByHeader: false,
     ...(phase === PHASE_PRODUCTION_BUILD && buildId !== "dev"

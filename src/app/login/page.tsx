@@ -2,11 +2,11 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  MessageSquare,
+  Eye,
+  EyeOff,
   Lock,
   Mail,
   ArrowRight,
@@ -28,10 +28,12 @@ import { clearPasscodeSessionLock } from "@/lib/logout";
 import { clearOfflineServiceWorkerCache } from "@/lib/notifications";
 
 export default function LoginPage() {
-  const router = useRouter();
+  const [visible, setVisible] = useState(false);
+  const [sending, setSending] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [rememberDevice, setRememberDevice] = useState(true);
+  const [rememberDevice, setRememberDevice] = useState(false);
+  const [ready,setReady]=useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
@@ -45,19 +47,24 @@ export default function LoginPage() {
   // Clear any active passcode session unlock when visiting Login so signing in always requires 4-digit verification
   useEffect(() => {
     clearPasscodeSessionLock();
+    setReady(true);
     try {
       const remembered = localStorage.getItem("chatsphere_remember_email");
       if (remembered) {
         setEmail(remembered);
         setRememberDevice(true);
       }
-      const errParam = new URLSearchParams(window.location.search).get("error");
-      if (errParam === "OAuthAccountMismatch" || errParam === "OAuthAccountNotLinked") {
-        setErrorMessage(
-          "Your browser held an earlier account session. Please tap Continue with Google again to sign in cleanly."
-        );
-      }
     } catch {}
+    const error = new URLSearchParams(window.location.search).get("error");
+    if (error === "MobileExpired") {
+      setErrorMessage("Return to the ChatSphere app and tap Continue with Google to start again.");
+    } else if (error === "OAuthAccountNotLinked") {
+      setErrorMessage("This email already has an account. Sign in with your password or reset it below.");
+    } else if (error === "OAuthAccountMismatch") {
+      setErrorMessage("Choose the verified Google account that matches your ChatSphere account.");
+    } else if (error) {
+      setErrorMessage("Sign-in didn't finish. Try again or use your email and password.");
+    }
   }, []);
 
   useEffect(() => {
@@ -67,6 +74,15 @@ export default function LoginPage() {
     }, 1000);
     return () => clearInterval(interval);
   }, [resendCooldown]);
+
+  const finishLogin = async () => {
+    try {
+      if (rememberDevice) localStorage.setItem("chatsphere_remember_email", email.trim().toLowerCase());
+      else localStorage.removeItem("chatsphere_remember_email");
+    } catch {}
+    await clearOfflineServiceWorkerCache();
+    window.location.replace("/chat");
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -87,29 +103,16 @@ export default function LoginPage() {
       });
 
       if (res?.error) {
-        if (res.error === "UNVERIFIED_EMAIL" || res.error.includes("verify your email")) {
+        if (res.error === "UNVERIFIED_EMAIL") {
           setShowOtpPrompt(true);
-          setErrorMessage("Please verify your email address to log in.");
-          // Send fresh OTP
-          fetch("/api/auth/resend-otp", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ email: email.trim().toLowerCase() }),
-          }).catch(() => {});
-          setResendCooldown(30);
+          await handleResendOtp();
         } else {
-          setErrorMessage(res.error);
+          setErrorMessage(res.error === "RateLimited"
+            ? "Too many attempts. Try again in a minute."
+            : "Email or password incorrect. Check both or reset your password.");
         }
       } else if (res?.ok) {
-        try {
-          if (rememberDevice) {
-            localStorage.setItem("chatsphere_remember_email", email.trim().toLowerCase());
-          } else {
-            localStorage.removeItem("chatsphere_remember_email");
-          }
-        } catch {}
-        await clearOfflineServiceWorkerCache();
-        window.location.replace("/chat");
+        await finishLogin();
       } else {
         setErrorMessage("Sign in failed. Please check your credentials and try again.");
       }
@@ -129,6 +132,7 @@ export default function LoginPage() {
 
     try {
       setIsVerifyingOtp(true);
+      setSuccessMessage("");
       setErrorMessage("");
 
       const res = await fetch("/api/auth/verify-otp", {
@@ -155,11 +159,14 @@ export default function LoginPage() {
         redirect: false,
       });
 
-      if (signInRes?.ok) {
-        await clearOfflineServiceWorkerCache();
-        window.location.replace("/chat");
+      if (signInRes?.ok && !signInRes.error) {
+        await finishLogin();
+      } else {
+        setShowOtpPrompt(false);
+        setSuccessMessage("Email verified. Please sign in again.");
       }
     } catch {
+      setSuccessMessage("");
       setErrorMessage("Failed to verify code. Please try again.");
     } finally {
       setIsVerifyingOtp(false);
@@ -167,16 +174,28 @@ export default function LoginPage() {
   };
 
   const handleResendOtp = async () => {
-    if (resendCooldown > 0) return;
+    if (resendCooldown > 0 || sending) return;
+    setSending(true);
+    setErrorMessage("");
+    setSuccessMessage("");
     try {
-      await fetch("/api/auth/resend-otp", {
+      const res = await fetch("/api/auth/resend-otp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: email.trim().toLowerCase() }),
       });
-      setSuccessMessage("A fresh 6-digit code has been sent to your email!");
+      if (!res.ok) {
+        setErrorMessage((await res.json()).error || "Could not send a code. Try again.");
+        return;
+      }
+      setOtp("");
+      setSuccessMessage("Check your inbox and spam folder for the latest code.");
       setResendCooldown(45);
-    } catch {}
+    } catch {
+      setErrorMessage("Could not send a code. Check your connection and try again.");
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
@@ -202,10 +221,10 @@ export default function LoginPage() {
               className="size-14 object-contain mb-3 !outline-none"
             />
             <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white text-balance">
-              Welcome to ChatSphere
+              Welcome back
             </h1>
             <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-1 text-pretty">
-              Sign in to start messaging with real-time speed
+              Sign in to continue to your chats.
             </p>
           </div>
 
@@ -218,7 +237,7 @@ export default function LoginPage() {
           )}
 
           {successMessage && (
-            <div className="mb-4 p-3 rounded-xl bg-[#F3E6FE] dark:bg-[#2E0260]/45 border border-[#9102E0]/25 dark:border-[#BC25FA]/35 text-[#430281] dark:text-[#FAFAFB] text-xs flex items-center gap-2">
+            <div role="status" className="mb-4 p-3 rounded-xl bg-[#F3E6FE] dark:bg-[#2E0260]/45 border border-[#9102E0]/25 dark:border-[#BC25FA]/35 text-[#430281] dark:text-[#FAFAFB] text-xs flex items-center gap-2">
               <CheckCircle className="w-4 h-4 shrink-0 text-[#9102E0] dark:text-[#BC25FA]" />
               <span>{successMessage}</span>
             </div>
@@ -240,7 +259,7 @@ export default function LoginPage() {
 
           <AnimatePresence mode="wait">
             {!showOtpPrompt ? (
-              <motion.form
+              <motion.form method="post"
                 key="login-form"
                 onSubmit={handleSubmit}
                 className="space-y-4"
@@ -249,13 +268,13 @@ export default function LoginPage() {
                 exit={{ opacity: 0 }}
               >
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-400 mb-1.5">
+                  <label htmlFor="email" className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-400 mb-1.5">
                     Email Address
                   </label>
                   <div className="relative">
                     <Mail className="w-4 h-4 text-slate-500 dark:text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                     <input
-                      type="email"
+                      id="email" name="email" autoComplete="username" disabled={!ready || isLoading} type="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="name@example.com"
@@ -267,7 +286,7 @@ export default function LoginPage() {
 
                 <div>
                   <div className="flex justify-between items-center mb-1.5">
-                    <label className="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-400">
+                    <label htmlFor="password" className="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-400">
                       Password
                     </label>
                     <Link
@@ -275,25 +294,31 @@ export default function LoginPage() {
                       prefetch={false}
                       className="text-xs font-medium text-[#7C02C0] dark:text-[#BC25FA] hover:underline transition-colors"
                     >
-                      Forgot?
+                      Forgot password?
                     </Link>
                   </div>
                   <div className="relative">
                     <Lock className="w-4 h-4 text-slate-500 dark:text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
                     <input
-                      type="password"
+                      id="password" name="password" autoComplete="current-password" disabled={!ready || isLoading}
+                      type={visible ? "text" : "password"}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="••••••••"
                       required
-                      className="w-full min-h-[44px] bg-white/75 dark:bg-white/[0.06] border border-black/[0.09] dark:border-white/[0.12] rounded-2xl py-2.5 pl-10 pr-4 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#9102E0]/60 focus:border-[#9102E0] transition-colors"
+                      className="w-full min-h-[44px] bg-white/75 dark:bg-white/[0.06] border border-black/[0.09] dark:border-white/[0.12] rounded-2xl py-2.5 pl-10 pr-12 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#9102E0]/60 focus:border-[#9102E0] transition-colors"
                     />
+                    <button type="button" onClick={() => setVisible(!visible)}
+                      aria-label={visible ? "Hide password" : "Show password"}
+                      className="absolute right-0 inset-y-0 w-11 grid place-items-center text-slate-600 dark:text-slate-300">
+                      {visible ? <EyeOff size={18} /> : <Eye size={18} />}
+                    </button>
                   </div>
                 </div>
 
                 <div className="pt-0.5">
                   <AdaptiveGlassCheckbox
-                    label="Remember this device"
+                    label="Remember my email on this device"
                     checked={rememberDevice}
                     onChange={setRememberDevice}
                   />
@@ -303,7 +328,8 @@ export default function LoginPage() {
                   type="submit"
                   size="lg"
                   material="tinted"
-                  disabled={isLoading}
+                  aria-label={isLoading ? "Signing in" : "Sign In"}
+                  disabled={!ready || isLoading}
                   className="w-full mt-1 bg-[#9102E0] hover:bg-[#7C02C0] text-[#FAFAFB]"
                 >
                   {isLoading ? (
@@ -317,7 +343,7 @@ export default function LoginPage() {
                 </AdaptiveGlassButton>
               </motion.form>
             ) : (
-              <motion.form
+              <motion.form method="post"
                 key="otp-prompt"
                 onSubmit={handleVerifyOtp}
                 className="space-y-4"
@@ -326,17 +352,17 @@ export default function LoginPage() {
                 exit={{ opacity: 0, y: -10 }}
               >
                 <div className="p-3 rounded-2xl bg-[#9102E0]/10 border border-[#9102E0]/25 text-xs text-[#430281] dark:text-[#BC25FA]">
-                  A 6-digit verification code was sent to <strong>{email}</strong>. Enter it below to unlock your account.
+                  Enter the 6-digit code for <strong>{email}</strong>. It expires in 10 minutes.
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-400 mb-2 text-center">
+                  <label htmlFor="otp" className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-400 mb-2 text-center">
                     Verification Code
                   </label>
                   <div className="relative">
                     <KeyRound className="w-4 h-4 text-slate-500 dark:text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                     <input
-                      type="text"
+                      id="otp" inputMode="numeric" autoComplete="one-time-code" type="text"
                       maxLength={6}
                       value={otp}
                       onChange={(e) => setOtp(e.target.value.replace(/[^0-9]/g, ""))}
@@ -352,7 +378,7 @@ export default function LoginPage() {
                   type="submit"
                   size="lg"
                   material="tinted"
-                  disabled={isVerifyingOtp || otp.length !== 6}
+                  disabled={sending || isVerifyingOtp || otp.length !== 6}
                   className="w-full bg-[#9102E0] hover:bg-[#7C02C0] text-[#FAFAFB]"
                 >
                   {isVerifyingOtp ? (
@@ -368,7 +394,8 @@ export default function LoginPage() {
                 <div className="flex items-center justify-between pt-1">
                   <button
                     type="button"
-                    onClick={() => setShowOtpPrompt(false)}
+                    disabled={sending || isVerifyingOtp}
+                    onClick={() => { setShowOtpPrompt(false); setOtp(""); setSuccessMessage(""); setErrorMessage(""); setResendCooldown(0); }}
                     className="text-xs text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 transition"
                   >
                     ← Back to Sign In
@@ -377,11 +404,11 @@ export default function LoginPage() {
                   <button
                     type="button"
                     onClick={handleResendOtp}
-                    disabled={resendCooldown > 0}
+                    disabled={sending || isVerifyingOtp || resendCooldown > 0}
                     className="text-xs text-[#7C02C0] dark:text-[#BC25FA] hover:underline transition flex items-center gap-1 disabled:opacity-50 cursor-pointer"
                   >
                     <RotateCcw className="w-3 h-3" />
-                    <span>{resendCooldown > 0 ? `Resend in ${resendCooldown}s` : "Resend code"}</span>
+                    <span>{sending ? "Sending..." : resendCooldown > 0 ? `Resend in ${resendCooldown}s` : "Resend code"}</span>
                   </button>
                 </div>
               </motion.form>
@@ -427,7 +454,7 @@ export default function LoginPage() {
               prefetch={false}
               className="text-[#7C02C0] dark:text-[#BC25FA] font-semibold hover:underline transition-colors"
             >
-              Sign Up with OTP
+              Create an account
             </Link>
           </p>
         </AdaptiveGlassCard>

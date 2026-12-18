@@ -1,10 +1,16 @@
+import { createHash } from "node:crypto";
+import jwt from "jsonwebtoken";
+import { PrismaClient } from "@prisma/client";
 import { createServer } from "http";
 import { Server } from "socket.io";
 import dotenv from "dotenv";
 
+// A hosting platform may supply PORT. In the shared .env, PORT belongs to Next.js.
+const hostPort = process.env.PORT;
 dotenv.config();
+const prisma = new PrismaClient();
 
-const port = process.env.PORT || process.env.SOCKET_PORT || 3001;
+const port = hostPort || process.env.SOCKET_PORT || process.env.PORT || 3001;
 let io;
 
 function readJsonBody(req, maxBytes = 65536) {
@@ -80,7 +86,7 @@ const httpServer = createServer(async (req, res) => {
   const urlPath = (req.url || "/").split("?")[0];
   if (req.method === "POST" && (urlPath === "/internal/delivered" || urlPath === "/internal/seen")) {
     const expectedSecret = process.env.SOCKET_INTERNAL_SECRET;
-    if (expectedSecret && req.headers["x-socket-secret"] !== expectedSecret) {
+    if (!expectedSecret || req.headers["x-socket-secret"] !== expectedSecret) {
       res.writeHead(401, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ error: "Unauthorized" }));
       return;
@@ -211,15 +217,24 @@ function getRoomParticipantsList(room) {
 }
 
 io.use((socket, next) => {
-  const userId = socket.handshake.auth?.userId || socket.handshake.query?.userId;
-  const username = socket.handshake.auth?.username || socket.handshake.query?.username;
-
-  if (!userId) {
-    return next(new Error("Authentication failed: Missing userId"));
+  const auth = socket.handshake.auth;
+  if (auth?.guest === true && typeof auth.guestKey === "string" && /^[a-f0-9-]{36}$/.test(auth.guestKey)) {
+    socket.data.guest = true;
+    socket.data.userId = createHash("sha256").update(auth.guestKey).digest("hex");
+    socket.data.username = typeof auth.username === "string" ? auth.username : "Guest";
+  } else {
+    try {
+      const claims = jwt.verify(auth?.token, process.env.SOCKET_INTERNAL_SECRET, {
+        algorithms: ["HS256"], audience: "chat-socket",
+      });
+      if (!claims.sub || !Array.isArray(claims.rooms)) throw new Error();
+      socket.data.userId = claims.sub;
+      socket.data.username = claims.username || "Anonymous";
+      socket.data.rooms = new Set(claims.rooms);
+    } catch {
+      return next(new Error("Authentication failed"));
+    }
   }
-
-  socket.data.userId = userId;
-  socket.data.username = username || "Anonymous";
   socket.data.typingConvs = new Map();
   next();
 });
@@ -230,29 +245,60 @@ io.on("connection", (socket) => {
 
   console.log(`[Socket] User connected: ${username} (${userId}) - Socket: ${socket.id}`);
 
-  // Track socket mappings
-  const hadSockets = userSockets.has(userId) && userSockets.get(userId).size > 0;
-  if (!userSockets.has(userId)) {
-    userSockets.set(userId, new Set());
+  socket.use(async ([event, payload], next) => {
+    if (typeof event !== "string" || !payload) return;
+    if (socket.data.guest) {
+      if (!event.startsWith("instant_") || typeof payload !== "object") return;
+      if (payload.roomId != null && (typeof payload.roomId !== "string" || payload.roomId.length > 100)) return;
+      if (payload.name != null && typeof payload.name !== "string") return;
+      if (!["instant_create_room", "instant_join_room"].includes(event)) {
+        const room = instantRooms.get(normalizeRoomId(payload.roomId));
+        if (!room?.participants.has(socket.id)) return;
+      }
+    } else {
+      if (event.startsWith("instant_")) return;
+      const id = event === "join_conversation" ? payload : payload.conversationId;
+      if (id && !socket.data.rooms.has(id)) {
+        if (typeof id !== "string" || !process.env.DATABASE_URL) return;
+        try {
+          const member = await prisma.conversationMember.findUnique({
+            where: { conversationId_userId: { conversationId: id, userId } },
+            select: { id: true },
+          });
+          if (!member) return;
+          socket.data.rooms.add(id);
+        } catch { return; }
+      }
+    }
+    next();
+  });
+
+  if (!socket.data.guest) {
+    socket.join("authenticated");
+    // Track socket mappings
+    const hadSockets = userSockets.has(userId) && userSockets.get(userId).size > 0;
+    if (!userSockets.has(userId)) {
+      userSockets.set(userId, new Set());
+    }
+    userSockets.get(userId).add(socket.id);
+    socketToUser.set(socket.id, userId);
+
+    // Join personal room for direct user notifications
+    socket.join(`user:${userId}`);
+
+    // Broadcast presence online only on offline -> online transition
+    if (!hadSockets) {
+      io.to("authenticated").emit("presence_update", {
+        userId,
+        isOnline: true,
+        lastSeen: new Date().toISOString(),
+      });
+    }
+
+    // Return currently online users & recent lastSeen timestamps to freshly connected socket
+    socket.emit("online_users_list", Array.from(userSockets.keys()));
+    socket.emit("user_last_seen_map", Object.fromEntries(userLastSeen));
   }
-  userSockets.get(userId).add(socket.id);
-  socketToUser.set(socket.id, userId);
-
-  // Join personal room for direct user notifications
-  socket.join(`user:${userId}`);
-
-  // Broadcast presence online only on offline -> online transition
-  if (!hadSockets) {
-    io.emit("presence_update", {
-      userId,
-      isOnline: true,
-      lastSeen: new Date().toISOString(),
-    });
-  }
-
-  // Return currently online users & recent lastSeen timestamps to freshly connected socket
-  socket.emit("online_users_list", Array.from(userSockets.keys()));
-  socket.emit("user_last_seen_map", Object.fromEntries(userLastSeen));
 
   // 1. Join Conversation Room
   socket.on("join_conversation", (conversationId) => {
@@ -304,7 +350,7 @@ io.on("connection", (socket) => {
 
   // 4. Send Message (broadcast to conversation & notify members without 3x duplication)
   socket.on("send_message", (message) => {
-    if (!message || !message.conversationId) return;
+    if (!message || message.senderId !== userId || !message.conversationId) return;
     if (socket.data.typingConvs.has(message.conversationId)) {
       relayTyping(message.conversationId, message.conversationMembers, false, "all");
     }
@@ -336,14 +382,16 @@ io.on("connection", (socket) => {
 
   // Batched delivery ACKs (e.g. when offline recipient opens app and fetches conversations)
   socket.on("messages_delivered_batch", ({ acks }) => {
-    dispatchDeliveredBatch(acks, userId);
+    if (Array.isArray(acks)) dispatchDeliveredBatch(acks.slice(0, 100)
+      .filter(ack => socket.data.rooms.has(ack?.conversationId))
+      .map(ack => ({ ...ack, deliveredBy: userId })), userId);
   });
 
   // 5. Message Read / Seen (Double blue tick — notifies both room viewers & sender's sidebar tabs)
   socket.on("mark_messages_read", ({ conversationId, readerId, memberIds, messageIds, upToMessageId }) => {
     dispatchMessagesSeen({
       conversationId,
-      readerId: readerId || userId,
+      readerId: userId,
       memberIds,
       messageIds,
       upToMessageId,
@@ -438,7 +486,7 @@ io.on("connection", (socket) => {
     });
 
     io.to(`user:${recipientId}`).emit("incoming_call", {
-      caller,
+      caller: { ...caller, id: userId },
       callType,
       conversationId,
       offer,
@@ -616,6 +664,7 @@ io.on("connection", (socket) => {
 
     const enrichedMessage = {
       ...message,
+      senderId: userId,
       createdAt: message.createdAt || new Date().toISOString(),
       status: "SENT",
     };
@@ -683,6 +732,7 @@ io.on("connection", (socket) => {
     const normalized = normalizeRoomId(roomId);
     const room = purgeInstantRoomIfExpired(normalized, instantRooms.get(normalized));
     if (!room) return;
+    if (room.adminId !== userId && !room.messages.some(m => m.id === messageId && m.senderId === userId)) return;
     room.messages = room.messages.filter((m) => m.id !== messageId);
     io.to(`instant:${normalized}`).emit("instant_message_deleted", {
       roomId: normalized,
@@ -694,6 +744,7 @@ io.on("connection", (socket) => {
     const normalized = normalizeRoomId(roomId);
     const room = purgeInstantRoomIfExpired(normalized, instantRooms.get(normalized));
     if (!room) return;
+    if (room.adminId !== userId) return;
     room.messages = [];
     io.to(`instant:${normalized}`).emit("instant_room_cleared", {
       roomId: normalized,
@@ -764,6 +815,7 @@ io.on("connection", (socket) => {
         }
       }
     }
+    if (socket.data.guest) return;
     const sockets = userSockets.get(userId);
     if (sockets) {
       sockets.delete(socket.id);
@@ -771,7 +823,7 @@ io.on("connection", (socket) => {
         userSockets.delete(userId);
         const nowIso = new Date().toISOString();
         recordLastSeen(userId, nowIso);
-        io.emit("presence_update", {
+        io.to("authenticated").emit("presence_update", {
           userId,
           isOnline: false,
           lastSeen: nowIso,

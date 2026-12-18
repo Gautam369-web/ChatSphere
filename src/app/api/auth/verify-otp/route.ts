@@ -1,3 +1,5 @@
+import { limited } from "@/lib/authLimits";
+import { otpDigest } from "@/lib/authTokens";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { sendLoginAlertEmail } from "@/lib/email";
@@ -6,7 +8,7 @@ export async function POST(req: Request) {
   try {
     const { email, otp } = await req.json();
 
-    if (!email || !otp) {
+    if (typeof email !== "string" || email.length > 254 || typeof otp !== "string" || !/^\d{6}$/.test(otp)) {
       return NextResponse.json(
         { error: "Email and 6-digit OTP code are required" },
         { status: 400 }
@@ -14,44 +16,23 @@ export async function POST(req: Request) {
     }
 
     const lowerEmail = email.toLowerCase().trim();
-    const cleanOtp = otp.toString().trim();
-
-    // Verify token
-    const tokenRecord = await prisma.verificationToken.findFirst({
-      where: {
-        identifier: lowerEmail,
-        token: cleanOtp,
-      },
-    });
-
-    if (!tokenRecord) {
-      return NextResponse.json(
-        { error: "Invalid verification code. Please check your email or request a new code." },
-        { status: 400 }
-      );
+    if (limited("verify", lowerEmail, 6)) {
+      return NextResponse.json({ error: "Too many attempts. Try again in a minute." }, { status: 429 });
     }
-
-    if (tokenRecord.expires < new Date()) {
-      await prisma.verificationToken.delete({
-        where: { token: tokenRecord.token },
+    const verifiedUser = await prisma.$transaction(async (tx) => {
+      const claim = await tx.verificationToken.deleteMany({
+        where: { identifier: "otp:" + lowerEmail, token: otpDigest(lowerEmail, otp), expires: { gt: new Date() } },
       });
-      return NextResponse.json(
-        { error: "Verification code has expired. Please click resend to get a fresh code." },
-        { status: 400 }
-      );
+      if (claim.count !== 1) return null;
+      return tx.user.update({
+        where: { email: lowerEmail },
+        data: { emailVerified: new Date() },
+        select: { name: true, email: true, username: true },
+      });
+    });
+    if (!verifiedUser) {
+      return NextResponse.json({ error: "Invalid or expired code. Check your latest email." }, { status: 400 });
     }
-
-    // Mark user as verified
-    const verifiedUser = await prisma.user.update({
-      where: { email: lowerEmail },
-      data: { emailVerified: new Date() },
-      select: { name: true, email: true, username: true },
-    });
-
-    // Delete token
-    await prisma.verificationToken.delete({
-      where: { token: tokenRecord.token },
-    });
 
     await sendLoginAlertEmail({
       eventType: "USER_VERIFIED",

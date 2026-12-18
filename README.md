@@ -230,6 +230,7 @@ This starts:
 |---|---|---|
 | `DATABASE_URL` | PostgreSQL connection string | `postgresql://postgres:postgres@localhost:5432/chatsphere?schema=public` |
 | `NEXTAUTH_URL` | Base URL of Next.js app | `http://localhost:3000` |
+| `SOCKET_INTERNAL_SECRET` | Same independent random secret on the web and socket services | [Deployment checklist](docs/auth-rollout.md) |
 | `NEXTAUTH_SECRET` | Secret key for JWT & session encryption | Any secure 32+ character random string |
 | `REDIS_URL` | Redis server connection string | `redis://localhost:6379` |
 | `NEXT_PUBLIC_SOCKET_URL` | Public Socket.IO URL for clients | `http://localhost:3001` |

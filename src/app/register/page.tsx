@@ -16,7 +16,6 @@ import {
   CheckCircle,
   KeyRound,
   RotateCcw,
-  Sparkles,
 } from "lucide-react";
 import { GoogleButton } from "@/components/auth/GoogleButton";
 import {
@@ -42,7 +41,6 @@ export default function RegisterPage() {
   // Step state: 1 = Register Form, 2 = OTP Verification
   const [step, setStep] = useState<1 | 2>(1);
   const [otp, setOtp] = useState("");
-  const [simulatedOtp, setSimulatedOtp] = useState<string | null>(null);
 
   const [isLoading, setIsLoading] = useState(false);
   const [isVerifying, setIsVerifying] = useState(false);
@@ -110,9 +108,6 @@ export default function RegisterPage() {
       setSuccessMessage("Verification code sent! Please check your email inbox.");
       setResendCooldown(30);
 
-      if (data.simulatedOtp) {
-        setSimulatedOtp(data.simulatedOtp);
-      }
     } catch {
       setErrorMessage("Something went wrong during sign up. Please try again.");
     } finally {
@@ -159,14 +154,7 @@ export default function RegisterPage() {
         redirect: false,
       });
 
-      if (signInRes?.ok) {
-        try {
-          sessionStorage.setItem(
-            "chatsphere_pin_just_signed_up",
-            formData.email.trim().toLowerCase()
-          );
-          sessionStorage.setItem("chatsphere_pin_just_signed_up_pin", formData.passcode);
-        } catch {}
+      if (signInRes?.ok && !signInRes.error) {
         await clearOfflineServiceWorkerCache();
         window.location.replace("/chat");
       } else {
@@ -201,9 +189,6 @@ export default function RegisterPage() {
 
       setSuccessMessage("A fresh 6-digit code has been sent!");
       setResendCooldown(45);
-      if (data.simulatedOtp) {
-        setSimulatedOtp(data.simulatedOtp);
-      }
     } catch {
       setErrorMessage("Unable to resend verification code");
     } finally {
@@ -258,23 +243,6 @@ export default function RegisterPage() {
             </div>
           )}
 
-          {/* Helper banner if running in simulated mode */}
-          {step === 2 && simulatedOtp && (
-            <div className="mb-4 p-3 rounded-xl bg-[#9102E0]/10 dark:bg-[#430281]/45 border border-[#9102E0]/25 dark:border-[#BC25FA]/35 text-[#430281] dark:text-[#FAFAFB] text-xs flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-[#9102E0] dark:text-[#BC25FA] shrink-0" aria-hidden="true" />
-                <span>Verification Code: <strong className="text-slate-900 dark:text-white tracking-widest text-sm tabular-nums">{simulatedOtp}</strong></span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setOtp(simulatedOtp)}
-                className="text-[11px] underline text-[#7C02C0] dark:text-[#BC25FA] hover:opacity-80 cursor-pointer"
-              >
-                Auto-fill
-              </button>
-            </div>
-          )}
-
           <AnimatePresence mode="wait">
             {step === 1 ? (
               <motion.div
@@ -299,7 +267,7 @@ export default function RegisterPage() {
                   </div>
                 </div>
 
-                <form onSubmit={handleRegisterSubmit} className="space-y-3.5">
+                <form method="post" onSubmit={handleRegisterSubmit} className="space-y-3.5">
                   <div>
                     <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
                       Full Name
@@ -426,7 +394,7 @@ export default function RegisterPage() {
                 exit={{ opacity: 0, x: -20 }}
                 transition={{ duration: 0.3 }}
               >
-                <form onSubmit={handleVerifyOtp} className="space-y-4">
+                <form method="post" onSubmit={handleVerifyOtp} className="space-y-4">
                   <div>
                     <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-2 text-center">
                       Enter 6-Digit Code

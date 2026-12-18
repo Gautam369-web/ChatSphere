@@ -1,3 +1,5 @@
+import { limited } from "@/lib/authLimits";
+import { newOtp, otpDigest } from "@/lib/authTokens";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { sendOtpEmail } from "@/lib/email";
@@ -6,44 +8,33 @@ export async function POST(req: Request) {
   try {
     const { email } = await req.json();
 
-    if (!email) {
+    if (typeof email !== "string" || !email.trim() || email.length > 254) {
       return NextResponse.json({ error: "Email is required" }, { status: 400 });
     }
 
     const lowerEmail = email.toLowerCase().trim();
+    if (limited("send", lowerEmail, 3)) {
+      return NextResponse.json({ error: "Wait a minute before requesting another code." }, { status: 429 });
+    }
 
     const user = await prisma.user.findUnique({
       where: { email: lowerEmail },
     });
 
-    if (!user) {
-      return NextResponse.json({ error: "No account found with this email" }, { status: 404 });
+    if (!user || user.emailVerified) {
+      return NextResponse.json({ error: "No pending verification. Sign in or register first." }, { status: 400 });
     }
 
-    if (user.emailVerified) {
-      return NextResponse.json(
-        { message: "This email is already verified. You can sign in directly." },
-        { status: 200 }
-      );
-    }
+    const otp = newOtp();
+    const identifier = "otp:" + lowerEmail;
+    await prisma.$transaction([
+      prisma.verificationToken.deleteMany({ where: { identifier } }),
+      prisma.verificationToken.create({ data: {
+        identifier, token: otpDigest(lowerEmail, otp), expires: new Date(Date.now() + 600000),
+      } }),
+    ]);
 
-    // Delete prior tokens
-    await prisma.verificationToken.deleteMany({
-      where: { identifier: lowerEmail },
-    });
-
-    // Generate fresh OTP
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
-
-    await prisma.verificationToken.create({
-      data: {
-        identifier: lowerEmail,
-        token: otp,
-        expires: new Date(Date.now() + 10 * 60 * 1000),
-      },
-    });
-
-    const emailRes = await sendOtpEmail({
+    await sendOtpEmail({
       to: lowerEmail,
       name: user.name || "User",
       otp,
@@ -52,9 +43,11 @@ export async function POST(req: Request) {
     return NextResponse.json({
       success: true,
       message: "A new 6-digit verification code has been sent to your email.",
-      simulatedOtp: emailRes.simulated ? otp : undefined,
     });
   } catch (err: any) {
+    if (err?.message === "Verification email unavailable") {
+      return NextResponse.json({ error: "We couldn't email your code. Please try again later." }, { status: 503 });
+    }
     console.error("Resend OTP error:", err);
     return NextResponse.json(
       { error: "Internal server error occurred while resending code" },

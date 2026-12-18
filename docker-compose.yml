@@ -54,7 +54,17 @@ services:
       DATABASE_URL: "postgresql://postgres:postgrespassword@postgres:5432/chatsphere?schema=public"
       REDIS_URL: "redis://redis:6379"
       NEXTAUTH_URL: "http://localhost:3000"
-      NEXTAUTH_SECRET: "chatsphere_super_secret_production_jwt_key_2026"
+      NEXTAUTH_SECRET: "${NEXTAUTH_SECRET:?Set NEXTAUTH_SECRET}"
+      SOCKET_INTERNAL_SECRET: "${SOCKET_INTERNAL_SECRET:?Set SOCKET_INTERNAL_SECRET}"
+      SOCKET_INTERNAL_URL: "http://socket:3001"
+      GOOGLE_CLIENT_ID: "${GOOGLE_CLIENT_ID:-}"
+      GOOGLE_CLIENT_SECRET: "${GOOGLE_CLIENT_SECRET:-}"
+      SMTP_HOST: "${SMTP_HOST:-}"
+      SMTP_USER: "${SMTP_USER:-}"
+      SMTP_PASS: "${SMTP_PASS:-}"
+      SMTP_PORT: "${SMTP_PORT:-587}"
+      EMAIL_FROM: "${EMAIL_FROM:-}"
+      PORT: 3000
       NEXT_PUBLIC_SOCKET_URL: "http://localhost:3001"
       NODE_ENV: "production"
 
@@ -76,7 +86,8 @@ services:
     environment:
       DATABASE_URL: "postgresql://postgres:postgrespassword@postgres:5432/chatsphere?schema=public"
       REDIS_URL: "redis://redis:6379"
-      SOCKET_PORT: 3001
+      SOCKET_INTERNAL_SECRET: "${SOCKET_INTERNAL_SECRET:?Set SOCKET_INTERNAL_SECRET}"
+      PORT: 3001
       NODE_ENV: "production"
 
 volumes:

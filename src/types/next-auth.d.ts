@@ -2,6 +2,7 @@ import { DefaultSession } from "next-auth";
 
 declare module "next-auth" {
   interface Session {
+    googleLoginAt?: number;
     user: {
       id: string;
       username: string;

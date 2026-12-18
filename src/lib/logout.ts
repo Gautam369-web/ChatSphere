@@ -13,7 +13,7 @@ export function clearPasscodeSessionLock() {
   if (typeof window === "undefined") return;
   try {
     Object.keys(sessionStorage).forEach((key) => {
-      if (key.startsWith(PASSCODE_UNLOCK_PREFIX) || key === "chatsphere_pin_just_signed_up") {
+      if (key.startsWith(PASSCODE_UNLOCK_PREFIX) || key === "chatsphere_pin_just_signed_up" || key === "chatsphere_pin_just_signed_up_pin") {
         sessionStorage.removeItem(key);
       }
     });

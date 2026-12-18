@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { signIn } from "next-auth/react";
+import React, { useEffect, useRef, useState } from "react";
+import { getProviders, signIn } from "next-auth/react";
 import Link from "next/link";
 
 export default function MobileAuthStartPage() {
+  const started = useRef(false);
   const [error, setError] = useState("");
   const [isLaunching, setIsLaunching] = useState(true);
 
@@ -12,7 +13,18 @@ export default function MobileAuthStartPage() {
     setError("");
     setIsLaunching(true);
     try {
-      await signIn("google", { callbackUrl: "/mobile-auth/complete" });
+      const challenge = new URLSearchParams(window.location.search).get("challenge");
+      if (!challenge || !/^[a-f0-9]{64}$/.test(challenge)) {
+        setError("Return to ChatSphere and start Google sign-in again.");
+        setIsLaunching(false);
+        return;
+      }
+      if (!(await getProviders())?.google) {
+        setError("Google sign-in is unavailable. Please use email and password.");
+        setIsLaunching(false);
+        return;
+      }
+      await signIn("google", { callbackUrl: "/mobile-auth/complete?challenge=" + challenge });
     } catch {
       setError("Could not start Google Sign-In. Please try again.");
       setIsLaunching(false);
@@ -27,6 +39,8 @@ export default function MobileAuthStartPage() {
       setIsLaunching(false);
       return;
     }
+    if (started.current) return;
+    started.current = true;
     void launchGoogle();
   }, []);
 
@@ -52,11 +66,11 @@ export default function MobileAuthStartPage() {
         )}
 
         <button
-          type="button"
+          type="button" disabled={isLaunching}
           onClick={() => void launchGoogle()}
           className="w-full py-3 rounded-full bg-[#9102E0] hover:bg-[#7C02C0] text-[#FAFAFB] font-semibold text-sm transition-colors cursor-pointer"
         >
-          Continue with Google
+          {isLaunching ? "Opening Google..." : "Try Google again"}
         </button>
 
         <Link

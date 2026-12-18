@@ -156,7 +156,9 @@ function writeCachedProfile(userId: string | undefined, snapshot: CachedProfileS
   } catch {}
 }
 
-export function SettingsView({ fallbackUser }: { fallbackUser?: UserSummary } = {}) {
+export function SettingsView({ fallbackUser, privateChats }: { fallbackUser?: UserSummary; privateChats?:()=>void } = {}) {
+  const [category,changeCategory]=useState("Privacy");
+  const sections = ["Profile","Privacy","Alerts","Appearance","Account"];
   const { data: session, update } = useSession();
   const { theme, setTheme } = useTheme();
   const adaptiveGlass = useAdaptiveGlass();
@@ -547,7 +549,7 @@ export function SettingsView({ fallbackUser }: { fallbackUser?: UserSummary } = 
 
     await persistPreferencePatch(
       { notificationsEnabled: next },
-      next ? "Message notifications enabled" : "Message notifications muted",
+      next ? "Message alerts enabled in ChatSphere. Check device permission below." : "Message notifications muted",
       "notificationsEnabled",
       () => {
         setFormData((state) => ({ ...state, notificationsEnabled: prev }));
@@ -725,11 +727,14 @@ export function SettingsView({ fallbackUser }: { fallbackUser?: UserSummary } = 
           Settings
         </h1>
         <p className="text-sm text-slate-500 dark:text-[#C0C2D0] mt-0.5">
-          Profile, privacy, notifications, storage, and account security.
+          Choose a section to manage your preferences.
         </p>
       </div>
 
-      <InstallAppPrompt />
+      <nav aria-label="Settings sections" className="glass-panel rounded-3xl p-2 grid grid-cols-6 sm:grid-cols-5 gap-1">
+        {sections.map(name=><button key={name} aria-pressed={category===name} className="rounded-full col-span-2 [&:nth-child(n+4)]:col-span-3 sm:col-span-1 sm:[&:nth-child(n+4)]:col-span-1 px-1 min-h-11 text-sm font-semibold aria-pressed:bg-purple-700 aria-pressed:text-white" onClick={()=>changeCategory(name)}>{name}</button>)}
+      </nav>
+      {category==="Appearance" && <InstallAppPrompt />}
 
       {profileLoadError && (
         <div
@@ -776,6 +781,7 @@ export function SettingsView({ fallbackUser }: { fallbackUser?: UserSummary } = 
         </div>
       )}
 
+      <div hidden={category!=="Profile"}>
       {/* 1. PROFILE SECTION */}
       <form onSubmit={handleSaveProfile}>
         <SurfaceCard className="p-5 md:p-6 space-y-5">
@@ -955,6 +961,7 @@ export function SettingsView({ fallbackUser }: { fallbackUser?: UserSummary } = 
         </SurfaceCard>
       </form>
 
+      </div><div hidden={category!=="Privacy"}>
       {/* 2. ACCOUNT & PRIVACY SECTION */}
       <SurfaceCard className="p-5 md:p-6 space-y-4">
         <div className="flex items-center justify-between gap-2">
@@ -972,6 +979,10 @@ export function SettingsView({ fallbackUser }: { fallbackUser?: UserSummary } = 
           )}
         </div>
 
+        <button onClick={privateChats} className="glass-panel rounded-2xl p-4 text-left w-full">
+          <strong className="block">Private chats</strong>
+          <span className="text-sm opacity-80">Unlock or unhide chats with your PIN. To hide one, open its chat list options.</span>
+        </button>
         {/* Last Seen & Online */}
         <div className="flex items-center justify-between gap-4 py-2">
           <div className="min-w-0">
@@ -1102,6 +1113,7 @@ export function SettingsView({ fallbackUser }: { fallbackUser?: UserSummary } = 
         </div>
       </SurfaceCard>
 
+      </div><div hidden={category!=="Alerts"}>
       {/* 3. NOTIFICATIONS & SOUNDS SECTION */}
       <SurfaceCard className="p-5 md:p-6 space-y-4">
         <div className="flex items-center justify-between gap-2">
@@ -1119,6 +1131,25 @@ export function SettingsView({ fallbackUser }: { fallbackUser?: UserSummary } = 
           )}
         </div>
 
+        {deviceNotifPerm === "granted" && formData.notificationsEnabled && (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-slate-600 dark:text-slate-300">Send a test to all your subscribed devices.</p>
+            <AdaptiveGlassButton type="button" size="sm" material="tinted" onClick={async () => {
+              try {
+                const response = await fetch("/api/push/subscribe", { method: "PUT" });
+                const data = await response.json();
+                if (!response.ok || !data.sent) {
+                  showToast("error", data.error || "No push accepted. Check device registration.");
+                  return;
+                }
+                showToast("success", `Push accepted for ${data.sent} device(s). Failed: ${data.failed}.`);
+              } catch {
+                showToast("error", "Cannot reach the notification service.");
+              }
+            }}>Test Push</AdaptiveGlassButton>
+          </div>
+        )}
+
         {/* Message Notifications */}
         <div className="flex flex-wrap items-center justify-between gap-3 py-1">
           <div className="min-w-0 flex-1">
@@ -1127,9 +1158,11 @@ export function SettingsView({ fallbackUser }: { fallbackUser?: UserSummary } = 
             </p>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               {isAndroidApk
-                ? androidFcmReady
-                  ? "Push & tray notifications active in Android APK."
-                  : "Enable device notifications inside Android app settings."
+                ? serverPushDiag?.serverFcmConfigured === false
+                  ? "Android background push needs Firebase credentials on the server."
+                  : androidFcmReady
+                  ? "Android push token available. Test delivery below."
+                  : "Check Android notification permission and Firebase configuration."
                 : deviceNotifPerm === "denied"
                 ? "Blocked in browser settings — allow notifications in site permissions."
                 : "Show in-app alerts, OS banners, and background push alerts."}
@@ -1150,15 +1183,7 @@ export function SettingsView({ fallbackUser }: { fallbackUser?: UserSummary } = 
                     tag: `test-${Date.now()}`,
                     url: "/chat",
                   });
-                  if (!shown) {
-                    const res = await fetch("/api/push/subscribe", { method: "PUT" }).catch(() => null);
-                    showToast(
-                      res?.ok ? "success" : "error",
-                      res?.ok ? "Push test sent!" : "Enable notifications on this device first."
-                    );
-                  } else {
-                    showToast("success", "Test notification displayed!");
-                  }
+                  showToast(shown ? "success" : "error", shown ? "Local alert requested." : "Unable to display a local alert.");
                 }}
               >
                 Test Alert
@@ -1174,7 +1199,7 @@ export function SettingsView({ fallbackUser }: { fallbackUser?: UserSummary } = 
                   setDeviceNotifPerm(perm);
                   setAndroidFcmReady(isAndroidFcmReady());
                   if (perm === "granted") {
-                    await subscribeToDevicePush().catch(() => {});
+                    if (!isAndroidApk) await subscribeToDevicePush().catch(() => {});
                     showToast("success", "Device alerts enabled!");
                   }
                 }}
@@ -1312,6 +1337,7 @@ export function SettingsView({ fallbackUser }: { fallbackUser?: UserSummary } = 
         </div>
       </SurfaceCard>
 
+      </div><div hidden={category!=="Appearance"}>
       {/* 4. APPEARANCE & STORAGE SECTION */}
       <SurfaceCard className="p-5 md:p-6 space-y-4">
         <div className="flex items-center gap-2 text-[#9102E0] dark:text-[#BC25FA]">
@@ -1367,6 +1393,7 @@ export function SettingsView({ fallbackUser }: { fallbackUser?: UserSummary } = 
         </div>
       </SurfaceCard>
 
+      </div><div hidden={category!=="Account"}>
       {/* 5. ACCOUNT ACTIONS */}
       <SurfaceCard className="p-5 md:p-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -1405,6 +1432,7 @@ export function SettingsView({ fallbackUser }: { fallbackUser?: UserSummary } = 
         </div>
       </SurfaceCard>
 
+      </div>
       {/* Blocked Contacts Dialog */}
       <AdaptiveGlassDialog
         open={showBlockedModal}

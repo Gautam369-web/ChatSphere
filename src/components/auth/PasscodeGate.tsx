@@ -5,7 +5,6 @@ import { Lock, ShieldAlert, Eye, EyeOff, Delete, LogOut, ArrowRight } from "luci
 import { ChatLayout } from "@/components/chat/ChatLayout";
 import { PASSCODE_UNLOCK_PREFIX, fastLogout } from "@/lib/logout";
 import {
-  clearOfflinePinVerifiers,
   saveOfflinePinVerifier,
   verifyOfflinePin,
 } from "@/lib/offlinePin";
@@ -63,34 +62,14 @@ export function PasscodeGate({ initialUser, hasPasscode }: PasscodeGateProps) {
     }
 
     try {
-      if (sessionStorage.getItem(unlockStorageKey) === "1") {
-        setStatus("unlocked");
-        return;
-      }
-
-      const freshEmail = sessionStorage.getItem("chatsphere_pin_just_signed_up");
-      const freshPin = sessionStorage.getItem("chatsphere_pin_just_signed_up_pin");
-      if (freshEmail && freshEmail === initialUser.email.toLowerCase()) {
-        sessionStorage.removeItem("chatsphere_pin_just_signed_up");
-        sessionStorage.removeItem("chatsphere_pin_just_signed_up_pin");
-        if (freshPin && /^\d{4}$/.test(freshPin)) {
-          void saveOfflinePinVerifier(initialUser.id, freshPin);
-        }
-        sessionStorage.setItem(unlockStorageKey, "1");
-        setStatus("unlocked");
-        return;
-      }
+      sessionStorage.removeItem(unlockStorageKey);
+      sessionStorage.removeItem("chatsphere_pin_just_signed_up");
+      sessionStorage.removeItem("chatsphere_pin_just_signed_up_pin");
     } catch {}
-
     setStatus("locked");
-  }, [hasPasscode, initialUser.email, unlockStorageKey]);
+  }, [hasPasscode, unlockStorageKey]);
 
-  const markUnlocked = useCallback(() => {
-    try {
-      sessionStorage.setItem(unlockStorageKey, "1");
-    } catch {}
-    setStatus("unlocked");
-  }, [unlockStorageKey]);
+  const markUnlocked = useCallback(() => setStatus("unlocked"), []);
 
   const verifyPin = useCallback(
     async (candidate: string) => {
@@ -100,49 +79,9 @@ export function PasscodeGate({ initialUser, hasPasscode }: PasscodeGateProps) {
       setError("");
 
       try {
-        // Verify local PBKDF2 hash first (~80ms) for instant unlock on known devices
-        const offlineResult = await verifyOfflinePin(initialUser.id, candidate);
-        if (offlineResult === "matched") {
-          markUnlocked();
-
-          if (typeof navigator === "undefined" || navigator.onLine) {
-            void fetch("/api/auth/passcode", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ action: "verify", passcode: candidate }),
-            })
-              .then(async (res) => {
-                if (res.ok || res.status === 503) return;
-                const data = await res.json().catch(() => ({}));
-                if (res.status === 401 && data?.error === "Account not found") {
-                  await fastLogout(initialUser.id);
-                  return;
-                }
-                if (data?.needsSetup) {
-                  clearOfflinePinVerifiers(initialUser.id);
-                  try {
-                    sessionStorage.removeItem(unlockStorageKey);
-                  } catch {}
-                  setPin("");
-                  setStatus("setup");
-                  return;
-                }
-                if (res.status === 401) {
-                  clearOfflinePinVerifiers(initialUser.id);
-                  try {
-                    sessionStorage.removeItem(unlockStorageKey);
-                  } catch {}
-                  setPin("");
-                  setError(data?.error || "Passcode changed — please enter your updated 4-digit passcode");
-                  setStatus("locked");
-                }
-              })
-              .catch(() => {});
-          }
-          return;
-        }
-
         if (typeof navigator !== "undefined" && !navigator.onLine) {
+          const offlineResult = await verifyOfflinePin(initialUser.id, candidate);
+          if (offlineResult === "matched") { markUnlocked(); return; }
           setPin("");
           setError(
             offlineResult === "invalid"
@@ -159,11 +98,7 @@ export function PasscodeGate({ initialUser, hasPasscode }: PasscodeGateProps) {
         });
         if (res.status === 503) {
           setPin("");
-          setError(
-            offlineResult === "invalid"
-              ? "Incorrect 4-digit passcode"
-              : "Connect online once on this device to enable offline PIN unlock."
-          );
+          setError("PIN service unavailable. Try again shortly.");
           return;
         }
         const data = await res.json().catch(() => ({}));

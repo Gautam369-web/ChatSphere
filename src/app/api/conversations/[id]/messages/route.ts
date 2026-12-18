@@ -360,6 +360,8 @@ export async function DELETE(req: Request, context: { params: Promise<{ id: stri
     }
 
     const result = await prisma.$transaction(async (tx) => {
+      await tx.chatDrop.deleteMany({ where: { conversationId } });
+      await tx.poll.deleteMany({ where: { conversationId } });
       await tx.pinnedMessage.deleteMany({ where: { conversationId } });
       await tx.message.updateMany({
         where: { conversationId, replyToId: { not: null } },

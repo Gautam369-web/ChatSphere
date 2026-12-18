@@ -16,15 +16,17 @@ import {
 import { MessageSquare, Users, Moon, Sun, LogOut, Zap, X } from "lucide-react";
 
 interface CommandPaletteProps {
+  hiddenIds:string[];
   isOpen: boolean;
   onClose: () => void;
   onOpenNewChat: () => void;
 }
 
-export function CommandPalette({ isOpen, onClose, onOpenNewChat }: CommandPaletteProps) {
+export function CommandPalette({ hiddenIds, isOpen, onClose, onOpenNewChat }: CommandPaletteProps) {
   const { data: session } = useSession();
   const { resolvedTheme, setTheme } = useTheme();
-  const { conversations, setActiveConversationId } = useChatStore();
+  const { conversations:all, setActiveConversationId } = useChatStore();
+  const conversations=useMemo(()=>all.filter(c=>!hiddenIds.includes(c.id)),[all,hiddenIds]);
 
   const layers = useMemo<GlassSearchLayer[]>(
     () => [

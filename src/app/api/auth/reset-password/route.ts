@@ -1,3 +1,4 @@
+import { tokenDigest } from "@/lib/authTokens";
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
@@ -14,28 +15,23 @@ export async function POST(req: Request) {
 
     const { token, password } = result.data;
 
-    const verificationToken = await prisma.verificationToken.findUnique({
-      where: { token },
+    const digest = tokenDigest("reset", token);
+    const record = await prisma.verificationToken.findUnique({ where: { token: digest } });
+    const invalid = NextResponse.json({ error: "Invalid or expired reset link" }, { status: 400 });
+    if (!record?.identifier.startsWith("reset:") || record.expires <= new Date()) return invalid;
+    const hashed = await bcrypt.hash(password, 10);
+    const changed = await prisma.$transaction(async (tx) => {
+      const claimed = await tx.verificationToken.deleteMany({
+        where: { token: digest, identifier: record.identifier, expires: { gt: new Date() } },
+      });
+      if (claimed.count !== 1) return false;
+      await tx.user.update({
+        where: { email: record.identifier.slice(6) },
+        data: { password: hashed },
+      });
+      return true;
     });
-
-    if (!verificationToken) {
-      return NextResponse.json({ error: "Invalid or expired reset token" }, { status: 400 });
-    }
-
-    if (new Date() > verificationToken.expires) {
-      await prisma.verificationToken.delete({ where: { token } });
-      return NextResponse.json({ error: "Token has expired. Please request a new one." }, { status: 400 });
-    }
-
-    const hashedPassword = await bcrypt.hash(password, 10);
-
-    await prisma.user.update({
-      where: { email: verificationToken.identifier },
-      data: { password: hashedPassword },
-    });
-
-    // Delete token after successful reset
-    await prisma.verificationToken.delete({ where: { token } });
+    if (!changed) return invalid;
 
     return NextResponse.json({ message: "Password updated successfully! You can now log in." });
   } catch (error: any) {

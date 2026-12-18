@@ -5,17 +5,25 @@ import {
   buildMobileAuthIdentifier,
   buildMobileDeepLink,
   generateMobileAuthCode,
+  isValidMobileAuthCode,
+  mobileToken,
   MOBILE_AUTH_IDENTIFIER_PREFIX,
 } from "@/lib/mobileAuth";
 import { MobileAuthReturnClient } from "./MobileAuthReturnClient";
 
 export const dynamic = "force-dynamic";
 
-export default async function MobileAuthCompletePage() {
+export default async function MobileAuthCompletePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ challenge?: string }>;
+}) {
+  const { challenge } = await searchParams;
+  if (!isValidMobileAuthCode(challenge)) redirect("/login?error=MobileExpired");
   const { session, dbUser } = await getValidatedSessionUser();
 
-  if (!session?.user || !dbUser) {
-    redirect("/mobile-auth/start");
+  if (!session?.user || !dbUser || !session.googleLoginAt || Date.now() - session.googleLoginAt > 120000) {
+    redirect("/login?error=MobileExpired");
   }
 
   const code = generateMobileAuthCode();
@@ -33,7 +41,7 @@ export default async function MobileAuthCompletePage() {
     prisma.verificationToken.create({
       data: {
         identifier: buildMobileAuthIdentifier(dbUser.id),
-        token: code,
+        token: mobileToken(code, challenge),
         expires: new Date(now.getTime() + 2 * 60 * 1000),
       },
     }),
