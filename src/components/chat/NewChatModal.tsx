@@ -165,7 +165,7 @@ export function NewChatModal({
         if (!open) onClose();
       }}
     >
-      <AdaptiveGlassDialogContent className="!p-0 max-h-[88dvh] flex flex-col !overflow-hidden">
+      <AdaptiveGlassDialogContent className="!p-0 !gap-0 !h-[min(33rem,84dvh)] max-h-[88dvh] flex flex-col !overflow-hidden">
         {/* Modal Header */}
         <div className="px-3 py-3 sm:p-4 border-b border-black/[0.08] dark:border-white/10 bg-[#FAFAFB]/92 dark:bg-[#171024]/92 flex items-center justify-between gap-1.5 sm:gap-2 shrink-0">
           <div className="min-w-0 flex-1">
@@ -197,7 +197,7 @@ export function NewChatModal({
 
         {/* Tab 0: Direct ID Code Connect */}
         {tab === "code" && (
-          <form key="tab-code" onSubmit={handleConnectCode} className="p-5 sm:p-6 flex flex-col items-center text-center gap-4 overflow-y-auto cs-section-enter">
+          <form key="tab-code" onSubmit={handleConnectCode} className="flex-1 min-h-0 p-5 sm:p-6 flex flex-col items-center justify-center text-center gap-3.5 overflow-y-auto cs-section-enter">
             <div className="w-12 h-12 rounded-2xl bg-[#9102E0]/15 text-[#BC25FA] flex items-center justify-center">
               <KeyRound className="w-6 h-6" />
             </div>
@@ -257,7 +257,7 @@ export function NewChatModal({
 
         {/* Incognito / Instant Chat Tab (Same Room ID mode as login page) */}
         {tab === "incognito" && (
-          <div key="tab-incognito" className="flex-1 p-5 sm:p-6 flex flex-col items-center justify-center text-center gap-5 overflow-y-auto cs-section-enter">
+          <div key="tab-incognito" className="flex-1 min-h-0 p-5 sm:p-6 flex flex-col items-center justify-center text-center gap-5 overflow-y-auto cs-section-enter">
             <div className="w-14 h-14 rounded-2xl bg-[#9102E0]/15 border border-[#BC25FA]/35 flex items-center justify-center shadow-lg shadow-[#9102E0]/15">
               <EyeOff className="w-7 h-7 text-[#7C02C0] dark:text-[#BC25FA]" aria-hidden="true" />
             </div>
@@ -308,7 +308,7 @@ export function NewChatModal({
 
         {/* Tab 1: Direct Message */}
         {tab === "direct" && (
-          <div key="tab-direct" className="flex-1 flex flex-col p-4 overflow-hidden cs-section-enter">
+          <div key="tab-direct" className="flex-1 min-h-0 flex flex-col p-4 overflow-hidden cs-section-enter">
             <div className="relative mb-3">
               <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
@@ -320,7 +320,7 @@ export function NewChatModal({
               />
             </div>
 
-            <div className="flex-1 overflow-y-auto space-y-1 pr-1">
+            <div className="flex-1 min-h-0 overflow-y-auto space-y-1 pr-1">
               {isLoading ? (
                 <UserSearchSkeleton count={4} />
               ) : users.length === 0 ? (
@@ -361,7 +361,7 @@ export function NewChatModal({
 
         {/* Tab 2: Group Creation */}
         {tab === "group" && (
-          <form key="tab-group" onSubmit={handleGroupSubmit} className="flex-1 flex flex-col p-4 overflow-y-auto cs-section-enter">
+          <form key="tab-group" onSubmit={handleGroupSubmit} className="flex-1 min-h-0 flex flex-col p-4 overflow-hidden cs-section-enter">
             <div className="space-y-3 mb-4">
               <div>
                 <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 uppercase mb-1">
@@ -412,7 +412,7 @@ export function NewChatModal({
               Add Members ({selectedMemberIds.length} selected)
             </label>
 
-            <div className="flex-1 overflow-y-auto space-y-1 mb-4 pr-1">
+            <div className="flex-1 min-h-0 overflow-y-auto space-y-1 mb-3 pr-1">
               {users.map((u) => {
                 const isSelected = selectedMemberIds.includes(u.id);
                 return (
@@ -454,7 +454,7 @@ export function NewChatModal({
               size="lg"
               material="tinted"
               disabled={!groupName.trim()}
-              className="w-full bg-[#9102E0] hover:bg-[#7C02C0] text-[#FAFAFB]"
+              className="w-full shrink-0 bg-[#9102E0] hover:bg-[#7C02C0] text-[#FAFAFB]"
             >
               Create Group
             </AdaptiveGlassButton>

@@ -89,7 +89,7 @@ export function ChatLists({
         if (!v) close();
       }}
     >
-      <AdaptiveGlassDialogContent className="max-h-[82dvh] overflow-y-auto">
+      <AdaptiveGlassDialogContent className="!h-[min(34rem,82dvh)] max-h-[82dvh] flex flex-col !overflow-hidden">
         <AdaptiveGlassDialogIcon className="bg-[#9102E0]/12 text-[#9102E0] dark:text-[#BC25FA]">
           <ListChecks className="w-5 h-5" />
         </AdaptiveGlassDialogIcon>
@@ -102,7 +102,7 @@ export function ChatLists({
             : "Save broadcasts and group folders on this device."}
         </AdaptiveGlassDialogDescription>
 
-        <div className="mt-3 space-y-3 text-sm text-left">
+        <div className="mt-3 flex-1 min-h-0 overflow-y-auto pr-0.5 space-y-3 text-sm text-left">
           {review ? (
             <>
               <SurfaceCard variant="flat" className="rounded-2xl p-3.5 whitespace-pre-wrap break-words">
@@ -286,11 +286,15 @@ export function ChatLists({
               )}
             </>
           )}
-          {notice && (
-            <p role="status" className="text-xs font-medium text-[#7C02C0] dark:text-[#BC25FA]">
-              {notice}
-            </p>
-          )}
+          <p
+            role={notice ? "status" : undefined}
+            aria-live="polite"
+            className={`min-h-[18px] text-xs font-medium text-[#7C02C0] dark:text-[#BC25FA] ${
+              notice ? "" : "invisible select-none"
+            }`}
+          >
+            {notice || "\u00A0"}
+          </p>
         </div>
 
         <AdaptiveGlassDialogFooter>

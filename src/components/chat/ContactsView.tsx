@@ -140,7 +140,7 @@ export function ContactsView({ onStartChat }: ContactsViewProps) {
   });
 
   return (
-    <div className="flex-1 h-full overflow-y-auto overflow-x-hidden bg-transparent p-4 md:p-10 max-w-4xl mx-auto pb-[calc(7.5rem+env(safe-area-inset-bottom))] md:pb-10 transition-colors duration-200">
+    <div className="flex-1 h-full overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable] bg-transparent p-4 md:p-10 max-w-4xl mx-auto pb-[calc(7.5rem+env(safe-area-inset-bottom))] md:pb-10 transition-colors duration-200">
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
         <div>

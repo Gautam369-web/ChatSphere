@@ -1021,6 +1021,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
             ]}
           />
 
+          <div className="min-h-[268px] flex flex-col">
           {entryTab === "join" ? (
             <form onSubmit={(e) => handleJoinRoom(e, false)} className="space-y-4">
               <div>
@@ -1132,6 +1133,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
               </AdaptiveGlassButton>
             </form>
           )}
+          </div>
 
           {!session?.user && (
             <div className="pt-3 border-t border-black/[0.07] dark:border-white/[0.08] text-center">

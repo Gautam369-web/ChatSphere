@@ -742,7 +742,7 @@ export function SettingsView({ fallbackUser, privateChats }: { fallbackUser?: Us
 
   return (
     <div
-      className="flex-1 h-full overflow-y-auto overflow-x-hidden p-4 md:p-8 max-w-3xl mx-auto space-y-5 pb-36 md:pb-14"
+      className="flex-1 h-full overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable] p-4 md:p-8 max-w-3xl mx-auto space-y-5 pb-36 md:pb-14"
       style={{ paddingBottom: "calc(8.5rem + env(safe-area-inset-bottom))" }}
     >
       {/* Header */}
