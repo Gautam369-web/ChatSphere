@@ -396,7 +396,7 @@ export function ConversationList({
 
   const renderLastMessagePreview = (conv: ConversationItem) => {
     const draft = drafts[currentUserId + ":" + conv.id]?.trim();
-    if (draft) return <span className="truncate"><strong className="text-emerald-700 dark:text-emerald-300">Draft</strong> · {draft}</span>;
+    if (draft) return <span className="truncate"><strong className="text-[#7C02C0] dark:text-[#BC25FA]">Draft</strong> · {draft}</span>;
     const isRecordingAudio = recordingUsers[conv.id] && recordingUsers[conv.id].size > 0;
     if (isRecordingAudio) {
       const recorders = Array.from(recordingUsers[conv.id]).join(", ");

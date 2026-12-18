@@ -7,6 +7,12 @@ import { MessageBubble } from "./MessageBubble";
 import { TypingIndicatorBubble } from "./TypingIndicatorBubble";
 import { ArrowDown, ChevronUp, Loader2, MessageSquare } from "lucide-react";
 import { MessageListSkeleton } from "@/components/ui/Skeleton";
+import {
+  ChatWallpaperId,
+  getWallpaperPreset,
+  readChatWallpaper,
+  WALLPAPER_EVENT,
+} from "@/lib/chatWallpaper";
 
 interface MessageListProps {
   conversationId?: string;
@@ -56,6 +62,31 @@ export function MessageList({
   const bottomRef = useRef<HTMLDivElement>(null);
   const [showScrollBottom, setShowScrollBottom] = useState(false);
   const [unseenCount, setUnseenCount] = useState(0);
+  const [wallpaperId, setWallpaperId] = useState<ChatWallpaperId>(() =>
+    readChatWallpaper(currentUser?.id, conversationId)
+  );
+
+  useEffect(() => {
+    setWallpaperId(readChatWallpaper(currentUser?.id, conversationId));
+    const onWallpaperChange = (e: Event) => {
+      const detail = (e as CustomEvent<{
+        userId?: string;
+        conversationId?: string;
+        wallpaperId?: ChatWallpaperId;
+      }>).detail;
+      if (
+        detail?.conversationId === conversationId &&
+        (!detail.userId || detail.userId === currentUser?.id) &&
+        detail.wallpaperId
+      ) {
+        setWallpaperId(detail.wallpaperId);
+      }
+    };
+    window.addEventListener(WALLPAPER_EVENT, onWallpaperChange);
+    return () => window.removeEventListener(WALLPAPER_EVENT, onWallpaperChange);
+  }, [currentUser?.id, conversationId]);
+
+  const wallpaperClass = getWallpaperPreset(wallpaperId).className;
 
   const isNearBottomRef = useRef(true);
   const prevConvIdRef = useRef<string | undefined>(undefined);
@@ -182,7 +213,7 @@ export function MessageList({
   };
 
   return (
-    <div className="relative flex-1 min-h-0 overflow-hidden whatsapp-doodle-bg transition-colors duration-200">
+    <div className={`relative flex-1 min-h-0 overflow-hidden overscroll-y-contain ${wallpaperClass} transition-colors duration-200`}>
       <div
         ref={containerRef}
         onScroll={handleScroll}

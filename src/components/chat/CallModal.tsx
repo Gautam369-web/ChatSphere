@@ -1502,8 +1502,13 @@ export function CallModal({
   const toggleScreenShare = async () => {
     if (!pcRef.current || !localStreamRef.current) return;
 
-    if (isScreenSharing) {
+    if (isScreenSharingRef.current) {
       try {
+        localStreamRef.current.getVideoTracks().forEach((t) => {
+          t.onended = null;
+          t.stop();
+          localStreamRef.current?.removeTrack(t);
+        });
         const cameraStream = await navigator.mediaDevices.getUserMedia({
           video: buildCameraConstraints(facingMode, isHdModeRef.current),
         });
@@ -1512,15 +1517,15 @@ export function CallModal({
         if (sender && camTrack) {
           await sender.replaceTrack(camTrack);
         }
-        localStreamRef.current.getVideoTracks().forEach((t) => {
-          t.stop();
-          localStreamRef.current?.removeTrack(t);
-        });
         if (camTrack) localStreamRef.current.addTrack(camTrack);
         setLocalStream(new MediaStream(localStreamRef.current.getTracks()));
+        isScreenSharingRef.current = false;
         setIsScreenSharing(false);
         await applyVideoSenderQuality(pcRef.current, isHdModeRef.current, false);
-      } catch {}
+      } catch {
+        isScreenSharingRef.current = false;
+        setIsScreenSharing(false);
+      }
     } else {
       try {
         const screenStream = await navigator.mediaDevices.getDisplayMedia({
@@ -1531,19 +1536,32 @@ export function CallModal({
           },
         });
         const screenTrack = screenStream.getVideoTracks()[0];
+        if (!screenTrack) return;
         const sender = findVideoSender(pcRef.current);
-        if (sender && screenTrack) {
+        if (sender) {
           await sender.replaceTrack(screenTrack);
+        } else {
+          pcRef.current.addTrack(screenTrack, screenStream);
+          preferHighQualityVideoCodec(pcRef.current);
         }
 
+        // Stop previous camera video tracks so the hardware camera LED turns off while sharing
+        localStreamRef.current.getVideoTracks().forEach((t) => {
+          t.onended = null;
+          t.stop();
+        });
+
         screenTrack.onended = () => {
-          void toggleScreenShare();
+          if (isScreenSharingRef.current) {
+            void toggleScreenShare();
+          }
         };
 
         const audioTracks = localStreamRef.current?.getAudioTracks() || [];
         const combined = new MediaStream([...audioTracks, screenTrack]);
         localStreamRef.current = combined;
         setLocalStream(combined);
+        isScreenSharingRef.current = true;
         setIsScreenSharing(true);
         await applyVideoSenderQuality(pcRef.current, isHdModeRef.current, true);
       } catch (e) {

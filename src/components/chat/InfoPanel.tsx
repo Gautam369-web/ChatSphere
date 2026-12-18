@@ -1,11 +1,22 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useSession } from "next-auth/react";
 import { ConversationItem, MessageItem } from "@/types";
 import { useChatStore } from "@/store/useChatStore";
-import { formatLastSeen } from "@/lib/utils";
+import {
+  extractSharedLinks,
+  formatLastSeen,
+  isMutedUntilActive,
+} from "@/lib/utils";
+import { formatFileSize } from "@/lib/fileSharing";
 import { getVisibleUserPresence } from "@/lib/privacy";
+import {
+  CHAT_WALLPAPERS,
+  ChatWallpaperId,
+  readChatWallpaper,
+  saveChatWallpaper,
+} from "@/lib/chatWallpaper";
 import { MediaLightbox } from "./MediaLightbox";
 import {
   AdaptiveGlassButton,
@@ -34,6 +45,13 @@ import {
   Mail,
   Hash,
   AtSign,
+  FileText,
+  Link2,
+  ExternalLink,
+  Play,
+  Palette,
+  Volume2,
+  Download,
 } from "lucide-react";
 
 interface InfoPanelProps {
@@ -64,15 +82,59 @@ export function InfoPanel({
     removeConversation,
     setActiveConversationId,
     setInfoPanelOpen,
+    updateMyMemberPrefs,
   } = useChatStore();
 
   const [activeTab, setActiveTab] = useState<"members" | "media" | "pinned">("members");
-  const [isMuted, setIsMuted] = useState(false);
+  const [sharedFilter, setSharedFilter] = useState<"media" | "docs" | "links">("media");
+  const [isUpdatingMute, setIsUpdatingMute] = useState(false);
+  const [wallpaperId, setWallpaperId] = useState<ChatWallpaperId>(() =>
+    readChatWallpaper(currentUserId, conversation.id)
+  );
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [showBlockModal, setShowBlockModal] = useState(false);
   const [isUpdatingBlock, setIsUpdatingBlock] = useState(false);
   const [lightboxMedia, setLightboxMedia] = useState<MessageItem | null>(null);
+
+  useEffect(() => {
+    setWallpaperId(readChatWallpaper(currentUserId, conversation.id));
+  }, [currentUserId, conversation.id]);
+
+  const myMember = conversation.members.find((m) => m.userId === currentUserId);
+  const isMuted = isMutedUntilActive(myMember?.mutedUntil);
+
+  const handleToggleMute = async () => {
+    if (!currentUserId || isUpdatingMute) return;
+    const nextMutedUntil = isMuted ? null : new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString();
+    const prevMutedUntil = myMember?.mutedUntil ?? null;
+    updateMyMemberPrefs(conversation.id, currentUserId, { mutedUntil: nextMutedUntil });
+    setIsUpdatingMute(true);
+    try {
+      const res = await fetch(`/api/conversations/${conversation.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mutedUntil: nextMutedUntil }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.member) {
+          updateMyMemberPrefs(conversation.id, currentUserId, { mutedUntil: data.member.mutedUntil });
+        }
+      } else {
+        updateMyMemberPrefs(conversation.id, currentUserId, { mutedUntil: prevMutedUntil });
+      }
+    } catch {
+      updateMyMemberPrefs(conversation.id, currentUserId, { mutedUntil: prevMutedUntil });
+    } finally {
+      setIsUpdatingMute(false);
+    }
+  };
+
+  const handleSelectWallpaper = (nextId: ChatWallpaperId) => {
+    setWallpaperId(nextId);
+    saveChatWallpaper(currentUserId, conversation.id, nextId);
+  };
 
   const handleConfirmDelete = async () => {
     try {
@@ -145,8 +207,17 @@ export function InfoPanel({
     ? conversation.avatar || `https://api.dicebear.com/7.x/identicon/svg?seed=${conversation.id}`
     : otherUser?.image || `https://api.dicebear.com/7.x/initials/svg?seed=${otherUser?.name || "U"}`;
 
-  // Filter media items
-  const mediaMessages = messages.filter((m) => m.type === "IMAGE" || m.type === "VIDEO");
+  // Filter shared media, docs, and extracted safe http(s) links
+  const mediaMessages = useMemo(
+    () => messages.filter((m) => !m.deletedAt && (m.type === "IMAGE" || m.type === "VIDEO") && m.mediaUrl),
+    [messages]
+  );
+  const docMessages = useMemo(
+    () => messages.filter((m) => !m.deletedAt && (m.type === "FILE" || m.type === "AUDIO" || m.type === "VOICE") && m.mediaUrl),
+    [messages]
+  );
+  const sharedLinks = useMemo(() => extractSharedLinks(messages), [messages]);
+  const totalSharedCount = mediaMessages.length + docMessages.length + sharedLinks.length;
   const pinnedMessages = conversation.pinnedMessages || [];
 
   return (
@@ -238,7 +309,8 @@ export function InfoPanel({
           <AdaptiveGlassButton
             size="md"
             material="tinted"
-            onClick={() => setIsMuted(!isMuted)}
+            disabled={isUpdatingMute}
+            onClick={() => void handleToggleMute()}
             className={
               isMuted
                 ? "bg-[#F1DFFD] dark:bg-[#430281]/60 text-[#430281] dark:text-[#BC25FA] border border-[#9102E0]/35"
@@ -283,6 +355,42 @@ export function InfoPanel({
           )}
         </div>
 
+        {/* Per-Chat Wallpaper Picker */}
+        <div className="rounded-2xl bg-[#F5F6F9] dark:bg-[#171024] border border-[#E3E5EB] dark:border-white/[0.08] p-3 space-y-2.5">
+          <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <Palette className="w-3.5 h-3.5 text-[#9102E0] dark:text-[#BC25FA]" />
+            <span>Chat Wallpaper</span>
+          </div>
+          <div className="grid grid-cols-6 gap-2">
+            {CHAT_WALLPAPERS.map((wp) => {
+              const active = wp.id === wallpaperId;
+              return (
+                <button
+                  key={wp.id}
+                  type="button"
+                  onClick={() => handleSelectWallpaper(wp.id)}
+                  title={wp.label}
+                  aria-label={`Set ${wp.label} wallpaper`}
+                  aria-pressed={active}
+                  className="flex flex-col items-center gap-1 cursor-pointer group"
+                >
+                  <span
+                    style={{ background: wp.swatch }}
+                    className={`size-8 rounded-full block transition-transform group-hover:scale-105 ${
+                      active
+                        ? "ring-2 ring-[#9102E0] dark:ring-[#BC25FA] ring-offset-2 ring-offset-[#F5F6F9] dark:ring-offset-[#171024]"
+                        : "ring-1 ring-black/15 dark:ring-white/20"
+                    }`}
+                  />
+                  <span className="text-[9px] font-medium text-slate-600 dark:text-slate-400 truncate max-w-full">
+                    {wp.label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         {/* Navigation Tabs */}
         <AdaptiveGlassTabs
           size="sm"
@@ -292,7 +400,7 @@ export function InfoPanel({
           onValueChange={(value) => setActiveTab(value as "members" | "media" | "pinned")}
           options={[
             { value: "members", label: conversation.isGroup ? "Members" : "About" },
-            { value: "media", label: `Media (${mediaMessages.length})` },
+            { value: "media", label: `Media (${totalSharedCount})` },
             { value: "pinned", label: `Pinned (${pinnedMessages.length})` },
           ]}
         />
@@ -353,31 +461,131 @@ export function InfoPanel({
           </div>
         )}
 
-        {/* Tab 2: Shared Media */}
+        {/* Tab 2: Shared Media, Docs & Links */}
         {activeTab === "media" && (
-          <div>
-            {mediaMessages.length === 0 ? (
-              <p className="text-xs text-slate-500 text-center py-6">No shared media yet</p>
-            ) : (
-              <>
-                <div className="grid grid-cols-3 gap-2">
-                  {mediaMessages.map((m) => (
-                    <div
-                      key={m.id}
-                      className="aspect-square rounded-xl overflow-hidden bg-slate-800 ring-1 ring-white/10 cursor-pointer hover:opacity-85 transition-opacity"
-                      onClick={() => setLightboxMedia(m)}
+          <div className="space-y-3">
+            <AdaptiveGlassTabs
+              size="sm"
+              fullWidth
+              aria-label="Shared items filter"
+              value={sharedFilter}
+              onValueChange={(v) => setSharedFilter(v as "media" | "docs" | "links")}
+              options={[
+                { value: "media", label: `Media (${mediaMessages.length})` },
+                { value: "docs", label: `Docs (${docMessages.length})` },
+                { value: "links", label: `Links (${sharedLinks.length})` },
+              ]}
+            />
+
+            {sharedFilter === "media" && (
+              mediaMessages.length === 0 ? (
+                <p className="text-xs text-slate-500 text-center py-6">No shared photos or videos yet</p>
+              ) : (
+                <>
+                  <div className="grid grid-cols-3 gap-2">
+                    {mediaMessages.map((m) => (
+                      <div
+                        key={m.id}
+                        className="relative aspect-square rounded-xl overflow-hidden bg-slate-800 ring-1 ring-white/10 cursor-pointer hover:opacity-85 transition-opacity"
+                        onClick={() => {
+                          if (m.type === "IMAGE") setLightboxMedia(m);
+                          else if (m.mediaUrl) window.open(m.mediaUrl, "_blank", "noopener,noreferrer");
+                        }}
+                      >
+                        {m.type === "VIDEO" ? (
+                          <>
+                            <video
+                              src={m.mediaUrl || ""}
+                              preload="metadata"
+                              muted
+                              playsInline
+                              className="w-full h-full object-cover"
+                            />
+                            <span className="absolute inset-0 bg-black/30 flex items-center justify-center">
+                              <span className="size-7 rounded-full bg-black/60 text-white flex items-center justify-center">
+                                <Play className="w-3.5 h-3.5 ml-0.5 fill-white" />
+                              </span>
+                            </span>
+                          </>
+                        ) : (
+                          <img src={m.mediaUrl || ""} alt={m.fileName || "media"} className="w-full h-full object-cover" />
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                  <MediaLightbox
+                    src={lightboxMedia?.mediaUrl || null}
+                    fileName={lightboxMedia?.fileName}
+                    fileSize={lightboxMedia?.fileSize}
+                    onClose={() => setLightboxMedia(null)}
+                  />
+                </>
+              )
+            )}
+
+            {sharedFilter === "docs" && (
+              docMessages.length === 0 ? (
+                <p className="text-xs text-slate-500 text-center py-6">No shared files or audio yet</p>
+              ) : (
+                <div className="space-y-2">
+                  {docMessages.map((m) => {
+                    const isAudio = m.type === "AUDIO" || m.type === "VOICE";
+                    const label = m.fileName || (m.type === "VOICE" ? "Voice note" : "Document");
+                    const safeHref =
+                      m.mediaUrl && (/^https?:\/\//i.test(m.mediaUrl) || m.mediaUrl.startsWith("data:"))
+                        ? m.mediaUrl
+                        : undefined;
+                    return (
+                      <a
+                        key={m.id}
+                        href={safeHref}
+                        download={label}
+                        target={safeHref?.startsWith("http") ? "_blank" : undefined}
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-2.5 p-2.5 rounded-xl bg-[#F5F6F9] dark:bg-[#171024] border border-[#E3E5EB] dark:border-white/[0.08] hover:border-[#9102E0]/40 transition text-xs"
+                      >
+                        <span className="size-8 rounded-lg bg-[#9102E0]/12 text-[#9102E0] dark:text-[#BC25FA] flex items-center justify-center shrink-0">
+                          {isAudio ? <Volume2 className="w-4 h-4" /> : <FileText className="w-4 h-4" />}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="font-semibold text-slate-900 dark:text-white truncate">{label}</p>
+                          <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                            {m.fileSize ? formatFileSize(m.fileSize) : m.type}
+                          </p>
+                        </div>
+                        <Download className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                      </a>
+                    );
+                  })}
+                </div>
+              )
+            )}
+
+            {sharedFilter === "links" && (
+              sharedLinks.length === 0 ? (
+                <p className="text-xs text-slate-500 text-center py-6">No shared links yet</p>
+              ) : (
+                <div className="space-y-2">
+                  {sharedLinks.map((link) => (
+                    <a
+                      key={`${link.messageId}:${link.url}`}
+                      href={link.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center gap-2.5 p-2.5 rounded-xl bg-[#F5F6F9] dark:bg-[#171024] border border-[#E3E5EB] dark:border-white/[0.08] hover:border-[#9102E0]/40 transition text-xs"
                     >
-                      <img src={m.mediaUrl || ""} alt={m.fileName || "media"} className="w-full h-full object-cover" />
-                    </div>
+                      <span className="size-8 rounded-lg bg-[#9102E0]/12 text-[#9102E0] dark:text-[#BC25FA] flex items-center justify-center shrink-0">
+                        <Link2 className="w-4 h-4" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="font-semibold text-slate-900 dark:text-white truncate">{link.host}</p>
+                        <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">{link.url}</p>
+                      </div>
+                      <ExternalLink className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    </a>
                   ))}
                 </div>
-                <MediaLightbox
-                  src={lightboxMedia?.mediaUrl || null}
-                  fileName={lightboxMedia?.fileName}
-                  fileSize={lightboxMedia?.fileSize}
-                  onClose={() => setLightboxMedia(null)}
-                />
-              </>
+              )
             )}
           </div>
         )}

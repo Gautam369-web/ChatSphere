@@ -1,7 +1,7 @@
 import { generateVAPIDKeys, sendNotification, setVapidDetails } from "web-push";
 import { prisma } from "@/lib/prisma";
 import { formatPushPreview, isMutedUntilActive } from "@/lib/utils";
-import { signPushAckToken, signPushReadToken, signPushCallToken } from "@/lib/pushAck";
+import { signPushAckToken, signPushReadToken, signPushReplyToken, signPushCallToken } from "@/lib/pushAck";
 import { extractFcmToken, isFcmEndpoint, sendFcmDataMessage } from "@/lib/fcm";
 
 export {
@@ -9,6 +9,8 @@ export {
   verifyPushAckToken,
   signPushReadToken,
   verifyPushReadToken,
+  signPushReplyToken,
+  verifyPushReplyToken,
   signPushCallToken,
   verifyPushCallToken,
 } from "@/lib/pushAck";
@@ -239,6 +241,7 @@ export async function sendPushToConversationRecipients(params: {
           recipientId: bucket.recipientId,
           ackToken: signPushAckToken(params.messageId, bucket.recipientId, vapid.privateKey),
           readToken: signPushReadToken(params.conversationId, bucket.recipientId, vapid.privateKey),
+          replyToken: signPushReplyToken(params.conversationId, bucket.recipientId, vapid.privateKey),
         },
         vapid
       )

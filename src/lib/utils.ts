@@ -1082,3 +1082,51 @@ export async function fetchWithTimeout(
     }
   }
 }
+
+export interface SharedLinkItem {
+  url: string;
+  host: string;
+  messageId: string;
+  createdAt: string;
+}
+
+/** Extracts unique safe http/https URLs from non-deleted messages for InfoPanel Links view. */
+export function extractSharedLinks(
+  messages: ReadonlyArray<{
+    id?: string;
+    content?: string | null;
+    deletedAt?: string | Date | null;
+    createdAt?: string | Date;
+    type?: string;
+  }>
+): SharedLinkItem[] {
+  const seen = new Set<string>();
+  const links: SharedLinkItem[] = [];
+  const urlPattern = /https?:\/\/[^\s<>"'`]+/gi;
+
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const msg = messages[i];
+    if (msg.deletedAt || msg.type === "CALL" || !msg.content) continue;
+    const matches = msg.content.match(urlPattern);
+    if (!matches) continue;
+    for (const raw of matches) {
+      const trimmed = raw.replace(/[.,;:!?)\]]+$/, "");
+      try {
+        const parsed = new URL(trimmed);
+        if (parsed.protocol !== "https:" && parsed.protocol !== "http:") continue;
+        const normalized = parsed.href;
+        if (seen.has(normalized)) continue;
+        seen.add(normalized);
+        links.push({
+          url: normalized,
+          host: parsed.hostname.replace(/^www\./i, ""),
+          messageId: msg.id || `${i}-${links.length}`,
+          createdAt: msg.createdAt ? new Date(msg.createdAt).toISOString() : "",
+        });
+      } catch {
+        // Ignore malformed URLs
+      }
+    }
+  }
+  return links;
+}

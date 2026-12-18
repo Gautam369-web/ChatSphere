@@ -16,6 +16,7 @@ import android.os.Build;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.app.Person;
+import androidx.core.app.RemoteInput;
 import androidx.core.content.ContextCompat;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
@@ -34,9 +35,12 @@ final class ChatSphereNotificationHelper {
     static final String ACTION_FCM_CALL = "app.chatsphere.mobile.FCM_CALL";
     static final String ACTION_FCM_CALL_ENDED = "app.chatsphere.mobile.FCM_CALL_ENDED";
     static final String ACTION_MARK_READ = "app.chatsphere.mobile.ACTION_MARK_READ";
+    static final String ACTION_REPLY_MESSAGE = "app.chatsphere.mobile.ACTION_REPLY_MESSAGE";
     static final String ACTION_DECLINE_CALL = "app.chatsphere.mobile.ACTION_DECLINE_CALL";
     static final String EXTRA_RECIPIENT_ID = "recipientId";
     static final String EXTRA_READ_TOKEN = "readToken";
+    static final String EXTRA_REPLY_TOKEN = "replyToken";
+    static final String KEY_TEXT_REPLY = "key_text_reply";
     static final String EXTRA_BASE_ORIGIN = "baseOrigin";
     static final String EXTRA_CALL_ID = "callId";
     static final String EXTRA_CALLER_ID = "callerId";
@@ -188,6 +192,7 @@ final class ChatSphereNotificationHelper {
         String messageId,
         String recipientId,
         String readToken,
+        String replyToken,
         String baseOrigin
     ) {
         if (!hasPermission(context)) return false;
@@ -306,6 +311,43 @@ final class ChatSphereNotificationHelper {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
             );
             builder.addAction(0, "Mark as read", readPending);
+
+            if (
+                recipientId != null &&
+                !recipientId.isEmpty() &&
+                replyToken != null &&
+                !replyToken.isEmpty()
+            ) {
+                RemoteInput remoteInput = new RemoteInput.Builder(KEY_TEXT_REPLY)
+                    .setLabel("Reply")
+                    .build();
+                Intent replyIntent = new Intent(context, NotificationActionReceiver.class);
+                replyIntent.setAction(ACTION_REPLY_MESSAGE);
+                replyIntent.putExtra(EXTRA_CONVERSATION_ID, cleanConvId);
+                replyIntent.putExtra(EXTRA_RECIPIENT_ID, recipientId);
+                replyIntent.putExtra(EXTRA_REPLY_TOKEN, replyToken);
+                replyIntent.putExtra(EXTRA_BASE_ORIGIN, safeOrigin);
+
+                int replyFlags = PendingIntent.FLAG_UPDATE_CURRENT;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    replyFlags |= PendingIntent.FLAG_MUTABLE;
+                }
+                PendingIntent replyPending = PendingIntent.getBroadcast(
+                    context,
+                    notifId ^ 0x76543210,
+                    replyIntent,
+                    replyFlags
+                );
+                NotificationCompat.Action replyAction = new NotificationCompat.Action.Builder(
+                    0,
+                    "Reply",
+                    replyPending
+                )
+                    .addRemoteInput(remoteInput)
+                    .setAllowGeneratedReplies(true)
+                    .build();
+                builder.addAction(replyAction);
+            }
         }
 
         manager.notify(notifId, builder.build());

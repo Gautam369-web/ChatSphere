@@ -190,6 +190,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
   const [showNotifPrompt, setShowNotifPrompt] = useState(false);
   const [selectedMessageIds, setSelectedMessageIds] = useState<Set<string>>(() => new Set());
   const [forwardModalMessages, setForwardModalMessages] = useState<MessageItem[] | null>(null);
+  const [isSharePicker, setIsSharePicker] = useState(false);
   const [forwardTargetIds, setForwardTargetIds] = useState<Set<string>>(() => new Set());
   const [forwardSearch, setForwardSearch] = useState("");
   const [isBrowserOnline, setIsBrowserOnline] = useState(true);
@@ -317,18 +318,78 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
       if (detail.callId && current.callId && detail.callId !== current.callId) return;
       window.dispatchEvent(new CustomEvent("chatsphere:call_ended", { detail }));
     };
+    const consumeSharePayload = (raw: unknown) => {
+      if (!raw || typeof raw !== "object") return;
+      const payload = raw as {
+        text?: string;
+        files?: Array<{ name?: string; mimeType?: string; size?: number; dataUrl?: string }>;
+      };
+      const items: MessageItem[] = [];
+      const sharedText = typeof payload.text === "string" ? payload.text.trim() : "";
+      const sharedFiles = Array.isArray(payload.files) ? payload.files : [];
+      const nowIso = new Date().toISOString();
+      if (sharedFiles.length > 0) {
+        sharedFiles.forEach((file, idx) => {
+          if (typeof file?.dataUrl !== "string" || !file.dataUrl.startsWith("data:")) return;
+          const mime = typeof file.mimeType === "string" ? file.mimeType : "";
+          const msgType: MessageItem["type"] = mime.startsWith("image/")
+            ? "IMAGE"
+            : mime.startsWith("video/")
+            ? "VIDEO"
+            : mime.startsWith("audio/")
+            ? "AUDIO"
+            : "FILE";
+          items.push({
+            id: `share-${Date.now()}-${idx}`,
+            conversationId: "",
+            senderId: currentUser?.id || "",
+            type: msgType,
+            content: idx === 0 && sharedText ? sharedText : `Sent ${file.name || "shared file"}`,
+            mediaUrl: file.dataUrl,
+            fileName: file.name || "shared_file",
+            fileSize: typeof file.size === "number" ? file.size : null,
+            createdAt: nowIso,
+          } as MessageItem);
+        });
+      } else if (sharedText) {
+        items.push({
+          id: `share-${Date.now()}`,
+          conversationId: "",
+          senderId: currentUser?.id || "",
+          type: "TEXT",
+          content: sharedText,
+          createdAt: nowIso,
+        } as MessageItem);
+      }
+      if (items.length > 0) {
+        setIsSharePicker(true);
+        setForwardTargetIds(new Set());
+        setForwardSearch("");
+        setForwardModalMessages(items);
+      }
+    };
+    const handleShareTarget = (e: Event) => {
+      consumeSharePayload((e as CustomEvent).detail);
+    };
     updatePrompt();
+    const pendingShare = (window as unknown as { __chatspherePendingShare?: unknown }).__chatspherePendingShare;
+    if (pendingShare) {
+      delete (window as unknown as { __chatspherePendingShare?: unknown }).__chatspherePendingShare;
+      consumeSharePayload(pendingShare);
+    }
     window.addEventListener("chatsphere:push_status", updatePrompt);
     window.addEventListener("chatsphere:open_conversation", handleOpenConversation);
     window.addEventListener("chatsphere:incoming_call_action", handleIncomingCallAction);
     window.addEventListener("chatsphere:native_call_ended", handleNativeCallEnded);
+    window.addEventListener("chatsphere:share_target", handleShareTarget);
     return () => {
       window.removeEventListener("chatsphere:push_status", updatePrompt);
       window.removeEventListener("chatsphere:open_conversation", handleOpenConversation);
       window.removeEventListener("chatsphere:incoming_call_action", handleIncomingCallAction);
       window.removeEventListener("chatsphere:native_call_ended", handleNativeCallEnded);
+      window.removeEventListener("chatsphere:share_target", handleShareTarget);
     };
-  }, [setActiveConversationId]);
+  }, [setActiveConversationId, currentUser?.id]);
 
   const isPopStateRef = React.useRef(false);
   const ignoreNextPopStateRef = React.useRef(false);
@@ -1870,6 +1931,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
   useEffect(() => {
     if (!forwardPresence.mounted) {
       lastForwardRef.current = null;
+      setIsSharePicker(false);
     }
   }, [forwardPresence.mounted]);
 
@@ -2402,10 +2464,12 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
             <div className="px-4 py-3.5 border-b border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between">
               <div>
                 <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                  Forward {displayedForwardMessages.length > 1 ? `${displayedForwardMessages.length} messages` : "message"}
+                  {isSharePicker
+                    ? `Share ${displayedForwardMessages.length > 1 ? `${displayedForwardMessages.length} items` : "to chat"}`
+                    : `Forward ${displayedForwardMessages.length > 1 ? `${displayedForwardMessages.length} messages` : "message"}`}
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Choose chats to forward to
+                  {isSharePicker ? "Choose chats to send to" : "Choose chats to forward to"}
                 </p>
               </div>
               <button
@@ -2506,7 +2570,9 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
                 onClick={() => {
                   const targets = Array.from(forwardTargetIds);
                   const msgs = displayedForwardMessages;
+                  const fromShare = isSharePicker;
                   setForwardModalMessages(null);
+                  setIsSharePicker(false);
                   setSelectedMessageIds(new Set());
                   for (const convId of targets) {
                     for (const msg of msgs) {
@@ -2518,15 +2584,19 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
                         fileSize: msg.fileSize,
                         voiceDuration: msg.voiceDuration,
                         voiceWaveform: msg.voiceWaveform,
-                        isForwarded: true,
+                        isForwarded: !fromShare,
                       });
                     }
+                  }
+                  if (fromShare && targets.length === 1) {
+                    setActiveConversationId(targets[0]);
+                    setCurrentTab("chats");
                   }
                 }}
                 className="px-4 py-2 rounded-full bg-[#9102E0] hover:bg-[#7C02C0] disabled:opacity-40 text-[#FAFAFB] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
               >
                 <Send className="w-3.5 h-3.5" />
-                <span>Forward ({forwardTargetIds.size})</span>
+                <span>{isSharePicker ? `Send (${forwardTargetIds.size})` : `Forward (${forwardTargetIds.size})`}</span>
               </button>
             </div>
           </SurfaceCard>

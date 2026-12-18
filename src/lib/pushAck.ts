@@ -52,6 +52,26 @@ export function verifyPushReadToken(
   return verifyScopedToken(`read:${conversationId}:${recipientId}`, token, secret);
 }
 
+/** Signs a per-recipient inline reply token so Android RemoteInput notifications can send text replies without cookies. */
+export function signPushReplyToken(
+  conversationId: string,
+  recipientId: string,
+  secret: string
+): string {
+  return signScopedToken(`reply:${conversationId}:${recipientId}`, secret);
+}
+
+/** Verifies a push inline reply token in constant time. */
+export function verifyPushReplyToken(
+  conversationId: string,
+  recipientId: string,
+  token: string,
+  secret: string
+): boolean {
+  if (!conversationId || !recipientId) return false;
+  return verifyScopedToken(`reply:${conversationId}:${recipientId}`, token, secret);
+}
+
 /** Signs a per-call token so notification Answer/Decline actions work cleanly when the app is closed. */
 export function signPushCallToken(
   callId: string,

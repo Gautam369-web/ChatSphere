@@ -34,6 +34,7 @@ public class ChatSphereMessagingService extends FirebaseMessagingService {
         String recipientId = data.get("recipientId");
         String ackToken = data.get("ackToken");
         String readToken = data.get("readToken");
+        String replyToken = data.get("replyToken");
         String baseOrigin = data.get("baseOrigin");
         if (baseOrigin == null || !baseOrigin.startsWith("https://")) {
             baseOrigin = ChatSphereNotificationHelper.getSavedOrigin(this);
@@ -120,6 +121,7 @@ public class ChatSphereMessagingService extends FirebaseMessagingService {
                 messageId,
                 recipientId,
                 readToken,
+                replyToken,
                 baseOrigin
             );
         }

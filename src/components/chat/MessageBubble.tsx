@@ -57,6 +57,15 @@ interface MessageBubbleProps {
   onForward?: (message: MessageItem) => void;
 }
 
+const VOICE_SPEEDS = [1, 1.5, 2] as const;
+let preferredVoiceSpeed: (typeof VOICE_SPEEDS)[number] = 1;
+const voiceSpeedListeners = new Set<(speed: (typeof VOICE_SPEEDS)[number]) => void>();
+
+function setGlobalVoiceSpeed(next: (typeof VOICE_SPEEDS)[number]) {
+  preferredVoiceSpeed = next;
+  voiceSpeedListeners.forEach((cb) => cb(next));
+}
+
 export const MessageBubble = React.memo(function MessageBubble({
   message,
   isMine,
@@ -78,6 +87,7 @@ export const MessageBubble = React.memo(function MessageBubble({
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
   const [audioProgress, setAudioProgress] = useState(0);
   const [audioCurrentTime, setAudioCurrentTime] = useState(0);
+  const [voiceSpeed, setVoiceSpeed] = useState<(typeof VOICE_SPEEDS)[number]>(preferredVoiceSpeed);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [showActions, setShowActions] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -236,6 +246,18 @@ export const MessageBubble = React.memo(function MessageBubble({
     [message.type, message.voiceWaveform]
   );
 
+  useEffect(() => {
+    if (message.type !== "VOICE") return;
+    const onSpeedChange = (next: (typeof VOICE_SPEEDS)[number]) => {
+      setVoiceSpeed(next);
+      if (audioRef.current) audioRef.current.playbackRate = next;
+    };
+    voiceSpeedListeners.add(onSpeedChange);
+    return () => {
+      voiceSpeedListeners.delete(onSpeedChange);
+    };
+  }, [message.type]);
+
   const toggleAudio = () => {
     const audio = audioRef.current;
     if (!audio || !message.mediaUrl) return;
@@ -244,6 +266,7 @@ export const MessageBubble = React.memo(function MessageBubble({
       audio.pause();
       setIsPlayingAudio(false);
     } else {
+      audio.playbackRate = voiceSpeed;
       audio
         .play()
         .then(() => setIsPlayingAudio(true))
@@ -252,6 +275,13 @@ export const MessageBubble = React.memo(function MessageBubble({
           setIsPlayingAudio(false);
         });
     }
+  };
+
+  const cycleVoiceSpeed = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    const idx = VOICE_SPEEDS.indexOf(voiceSpeed);
+    const next = VOICE_SPEEDS[(idx + 1) % VOICE_SPEEDS.length];
+    setGlobalVoiceSpeed(next);
   };
 
   const formatAudioSeconds = (sec: number) => {
@@ -654,6 +684,22 @@ export const MessageBubble = React.memo(function MessageBubble({
                       ? formatAudioSeconds(audioCurrentTime)
                       : formatAudioSeconds(message.voiceDuration || 0)}
                   </span>
+
+                  <button
+                    type="button"
+                    onClick={cycleVoiceSpeed}
+                    aria-label={`Voice playback speed ${voiceSpeed}x`}
+                    title="Change playback speed"
+                    className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums shrink-0 transition active:scale-95 cursor-pointer ${
+                      voiceSpeed > 1
+                        ? "bg-[#9102E0] text-[#FAFAFB]"
+                        : isMine
+                        ? "bg-[#430281]/15 text-[#430281] dark:bg-white/15 dark:text-white"
+                        : "bg-black/[0.07] text-slate-700 dark:bg-white/12 dark:text-slate-200"
+                    }`}
+                  >
+                    {voiceSpeed}x
+                  </button>
                 </div>
               )}
 

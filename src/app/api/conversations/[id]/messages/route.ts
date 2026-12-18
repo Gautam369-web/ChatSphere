@@ -8,7 +8,7 @@ import { resolveMessageStatus } from "@/lib/utils";
 import { capStatusForReadReceiptPrivacy } from "@/lib/privacy";
 import { findBlockBetween } from "@/lib/privacyServer";
 import { sanitizeMessageText } from "@/lib/sanitize";
-import { sendPushToConversationRecipients } from "@/lib/webpush";
+import { getVapidConfig, sendPushToConversationRecipients, verifyPushReplyToken } from "@/lib/webpush";
 
 const MESSAGE_SENDER_SELECT = {
   id: true,
@@ -142,13 +142,31 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
 }
 
 export async function POST(req: Request, context: { params: Promise<{ id: string }> }) {
+  const { id: conversationId } = await context.params;
   const session = await getServerSession(authOptions);
-  if (!session?.user?.id) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+  if (!body || typeof body !== "object") {
+    return NextResponse.json({ error: "Invalid message payload" }, { status: 400 });
   }
 
-  const { id: conversationId } = await context.params;
-  const userId = session.user.id;
+  let userId = session?.user?.id || null;
+  let viaPushReplyToken = false;
+
+  if (!userId) {
+    const recipientId = body.recipientId;
+    const replyToken = body.replyToken;
+    if (typeof recipientId === "string" && typeof replyToken === "string") {
+      const vapid = await getVapidConfig();
+      if (verifyPushReplyToken(conversationId, recipientId, replyToken, vapid.privateKey)) {
+        userId = recipientId;
+        viaPushReplyToken = true;
+      }
+    }
+  }
+
+  if (!userId) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
 
   try {
     const conversationMeta = await prisma.conversation.findUnique({
@@ -181,8 +199,11 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
       }
     }
 
-    const body = await req.json();
-    const result = sendMessageSchema.safeParse(body);
+    const result = sendMessageSchema.safeParse(
+      viaPushReplyToken
+        ? { content: body.content, type: "TEXT" }
+        : body
+    );
 
     if (!result.success) {
       return NextResponse.json({ error: "Invalid message payload", details: result.error.flatten() }, { status: 400 });
@@ -190,6 +211,10 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
 
     const { id: clientId, content, type, replyToId, mediaUrl, fileName, fileSize, voiceDuration, voiceWaveform, isForwarded } =
       result.data;
+
+    if (viaPushReplyToken && (!content || !content.trim())) {
+      return NextResponse.json({ error: "Reply text cannot be empty" }, { status: 400 });
+    }
 
     if (!content && !mediaUrl) {
       return NextResponse.json({ error: "Message must contain text or media" }, { status: 400 });

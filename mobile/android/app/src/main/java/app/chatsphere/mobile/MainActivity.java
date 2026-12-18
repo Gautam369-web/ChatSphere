@@ -22,6 +22,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.provider.MediaStore;
+import android.provider.OpenableColumns;
 import android.provider.Settings;
 import android.util.Base64;
 import android.view.ViewGroup;
@@ -49,13 +50,16 @@ import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebViewClient;
 import com.google.firebase.FirebaseApp;
 import com.google.firebase.messaging.FirebaseMessaging;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.ArrayList;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 public class MainActivity extends BridgeActivity {
@@ -68,6 +72,7 @@ public class MainActivity extends BridgeActivity {
     private final ExecutorService ioExecutor = Executors.newSingleThreadExecutor();
     private String pendingConversationId = null;
     private String pendingCallPayloadJson = null;
+    private volatile String pendingSharePayloadJson = null;
     private String pendingAuthCode = null;
     private ConnectivityManager.NetworkCallback networkCallback = null;
     private BroadcastReceiver fcmTokenReceiver = null;
@@ -435,6 +440,10 @@ public class MainActivity extends BridgeActivity {
                 pendingCallPayloadJson = callPayload.toString();
             } catch (Exception ignored) {}
         }
+        String action = intent.getAction();
+        if (Intent.ACTION_SEND.equals(action) || Intent.ACTION_SEND_MULTIPLE.equals(action)) {
+            captureShareIntent(intent);
+        }
         Uri data = intent.getData();
         if (
             data != null &&
@@ -535,7 +544,148 @@ public class MainActivity extends BridgeActivity {
         });
     }
 
+    private static final long MAX_SHARED_FILE_BYTES = 4L * 1024L * 1024L;
+    private static final int MAX_SHARED_FILES = 4;
+
+    @SuppressWarnings("deprecation")
+    private void captureShareIntent(Intent intent) {
+        String action = intent.getAction();
+        CharSequence extraText = intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
+        String sharedText = extraText != null ? extraText.toString().trim() : "";
+        String mimeHint = intent.getType() != null ? intent.getType() : "";
+        ArrayList<Uri> streamUris = new ArrayList<>();
+
+        if (Intent.ACTION_SEND.equals(action)) {
+            Uri single = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                ? intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri.class)
+                : intent.getParcelableExtra(Intent.EXTRA_STREAM);
+            if (single != null) streamUris.add(single);
+        } else if (Intent.ACTION_SEND_MULTIPLE.equals(action)) {
+            ArrayList<Uri> multiple = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                ? intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri.class)
+                : intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
+            if (multiple != null) {
+                for (int i = 0; i < multiple.size() && streamUris.size() < MAX_SHARED_FILES; i++) {
+                    Uri item = multiple.get(i);
+                    if (item != null) streamUris.add(item);
+                }
+            }
+        }
+
+        // Prevent re-dispatching the same share payload on rotation or activity recreation
+        intent.setAction(Intent.ACTION_MAIN);
+        intent.removeExtra(Intent.EXTRA_TEXT);
+        intent.removeExtra(Intent.EXTRA_STREAM);
+
+        if (sharedText.isEmpty() && streamUris.isEmpty()) return;
+
+        ioExecutor.execute(() -> {
+            try {
+                JSONObject payload = new JSONObject();
+                payload.put("text", sharedText);
+                JSONArray filesArray = new JSONArray();
+                int skippedOversized = 0;
+
+                for (Uri uri : streamUris) {
+                    if (uri == null || !"content".equalsIgnoreCase(uri.getScheme())) continue;
+                    String resolvedMime = getContentResolver().getType(uri);
+                    if (resolvedMime == null || resolvedMime.trim().isEmpty()) {
+                        resolvedMime = !mimeHint.isEmpty() ? mimeHint : "application/octet-stream";
+                    }
+                    String fileName = "shared_file";
+                    try (Cursor cursor = getContentResolver().query(
+                        uri,
+                        new String[] { OpenableColumns.DISPLAY_NAME },
+                        null,
+                        null,
+                        null
+                    )) {
+                        if (cursor != null && cursor.moveToFirst()) {
+                            int nameIdx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                            if (nameIdx >= 0) {
+                                String queriedName = cursor.getString(nameIdx);
+                                if (queriedName != null && !queriedName.trim().isEmpty()) {
+                                    fileName = queriedName.trim();
+                                }
+                            }
+                        }
+                    } catch (Exception ignored) {}
+
+                    ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+                    boolean tooLarge = false;
+                    try (InputStream in = getContentResolver().openInputStream(uri)) {
+                        if (in == null) continue;
+                        byte[] chunk = new byte[16384];
+                        int read;
+                        while ((read = in.read(chunk)) != -1) {
+                            if (buffer.size() + read > MAX_SHARED_FILE_BYTES) {
+                                tooLarge = true;
+                                break;
+                            }
+                            buffer.write(chunk, 0, read);
+                        }
+                    } catch (Exception ignored) {
+                        continue;
+                    }
+                    if (tooLarge) {
+                        skippedOversized += 1;
+                        continue;
+                    }
+                    byte[] bytes = buffer.toByteArray();
+                    if (bytes.length == 0) continue;
+                    JSONObject fileObj = new JSONObject();
+                    fileObj.put("name", fileName);
+                    fileObj.put("mimeType", resolvedMime);
+                    fileObj.put("size", bytes.length);
+                    fileObj.put(
+                        "dataUrl",
+                        "data:" + resolvedMime + ";base64," + Base64.encodeToString(bytes, Base64.NO_WRAP)
+                    );
+                    filesArray.put(fileObj);
+                }
+
+                if (sharedText.isEmpty() && filesArray.length() == 0) {
+                    if (skippedOversized > 0) {
+                        runOnUiThread(() ->
+                            Toast.makeText(
+                                MainActivity.this,
+                                "Shared file exceeds 4 MB limit",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        );
+                    }
+                    return;
+                }
+
+                payload.put("files", filesArray);
+                payload.put("skippedOversized", skippedOversized);
+                pendingSharePayloadJson = payload.toString();
+
+                runOnUiThread(() -> {
+                    WebView activeView = getBridge() != null ? getBridge().getWebView() : null;
+                    if (activeView != null) {
+                        flushPendingConversationOpen(activeView);
+                    }
+                });
+            } catch (Exception ignored) {}
+        });
+    }
+
     private void flushPendingConversationOpen(WebView webView) {
+        if (pendingSharePayloadJson != null && !pendingSharePayloadJson.isEmpty()) {
+            String shareJson = pendingSharePayloadJson;
+            pendingSharePayloadJson = null;
+            webView.post(() ->
+                webView.evaluateJavascript(
+                    "window.__chatspherePendingShare=" +
+                        shareJson +
+                        ";window.dispatchEvent(new CustomEvent('chatsphere:share_target',{detail:" +
+                        shareJson +
+                        "}));",
+                    null
+                )
+            );
+        }
         if (pendingCallPayloadJson != null && !pendingCallPayloadJson.isEmpty()) {
             String payloadJson = pendingCallPayloadJson;
             pendingCallPayloadJson = null;
@@ -1164,6 +1314,7 @@ public class MainActivity extends BridgeActivity {
                 "",
                 "",
                 "",
+                "",
                 getBaseOrigin()
             );
         }
@@ -1183,6 +1334,7 @@ public class MainActivity extends BridgeActivity {
                     data.optString("messageId", ""),
                     data.optString("recipientId", ""),
                     data.optString("readToken", ""),
+                    data.optString("replyToken", ""),
                     getBaseOrigin()
                 );
             } catch (Exception ignored) {
