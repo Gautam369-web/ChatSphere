@@ -10,6 +10,7 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.database.Cursor;
 import android.media.MediaScannerConnection;
 import android.net.ConnectivityManager;
 import android.net.Network;
@@ -36,6 +37,7 @@ import androidx.annotation.NonNull;
 import androidx.browser.customtabs.CustomTabsIntent;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+import androidx.core.content.FileProvider;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
@@ -63,8 +65,14 @@ public class MainActivity extends BridgeActivity {
     private ConnectivityManager.NetworkCallback networkCallback = null;
     private BroadcastReceiver fcmTokenReceiver = null;
     private BroadcastReceiver fcmMessageReceiver = null;
+    private BroadcastReceiver apkDownloadReceiver = null;
     private volatile boolean isAppInForeground = true;
     private boolean jsInterfacesAttached = false;
+    private long pendingApkDownloadId = -1L;
+    private File pendingApkFile = null;
+    private Uri pendingInstallFallbackUri = null;
+    private String pendingApkUrl = null;
+    private boolean pendingInstallAfterPermission = false;
 
     @Override
     protected void load() {
@@ -181,6 +189,7 @@ public class MainActivity extends BridgeActivity {
         }
 
         registerNetworkObserver();
+        registerApkDownloadObserver();
         requestNotificationsPermissionIfNeeded();
 
         getOnBackPressedDispatcher().addCallback(
@@ -242,6 +251,13 @@ public class MainActivity extends BridgeActivity {
         isAppInForeground = true;
         ChatSphereNotificationHelper.setAppForeground(true);
         super.onResume();
+        if (
+            pendingInstallAfterPermission &&
+            (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || getPackageManager().canRequestPackageInstalls())
+        ) {
+            pendingInstallAfterPermission = false;
+            launchApkInstaller(pendingApkFile, pendingInstallFallbackUri);
+        }
         WebView webView = getBridge() != null ? getBridge().getWebView() : null;
         if (webView != null) {
             syncWebViewCacheMode(webView);
@@ -315,6 +331,12 @@ public class MainActivity extends BridgeActivity {
                 unregisterReceiver(fcmMessageReceiver);
             } catch (Exception ignored) {}
             fcmMessageReceiver = null;
+        }
+        if (apkDownloadReceiver != null) {
+            try {
+                unregisterReceiver(apkDownloadReceiver);
+            } catch (Exception ignored) {}
+            apkDownloadReceiver = null;
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && networkCallback != null) {
             ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
@@ -495,6 +517,98 @@ public class MainActivity extends BridgeActivity {
                     });
             }
         } catch (Throwable ignored) {}
+    }
+
+    private void registerApkDownloadObserver() {
+        apkDownloadReceiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                long completedId = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L);
+                if (completedId <= 0 || completedId != pendingApkDownloadId) return;
+
+                DownloadManager dm = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
+                if (dm == null) return;
+
+                try (Cursor cursor = dm.query(new DownloadManager.Query().setFilterById(completedId))) {
+                    if (cursor != null && cursor.moveToFirst()) {
+                        int statusIdx = cursor.getColumnIndex(DownloadManager.COLUMN_STATUS);
+                        int status = statusIdx >= 0 ? cursor.getInt(statusIdx) : DownloadManager.STATUS_FAILED;
+                        if (status == DownloadManager.STATUS_SUCCESSFUL) {
+                            pendingApkDownloadId = -1L;
+                            Uri dmUri = dm.getUriForDownloadedFile(completedId);
+                            launchApkInstaller(pendingApkFile, dmUri);
+                            return;
+                        }
+                    }
+                } catch (Exception ignored) {}
+
+                pendingApkDownloadId = -1L;
+                Toast.makeText(
+                    MainActivity.this,
+                    "Download failed — opening browser download",
+                    Toast.LENGTH_LONG
+                ).show();
+                if (pendingApkUrl != null && pendingApkUrl.startsWith("https://")) {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(pendingApkUrl)));
+                    } catch (Exception ignored) {}
+                }
+            }
+        };
+        ContextCompat.registerReceiver(
+            this,
+            apkDownloadReceiver,
+            new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
+            ContextCompat.RECEIVER_EXPORTED
+        );
+    }
+
+    private void launchApkInstaller(File apkFile, Uri fallbackUri) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !getPackageManager().canRequestPackageInstalls()) {
+                pendingInstallFallbackUri = fallbackUri;
+                pendingInstallAfterPermission = true;
+                Toast.makeText(
+                    MainActivity.this,
+                    "Enable 'Allow from this source' then press Back to install update",
+                    Toast.LENGTH_LONG
+                ).show();
+                startActivity(
+                    new Intent(
+                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:" + getPackageName())
+                    )
+                );
+                return;
+            }
+
+            Uri installUri = null;
+            if (apkFile != null && apkFile.exists()) {
+                installUri = FileProvider.getUriForFile(
+                    this,
+                    getPackageName() + ".fileprovider",
+                    apkFile
+                );
+            }
+            if (installUri == null) {
+                installUri = fallbackUri;
+            }
+            if (installUri == null) {
+                Toast.makeText(MainActivity.this, "Downloaded APK not found", Toast.LENGTH_SHORT).show();
+                return;
+            }
+
+            Intent installIntent = new Intent(Intent.ACTION_VIEW);
+            installIntent.setDataAndType(installUri, "application/vnd.android.package-archive");
+            installIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(installIntent);
+        } catch (Exception ex) {
+            Toast.makeText(
+                MainActivity.this,
+                "Open Downloads folder and tap the ChatSphere APK to install",
+                Toast.LENGTH_LONG
+            ).show();
+        }
     }
 
     private void emitFcmTokenToWebView(String token) {
@@ -849,15 +963,32 @@ public class MainActivity extends BridgeActivity {
                 req.setNotificationVisibility(
                     DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED
                 );
-                req.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, filename);
+
+                File updatesDir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+                if (updatesDir != null && !updatesDir.exists()) {
+                    updatesDir.mkdirs();
+                }
+                File targetFile = updatesDir != null ? new File(updatesDir, filename) : null;
+                if (targetFile != null && targetFile.exists()) {
+                    targetFile.delete();
+                }
+                if (targetFile != null) {
+                    req.setDestinationUri(Uri.fromFile(targetFile));
+                } else {
+                    req.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, filename);
+                }
 
                 DownloadManager dm = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
                 if (dm != null) {
-                    dm.enqueue(req);
+                    pendingApkFile = targetFile;
+                    pendingInstallFallbackUri = null;
+                    pendingApkUrl = targetUri.toString();
+                    pendingInstallAfterPermission = false;
+                    pendingApkDownloadId = dm.enqueue(req);
                     runOnUiThread(() ->
                         Toast.makeText(
                             MainActivity.this,
-                            "Downloading ChatSphere v" + safeVersion + " — tap notification when complete to update",
+                            "Downloading ChatSphere v" + safeVersion + " — installer will open automatically",
                             Toast.LENGTH_LONG
                         ).show()
                     );

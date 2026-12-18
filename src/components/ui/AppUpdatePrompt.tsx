@@ -46,6 +46,7 @@ export function AppUpdatePrompt() {
   const [isUpdating, setIsUpdating] = useState(false);
   const [apkUpdate, setApkUpdate] = useState<AndroidApkUpdatePayload | null>(null);
   const [isDownloadingApk, setIsDownloadingApk] = useState(false);
+  const [apkDownloadHint, setApkDownloadHint] = useState<string | null>(null);
 
   const waitingWorkerRef = useRef<ServiceWorker | null>(null);
   const lastCheckAtRef = useRef<number>(0);
@@ -336,20 +337,29 @@ export function AppUpdatePrompt() {
     setIsDownloadingApk(true);
     try {
       const bridge = (window as AndroidBridgeWindow).AndroidApp;
+      const installedCode =
+        typeof bridge?.getVersionCode === "function" ? bridge.getVersionCode() : 0;
       const startedNative =
         typeof bridge?.downloadApkUpdate === "function" &&
         bridge.downloadApkUpdate(apkUpdate.apkUrl, apkUpdate.versionName);
+
       if (!startedNative) {
         const popup = window.open(apkUpdate.apkUrl, "_blank", "noopener,noreferrer");
         if (!popup) {
           window.location.assign(apkUpdate.apkUrl);
         }
+        setApkDownloadHint("Opened browser download — tap the APK when ready.");
+      } else if (installedCode >= 10) {
+        setApkDownloadHint("Downloading... Installer will open automatically.");
+      } else {
+        setApkDownloadHint(
+          "Saved in notification bar / Files -> Downloads. Tap the downloaded APK to install."
+        );
       }
     } finally {
       window.setTimeout(() => {
         setIsDownloadingApk(false);
-        setApkUpdate(null);
-      }, 1400);
+      }, 1800);
     }
   };
 
@@ -359,6 +369,7 @@ export function AppUpdatePrompt() {
         sessionStorage.setItem(DISMISSED_APK_KEY, String(apkUpdate.versionCode));
       } catch {}
     }
+    setApkDownloadHint(null);
     setApkUpdate(null);
   };
 
@@ -391,7 +402,7 @@ export function AppUpdatePrompt() {
                 </span>
               </div>
               <p className="text-[11px] text-slate-600 dark:text-slate-300 truncate">
-                Tap Update APK to install
+                {apkDownloadHint || "Tap Update APK to install"}
               </p>
             </div>
           </div>
@@ -404,7 +415,13 @@ export function AppUpdatePrompt() {
               className="h-8 px-3 rounded-full bg-[#9102E0] hover:bg-[#7C02C0] text-[#FAFAFB] text-xs font-semibold flex items-center gap-1.5 shadow-sm transition active:scale-95 shrink-0 cursor-pointer disabled:opacity-60"
             >
               <Download className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{isDownloadingApk ? "Starting..." : "Update APK"}</span>
+              <span>
+                {isDownloadingApk
+                  ? "Starting..."
+                  : apkDownloadHint
+                  ? "Redownload"
+                  : "Update APK"}
+              </span>
             </button>
 
             <button
