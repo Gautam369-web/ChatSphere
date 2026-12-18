@@ -793,8 +793,13 @@ export function AdaptiveGlassSelect({
         onChange={(e) => onValueChange?.(e.target.value)}
         className="macos-glass-pill h-10 rounded-full px-4 text-xs font-semibold text-neutral-900 dark:text-white outline-none cursor-pointer"
       >
+        {placeholder && (
+          <option value="" disabled className="bg-white text-slate-900 dark:bg-[#171024] dark:text-white">
+            {placeholder}
+          </option>
+        )}
         {options.map((opt: GlassSelectOption) => (
-          <option key={opt.value} value={opt.value} disabled={opt.disabled}>
+          <option key={opt.value} value={opt.value} disabled={opt.disabled} className="bg-white text-slate-900 dark:bg-[#171024] dark:text-white">
             {typeof opt.label === "string" ? opt.label : opt.value}
           </option>
         ))}

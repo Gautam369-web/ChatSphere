@@ -65,6 +65,7 @@ import {
   RefreshCw,
   AlertTriangle,
   X,
+  Lock,
 } from "lucide-react";
 
 interface BlockedContactRecord {
@@ -156,9 +157,9 @@ function writeCachedProfile(userId: string | undefined, snapshot: CachedProfileS
   } catch {}
 }
 
-export function SettingsView({ fallbackUser, privateChats }: { fallbackUser?: UserSummary; privateChats?:()=>void } = {}) {
-  const [category,changeCategory]=useState("Privacy");
-  const sections = ["Profile","Privacy","Alerts","Appearance","Account"];
+export function SettingsView({ fallbackUser, privateChats }: { fallbackUser?: UserSummary; privateChats?: () => void } = {}) {
+  const sections = ["Profile", "Privacy", "Alerts", "Appearance", "Account"] as const;
+  const [category, changeCategory] = useState<(typeof sections)[number]>("Profile");
   const { data: session, update } = useSession();
   const { theme, setTheme } = useTheme();
   const adaptiveGlass = useAdaptiveGlass();
@@ -731,10 +732,16 @@ export function SettingsView({ fallbackUser, privateChats }: { fallbackUser?: Us
         </p>
       </div>
 
-      <nav aria-label="Settings sections" className="glass-panel rounded-3xl p-2 grid grid-cols-6 sm:grid-cols-5 gap-1">
-        {sections.map(name=><button key={name} aria-pressed={category===name} className="rounded-full col-span-2 [&:nth-child(n+4)]:col-span-3 sm:col-span-1 sm:[&:nth-child(n+4)]:col-span-1 px-1 min-h-11 text-sm font-semibold aria-pressed:bg-purple-700 aria-pressed:text-white" onClick={()=>changeCategory(name)}>{name}</button>)}
-      </nav>
-      {category==="Appearance" && <InstallAppPrompt />}
+      <div className="max-w-full overflow-x-auto no-scrollbar pb-0.5">
+        <AdaptiveGlassTabs
+          size="sm"
+          aria-label="Settings sections"
+          value={category}
+          onValueChange={(value) => changeCategory(value)}
+          options={sections.map((name) => ({ value: name, label: name }))}
+        />
+      </div>
+      {category === "Appearance" && <InstallAppPrompt />}
 
       {profileLoadError && (
         <div
@@ -742,13 +749,15 @@ export function SettingsView({ fallbackUser, privateChats }: { fallbackUser?: Us
           className="p-3 rounded-2xl text-xs flex items-center justify-between gap-2 bg-[#F1DFFD]/70 dark:bg-[#2E0260]/45 border border-[#9102E0]/25 dark:border-[#BC25FA]/35 text-[#430281] dark:text-[#FAFAFB]"
         >
           <span>Showing saved profile details. Could not refresh latest server settings.</span>
-          <button
+          <AdaptiveGlassButton
             type="button"
+            size="sm"
+            material="tinted"
             onClick={() => void fetchProfile()}
-            className="px-3 py-1 rounded-full bg-[#9102E0] text-[#FAFAFB] font-semibold shrink-0 cursor-pointer"
+            className="bg-[#9102E0] hover:bg-[#7C02C0] text-[#FAFAFB] shrink-0"
           >
             Retry
-          </button>
+          </AdaptiveGlassButton>
         </div>
       )}
 
@@ -781,8 +790,7 @@ export function SettingsView({ fallbackUser, privateChats }: { fallbackUser?: Us
         </div>
       )}
 
-      <div hidden={category!=="Profile"}>
-      {/* 1. PROFILE SECTION */}
+      {category === "Profile" && (
       <form onSubmit={handleSaveProfile}>
         <SurfaceCard className="p-5 md:p-6 space-y-5">
           <div className="flex items-center gap-2 text-[#9102E0] dark:text-[#BC25FA]">
@@ -960,9 +968,9 @@ export function SettingsView({ fallbackUser, privateChats }: { fallbackUser?: Us
           </div>
         </SurfaceCard>
       </form>
+      )}
 
-      </div><div hidden={category!=="Privacy"}>
-      {/* 2. ACCOUNT & PRIVACY SECTION */}
+      {category === "Privacy" && (
       <SurfaceCard className="p-5 md:p-6 space-y-4">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-[#9102E0] dark:text-[#BC25FA]">
@@ -979,10 +987,27 @@ export function SettingsView({ fallbackUser, privateChats }: { fallbackUser?: Us
           )}
         </div>
 
-        <button onClick={privateChats} className="glass-panel rounded-2xl p-4 text-left w-full">
-          <strong className="block">Private chats</strong>
-          <span className="text-sm opacity-80">Unlock or unhide chats with your PIN. To hide one, open its chat list options.</span>
-        </button>
+        <SurfaceCard variant="flat" className="p-3.5 rounded-2xl flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-slate-800 dark:text-white flex items-center gap-1.5">
+              <Lock className="w-3.5 h-3.5 text-[#9102E0] dark:text-[#BC25FA]" />
+              <span>Private chats</span>
+            </p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Unlock or unhide chats with your PIN. To hide one, open its chat list options.
+            </p>
+          </div>
+          <AdaptiveGlassButton
+            type="button"
+            size="sm"
+            material="tinted"
+            onClick={privateChats}
+            className="shrink-0"
+          >
+            <Lock className="w-3.5 h-3.5" />
+            <span>Open</span>
+          </AdaptiveGlassButton>
+        </SurfaceCard>
         {/* Last Seen & Online */}
         <div className="flex items-center justify-between gap-4 py-2">
           <div className="min-w-0">
@@ -1112,9 +1137,9 @@ export function SettingsView({ fallbackUser, privateChats }: { fallbackUser?: Us
           )}
         </div>
       </SurfaceCard>
+      )}
 
-      </div><div hidden={category!=="Alerts"}>
-      {/* 3. NOTIFICATIONS & SOUNDS SECTION */}
+      {category === "Alerts" && (
       <SurfaceCard className="p-5 md:p-6 space-y-4">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-[#9102E0] dark:text-[#BC25FA]">
@@ -1336,9 +1361,9 @@ export function SettingsView({ fallbackUser, privateChats }: { fallbackUser?: Us
           )}
         </div>
       </SurfaceCard>
+      )}
 
-      </div><div hidden={category!=="Appearance"}>
-      {/* 4. APPEARANCE & STORAGE SECTION */}
+      {category === "Appearance" && (
       <SurfaceCard className="p-5 md:p-6 space-y-4">
         <div className="flex items-center gap-2 text-[#9102E0] dark:text-[#BC25FA]">
           <Palette className="w-4 h-4" />
@@ -1392,9 +1417,9 @@ export function SettingsView({ fallbackUser, privateChats }: { fallbackUser?: Us
           </AdaptiveGlassButton>
         </div>
       </SurfaceCard>
+      )}
 
-      </div><div hidden={category!=="Account"}>
-      {/* 5. ACCOUNT ACTIONS */}
+      {category === "Account" && (
       <SurfaceCard className="p-5 md:p-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="min-w-0">
@@ -1431,8 +1456,7 @@ export function SettingsView({ fallbackUser, privateChats }: { fallbackUser?: Us
           </div>
         </div>
       </SurfaceCard>
-
-      </div>
+      )}
       {/* Blocked Contacts Dialog */}
       <AdaptiveGlassDialog
         open={showBlockedModal}

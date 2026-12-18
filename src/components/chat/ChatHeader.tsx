@@ -39,6 +39,7 @@ import {
   Search,
   X,
   Mic,
+  Clock,
 } from "lucide-react";
 
 interface ChatHeaderProps {
@@ -356,9 +357,12 @@ export function ChatHeader({
           </AdaptiveGlassButtonGroup>
 
           <AdaptiveGlassMenuContent align="end" sideOffset={8}>
-            {!conversation.isGroup && <AdaptiveGlassMenuItem onSelect={() => setShares(conversation.id)}>
-              <span>Timed shares</span>
-            </AdaptiveGlassMenuItem>}
+            {!conversation.isGroup && (
+              <AdaptiveGlassMenuItem onSelect={() => setShares(conversation.id)}>
+                <Clock className="text-[#9102E0] dark:text-[#BC25FA]" aria-hidden="true" />
+                <span>Timed shares</span>
+              </AdaptiveGlassMenuItem>
+            )}
             <AdaptiveGlassMenuItem onSelect={toggleInfoPanel}>
               <Info aria-hidden="true" />
               <span>{conversation.isGroup ? "Group info" : "Contact info"}</span>

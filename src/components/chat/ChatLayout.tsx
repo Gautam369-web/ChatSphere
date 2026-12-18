@@ -1535,7 +1535,24 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
   const activeConversation = conversations.find((c) => c.id === activeConversationId);
   const activeMessages = (activeConversationId && messages[activeConversationId]) || [];
 
-  if(gate.unavailable)return <main className="glass-panel m-6 p-6 rounded-2xl">Device privacy settings unavailable. Allow local storage and reload to view chats.<button className="block p-3" onClick={()=>location.reload()}>Reload</button></main>;
+  if (gate.unavailable) {
+    return (
+      <SurfaceCard className="m-6 p-6 rounded-[28px] max-w-md mx-auto space-y-3 text-sm">
+        <p className="font-medium">
+          Device privacy settings unavailable. Allow local storage and reload to view chats.
+        </p>
+        <AdaptiveGlassButton
+          type="button"
+          size="sm"
+          material="tinted"
+          onClick={() => location.reload()}
+          className="bg-[#9102E0] hover:bg-[#7C02C0] text-[#FAFAFB]"
+        >
+          Reload
+        </AdaptiveGlassButton>
+      </SurfaceCard>
+    );
+  }
   const unreadTotal = conversations.filter(c=>!gate.ids.includes(c.id)).reduce((acc, c) => acc + (c.unreadCount || 0), 0);
 
   return (
@@ -1787,22 +1804,24 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
                 {selectedMessageIds.size > 0 ? (
                   <div className="glass-panel px-3 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] border-t border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-2 shrink-0 z-20">
                     <div className="flex items-center gap-2.5">
-                      <button
-                        type="button"
+                      <AdaptiveGlassButton
+                        size="sm"
+                        material="tinted"
                         aria-label="Clear selected messages"
                         onClick={() => setSelectedMessageIds(new Set())}
-                        className="size-8 rounded-full bg-black/[0.06] hover:bg-black/[0.1] dark:bg-white/[0.08] dark:hover:bg-white/[0.14] flex items-center justify-center text-slate-700 dark:text-slate-200 cursor-pointer transition-colors"
+                        className="size-8 !px-0"
                       >
                         <X className="w-4 h-4" />
-                      </button>
+                      </AdaptiveGlassButton>
                       <span className="text-sm font-semibold text-slate-900 dark:text-white tabular-nums">
                         {selectedMessageIds.size} selected
                       </span>
                     </div>
 
                     <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
+                      <AdaptiveGlassButton
+                        size="sm"
+                        material="tinted"
                         onClick={() => {
                           const selected = activeMessages.filter((m) => selectedMessageIds.has(m.id));
                           const text = selected
@@ -1814,14 +1833,14 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
                           }
                           setSelectedMessageIds(new Set());
                         }}
-                        className="px-3 py-1.5 rounded-full bg-black/[0.06] hover:bg-black/[0.1] dark:bg-white/[0.08] dark:hover:bg-white/[0.14] text-slate-800 dark:text-slate-200 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
                       >
                         <Copy className="w-3.5 h-3.5" />
                         <span>Copy</span>
-                      </button>
+                      </AdaptiveGlassButton>
 
-                      <button
-                        type="button"
+                      <AdaptiveGlassButton
+                        size="sm"
+                        material="tinted"
                         onClick={() => {
                           const ids = Array.from(selectedMessageIds);
                           setSelectedMessageIds(new Set());
@@ -1829,14 +1848,15 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
                             void handleDelete(id, false);
                           }
                         }}
-                        className="px-3 py-1.5 rounded-full bg-rose-50 hover:bg-rose-100 dark:bg-rose-500/15 dark:hover:bg-rose-500/25 text-rose-600 dark:text-rose-400 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                        className="bg-rose-500/12 hover:bg-rose-500/20 text-rose-600 dark:text-rose-300 border border-rose-500/25"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                         <span>Delete</span>
-                      </button>
+                      </AdaptiveGlassButton>
 
-                      <button
-                        type="button"
+                      <AdaptiveGlassButton
+                        size="sm"
+                        material="tinted"
                         onClick={() => {
                           const selected = activeMessages.filter(
                             (m) =>
@@ -1850,11 +1870,11 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
                           setForwardTargetIds(new Set());
                           setForwardSearch("");
                         }}
-                        className="px-3.5 py-1.5 rounded-full bg-[#9102E0] hover:bg-[#7C02C0] text-[#FAFAFB] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                        className="bg-[#9102E0] hover:bg-[#7C02C0] text-[#FAFAFB]"
                       >
                         <Forward className="w-3.5 h-3.5" />
                         <span>Forward</span>
-                      </button>
+                      </AdaptiveGlassButton>
                     </div>
                   </div>
                 ) : !activeConversation.isGroup &&

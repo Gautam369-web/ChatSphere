@@ -21,6 +21,8 @@ import { useChatStore } from "@/store/useChatStore";
 import { ConversationItem } from "@/types";
 import {
   AdaptiveGlassButton,
+  AdaptiveGlassButtonGroup,
+  AdaptiveGlassButtonGroupItem,
   AdaptiveGlassCounter,
   AdaptiveGlassDialog,
   AdaptiveGlassDialogClose,
@@ -62,6 +64,7 @@ import {
   ArchiveRestore,
   ChevronLeft,
   Phone,
+  Lock,
 } from "lucide-react";
 import { ConversationListSkeleton } from "@/components/ui/Skeleton";
 
@@ -551,12 +554,23 @@ export function ConversationList({
               <h1 className="text-[32px] leading-none font-bold tracking-tight text-slate-950 dark:text-white text-balance">
                 Chats
               </h1>
-              <div className="macos-glass-pill flex rounded-full px-1">
-                <button type="button" className="min-h-11 px-2 text-xs font-semibold" onClick={()=>showLists(true)}>Lists</button>
-                {(["Calls", "Status", "Polls"] as const).map(label =>
-                  <button type="button" key={label} onClick={() => setSection(label)}
-                    className="min-h-11 px-2 text-xs font-semibold rounded-full hover:bg-purple-500/10">{label}</button>)}
-              </div>
+              <AdaptiveGlassButtonGroup size="sm" material="clear" tint={0.14} aria-label="Activity and lists" className="shrink-0">
+                <AdaptiveGlassButtonGroupItem
+                  onClick={() => showLists(true)}
+                  className="!px-2 sm:!px-2.5 text-xs font-semibold"
+                >
+                  Lists
+                </AdaptiveGlassButtonGroupItem>
+                {(["Calls", "Status", "Polls"] as const).map((label) => (
+                  <AdaptiveGlassButtonGroupItem
+                    key={label}
+                    onClick={() => setSection(label)}
+                    className="!px-2 sm:!px-2.5 text-xs font-semibold"
+                  >
+                    {label}
+                  </AdaptiveGlassButtonGroupItem>
+                ))}
+              </AdaptiveGlassButtonGroup>
             </div>
 
             <div className="flex items-center gap-2 min-h-[24px]">
@@ -988,9 +1002,19 @@ export function ConversationList({
               </AdaptiveGlassButton>
             </div>
 
-            <button className="w-full text-left px-5 py-3 text-sm font-semibold" onClick={()=>{hideChat(selectedConvForMenu.id);setSelectedConvForMenu(null);}}>Hide and lock chat</button>
             {/* Menu Options */}
             <div className="py-2 text-sm text-slate-700 dark:text-slate-200">
+              <button
+                type="button"
+                onClick={() => {
+                  hideChat(selectedConvForMenu.id);
+                  setSelectedConvForMenu(null);
+                }}
+                className="w-full px-5 py-3 flex items-center gap-3.5 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition font-medium cursor-pointer"
+              >
+                <Lock className="w-5 h-5 text-[#9102E0] dark:text-[#BC25FA] shrink-0" aria-hidden="true" />
+                <span>Hide and lock chat</span>
+              </button>
               <button
                 type="button"
                 onClick={() => {
