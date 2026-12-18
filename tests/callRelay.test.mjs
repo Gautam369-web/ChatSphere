@@ -1,10 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  buildCameraConstraints,
+  classifySignalBars,
+  classifyVideoQualityLabel,
   downsampleFloat32ToInt16,
   int16BytesToFloat32,
   normalizeBinaryPayload,
   TARGET_RELAY_SAMPLE_RATE,
+  VIDEO_QUALITY_PRESETS,
 } from "../src/lib/callRelay.ts";
 
 test("CallRelay - normalizeBinaryPayload handles ArrayBuffer, TypedArray, and Buffer JSON", () => {
@@ -41,4 +45,29 @@ test("CallRelay - downsampleFloat32ToInt16 and int16BytesToFloat32 preserve audi
   for (let i = 0; i < decoded.length; i++) {
     assert.ok(Math.abs(decoded[i]) <= 0.55);
   }
+});
+
+test("CallRelay - HD/SD camera constraints, resolution labels, and signal bars", () => {
+  const hd = buildCameraConstraints("user", true);
+  assert.deepEqual(hd.width, { ideal: VIDEO_QUALITY_PRESETS.hd.width, min: 640 });
+  assert.deepEqual(hd.height, { ideal: VIDEO_QUALITY_PRESETS.hd.height, min: 480 });
+  assert.deepEqual(hd.frameRate, { ideal: 30, max: 30 });
+  assert.equal(hd.facingMode, "user");
+
+  const sdBack = buildCameraConstraints("environment", false, true);
+  assert.deepEqual(sdBack.width, { ideal: VIDEO_QUALITY_PRESETS.sd.width, min: 640 });
+  assert.deepEqual(sdBack.facingMode, { exact: "environment" });
+
+  // Portrait mobile 720x1280 classifies by short side as 720p, not 1080p
+  assert.equal(classifyVideoQualityLabel(720, 1280), "720p");
+  assert.equal(classifyVideoQualityLabel(1920, 1080), "1080p");
+  assert.equal(classifyVideoQualityLabel(640, 480), "480p");
+  assert.equal(classifyVideoQualityLabel(320, 240), "SD");
+  assert.equal(classifyVideoQualityLabel(0, 0), null);
+
+  assert.equal(classifySignalBars(80, 0.5), 3);
+  assert.equal(classifySignalBars(240, 1), 2);
+  assert.equal(classifySignalBars(420, 1), 1);
+  assert.equal(classifySignalBars(90, 9.5), 1);
+  assert.equal(classifySignalBars(null, null), 3);
 });

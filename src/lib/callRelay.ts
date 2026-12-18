@@ -1,5 +1,46 @@
 export const TARGET_RELAY_SAMPLE_RATE = 16000;
 
+export const VIDEO_QUALITY_PRESETS = {
+  hd: { width: 1920, height: 1080, frameRate: 30, maxBitrate: 2_500_000 },
+  sd: { width: 1280, height: 720, frameRate: 24, maxBitrate: 1_000_000 },
+  screen: { width: 1920, height: 1080, frameRate: 30, maxBitrate: 3_500_000 },
+} as const;
+
+export function buildCameraConstraints(
+  facingMode: "user" | "environment",
+  hd: boolean,
+  exactFacing = false
+): MediaTrackConstraints {
+  const preset = hd ? VIDEO_QUALITY_PRESETS.hd : VIDEO_QUALITY_PRESETS.sd;
+  return {
+    width: { ideal: preset.width, min: 640 },
+    height: { ideal: preset.height, min: 480 },
+    frameRate: { ideal: preset.frameRate, max: 30 },
+    facingMode: exactFacing ? { exact: facingMode } : facingMode,
+  };
+}
+
+export function classifyVideoQualityLabel(width: number, height: number): string | null {
+  const shortSide = Math.min(width, height);
+  if (!Number.isFinite(shortSide) || shortSide <= 0) return null;
+  if (shortSide >= 1000) return "1080p";
+  if (shortSide >= 680) return "720p";
+  if (shortSide >= 440) return "480p";
+  return "SD";
+}
+
+export function classifySignalBars(
+  rttMs: number | null,
+  packetLossPct: number | null
+): 1 | 2 | 3 {
+  if (rttMs === null && packetLossPct === null) return 3;
+  const rtt = rttMs ?? 0;
+  const loss = packetLossPct ?? 0;
+  if (rtt >= 380 || loss >= 8) return 1;
+  if (rtt >= 180 || loss >= 3) return 2;
+  return 3;
+}
+
 /** Normalizes ArrayBuffer / TypedArray / Node Buffer JSON into an ArrayBuffer-backed Uint8Array. */
 export function normalizeBinaryPayload(data: unknown): Uint8Array<ArrayBuffer> | null {
   if (!data) return null;

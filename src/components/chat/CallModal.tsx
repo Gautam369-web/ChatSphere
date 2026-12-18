@@ -11,12 +11,17 @@ import { callSounds } from "@/lib/callSounds";
 import { formatCallLogContent } from "@/lib/utils";
 import { AvatarImage } from "@/components/ui/AvatarImage";
 import {
+  buildCameraConstraints,
   captureVideoFrameJpeg,
+  classifySignalBars,
+  classifyVideoQualityLabel,
   downsampleFloat32ToInt16,
   int16BytesToFloat32,
   normalizeBinaryPayload,
   TARGET_RELAY_SAMPLE_RATE,
+  VIDEO_QUALITY_PRESETS,
 } from "@/lib/callRelay";
+import { resolveNetworkProfile } from "@/lib/utils";
 import {
   Phone,
   PhoneOff,
@@ -31,7 +36,79 @@ import {
   AlertCircle,
   Volume2,
   VolumeX,
+  ChevronDown,
+  Lock,
+  Smile,
+  ArrowLeftRight,
+  Scan,
 } from "lucide-react";
+
+const CALL_REACTIONS = ["👍", "❤️", "😂", "😮", "👏", "🔥"] as const;
+
+type FloatingReaction = { id: number; emoji: string; xPct: number };
+
+function preferHighQualityVideoCodec(pc: RTCPeerConnection) {
+  try {
+    if (typeof RTCRtpSender === "undefined" || typeof RTCRtpSender.getCapabilities !== "function") {
+      return;
+    }
+    const caps = RTCRtpSender.getCapabilities("video");
+    if (!caps?.codecs?.length) return;
+    const rank = (mime: string) => {
+      const m = mime.toLowerCase();
+      if (m === "video/vp9") return 0;
+      if (m === "video/h264") return 1;
+      if (m === "video/vp8") return 2;
+      if (m === "video/rtx" || m === "video/red" || m === "video/ulpfec") return 3;
+      return 4;
+    };
+    const sorted = [...caps.codecs].sort((a, b) => rank(a.mimeType) - rank(b.mimeType));
+    pc.getTransceivers().forEach((t) => {
+      if (
+        typeof t.setCodecPreferences === "function" &&
+        (t.receiver?.track?.kind === "video" || t.sender?.track?.kind === "video")
+      ) {
+        t.setCodecPreferences(sorted);
+      }
+    });
+  } catch {}
+}
+
+async function applyVideoSenderQuality(
+  pc: RTCPeerConnection | null,
+  hd: boolean,
+  isScreenSharing: boolean
+) {
+  if (!pc) return;
+  try {
+    const sender =
+      pc.getSenders().find((s) => s.track?.kind === "video") ||
+      pc
+        .getTransceivers()
+        .find((t) => t.sender && (t.receiver?.track?.kind === "video" || t.sender?.track?.kind === "video"))
+        ?.sender;
+    if (!sender) return;
+    if (sender.track && "contentHint" in sender.track) {
+      sender.track.contentHint = isScreenSharing ? "detail" : "motion";
+    }
+    const params = sender.getParameters();
+    if (!params.encodings || params.encodings.length === 0) {
+      params.encodings = [{}];
+    }
+    const preset = isScreenSharing
+      ? VIDEO_QUALITY_PRESETS.screen
+      : hd
+      ? VIDEO_QUALITY_PRESETS.hd
+      : VIDEO_QUALITY_PRESETS.sd;
+    params.encodings[0].maxBitrate = preset.maxBitrate;
+    params.encodings[0].maxFramerate = preset.frameRate;
+    if ("degradationPreference" in params) {
+      params.degradationPreference =
+        isScreenSharing || hd ? "maintain-resolution" : "balanced";
+    }
+    await sender.setParameters(params);
+  } catch {}
+}
 
 const FALLBACK_ICE_SERVERS: RTCIceServer[] = [
   { urls: "stun:stun.l.google.com:19302" },
@@ -109,13 +186,34 @@ export function CallModal({
   const [relayRemoteVideoUrl, setRelayRemoteVideoUrl] = useState<string | null>(null);
   const [hasRemoteVideo, setHasRemoteVideo] = useState(false);
   const [facingMode, setFacingMode] = useState<"user" | "environment">("user");
+  const [isHdMode, setIsHdMode] = useState<boolean>(() => {
+    if (typeof navigator === "undefined") return true;
+    const net = resolveNetworkProfile();
+    return !net.isConstrained;
+  });
+  const isHdModeRef = useRef(isHdMode);
+  isHdModeRef.current = isHdMode;
+  const [isSwapped, setIsSwapped] = useState(false);
+  const [videoFit, setVideoFit] = useState<"cover" | "contain">("cover");
+  const [controlsVisible, setControlsVisible] = useState(true);
+  const [isMinimized, setIsMinimized] = useState(false);
+  const [showReactionPicker, setShowReactionPicker] = useState(false);
+  const [reactions, setReactions] = useState<FloatingReaction[]>([]);
+  const [signalBars, setSignalBars] = useState<1 | 2 | 3>(3);
+  const [remoteResLabel, setRemoteResLabel] = useState<string | null>(null);
+  const reactionIdRef = useRef(1);
+  const pipPointerStartRef = useRef<{ x: number; y: number } | null>(null);
+  const lastVideoTapRef = useRef(0);
+  const isScreenSharingRef = useRef(isScreenSharing);
+  isScreenSharingRef.current = isScreenSharing;
 
   // Streams in state to guarantee DOM re-render and srcObject binding
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
 
   const localVideoRef = useRef<HTMLVideoElement | null>(null);
-  const remoteVideoRef = useRef<HTMLVideoElement | null>(null);
+  const mainVideoRef = useRef<HTMLVideoElement | null>(null);
+  const pipVideoRef = useRef<HTMLVideoElement | null>(null);
   const remoteAudioRef = useRef<HTMLAudioElement | null>(null);
   const modalContainerRef = useRef<HTMLDivElement | null>(null);
   const videoAreaRef = useRef<HTMLDivElement | null>(null);
@@ -223,6 +321,14 @@ export function CallModal({
     setIsSpeakerMuted(false);
     setIsAudioBlocked(false);
     setIsScreenSharing(false);
+    setIsSwapped(false);
+    setVideoFit("cover");
+    setControlsVisible(true);
+    setIsMinimized(false);
+    setShowReactionPicker(false);
+    setReactions([]);
+    setSignalBars(3);
+    setRemoteResLabel(null);
     setIceStatus("idle");
     setCallDuration(0);
 
@@ -474,7 +580,7 @@ export function CallModal({
       }
     }
 
-    // 2. Video JPEG relay loop (~6.6 fps adaptive low-latency frames)
+    // 2. Video JPEG relay loop (480px crisp adaptive fallback when direct WebRTC UDP is blocked)
     let encoding = false;
     const videoInterval = setInterval(async () => {
       if (encoding || !showVideoLayoutRef.current || isVideoOffRef.current) return;
@@ -488,14 +594,19 @@ export function CallModal({
 
       encoding = true;
       try {
-        const jpegBuffer = await captureVideoFrameJpeg(videoEl, canvas, 320, 0.55);
+        const jpegBuffer = await captureVideoFrameJpeg(
+          videoEl,
+          canvas,
+          isHdModeRef.current ? 480 : 320,
+          isHdModeRef.current ? 0.68 : 0.52
+        );
         if (jpegBuffer) {
           sendCallMediaRelay(peerId, "video", jpegBuffer);
         }
       } finally {
         encoding = false;
       }
-    }, 150);
+    }, 220);
 
     return () => {
       clearInterval(videoInterval);
@@ -572,27 +683,111 @@ export function CallModal({
     return () => window.removeEventListener("chatsphere:call_media_relay", handleMediaRelay);
   }, [isP2PConnected]);
 
-  // Attach local stream cleanly without unnecessary resets
+  // Attach main & PiP streams cleanly (supports instant tap-to-swap without unmounting video nodes)
   useEffect(() => {
-    const videoEl = localVideoRef.current;
-    if (videoEl && localStream) {
-      if (videoEl.srcObject !== localStream) {
-        videoEl.srcObject = localStream;
-      }
-      videoEl.play().catch(() => {});
-    }
-  }, [localStream, showVideoLayout, isAccepted, isVideoOff]);
+    const mainStream = isSwapped ? localStream : remoteStream;
+    const pipStream = isSwapped ? remoteStream : localStream;
+    const mainEl = mainVideoRef.current;
+    const pipEl = pipVideoRef.current;
 
-  // Attach remote stream to remote video element (isolated from speaker mute state!)
-  useEffect(() => {
-    const videoEl = remoteVideoRef.current;
-    if (videoEl && remoteStream) {
-      if (videoEl.srcObject !== remoteStream) {
-        videoEl.srcObject = remoteStream;
+    if (mainEl) {
+      if (mainEl.srcObject !== (mainStream || null)) {
+        mainEl.srcObject = mainStream || null;
       }
-      videoEl.play().catch(() => {});
+      if (mainStream) mainEl.play().catch(() => {});
     }
-  }, [remoteStream, isAccepted, showVideoLayout]);
+    if (pipEl) {
+      if (pipEl.srcObject !== (pipStream || null)) {
+        pipEl.srcObject = pipStream || null;
+      }
+      if (pipStream) pipEl.play().catch(() => {});
+    }
+    localVideoRef.current = isSwapped ? mainEl : pipEl;
+  }, [localStream, remoteStream, isSwapped, showVideoLayout, isAccepted, isVideoOff, isMinimized]);
+
+  // Poll client-side WebRTC stats (signal bars & live resolution; zero server requests)
+  useEffect(() => {
+    if (!isP2PConnected || !pcRef.current) return;
+    let cancelled = false;
+    let prevLost = 0;
+    let prevReceived = 0;
+
+    const sampleStats = async () => {
+      const pc = pcRef.current;
+      if (!pc || cancelled) return;
+      try {
+        const stats = await pc.getStats();
+        let rttMs: number | null = null;
+        let frameW = 0;
+        let frameH = 0;
+        let lossPct: number | null = null;
+
+        stats.forEach((report) => {
+          if (
+            report.type === "candidate-pair" &&
+            report.state === "succeeded" &&
+            typeof report.currentRoundTripTime === "number"
+          ) {
+            rttMs = Math.round(report.currentRoundTripTime * 1000);
+          }
+          if (report.type === "inbound-rtp" && report.kind === "video") {
+            if (typeof report.frameWidth === "number" && report.frameWidth > frameW) {
+              frameW = report.frameWidth;
+              frameH = report.frameHeight || 0;
+            }
+            const lost = typeof report.packetsLost === "number" ? report.packetsLost : 0;
+            const rec = typeof report.packetsReceived === "number" ? report.packetsReceived : 0;
+            const dLost = Math.max(0, lost - prevLost);
+            const dRec = Math.max(0, rec - prevReceived);
+            prevLost = lost;
+            prevReceived = rec;
+            if (dLost + dRec > 0) {
+              lossPct = (dLost / (dLost + dRec)) * 100;
+            }
+          }
+        });
+
+        if (!cancelled) {
+          setSignalBars(classifySignalBars(rttMs, lossPct));
+          const label = classifyVideoQualityLabel(frameW, frameH);
+          if (label) setRemoteResLabel(label);
+        }
+      } catch {}
+    };
+
+    void sampleStats();
+    const timer = setInterval(() => void sampleStats(), 4000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [isP2PConnected]);
+
+  // Spawn a floating emoji reaction (auto-removed after 2.2s)
+  const pushFloatingReaction = useCallback((emoji: string) => {
+    const id = reactionIdRef.current++;
+    const xPct = 22 + ((id * 19) % 56);
+    setReactions((prev) => [...prev.slice(-7), { id, emoji, xPct }]);
+    setTimeout(() => {
+      setReactions((prev) => prev.filter((item) => item.id !== id));
+    }, 2200);
+  }, []);
+
+  const handleSendReaction = (emoji: string) => {
+    pushFloatingReaction(emoji);
+    setShowReactionPicker(false);
+    const current = useChatStore.getState().activeCall || activeCallRef.current;
+    if (current && current.status === "connected") {
+      sendCallSignal(current.caller.id, { type: "reaction", emoji });
+    }
+  };
+
+  // Keep controls visible whenever ringing/connecting/picker open/minimized
+  useEffect(() => {
+    if (!isMediaConnected || showReactionPicker || isMinimized) {
+      setControlsVisible(true);
+    }
+  }, [isMediaConnected, showReactionPicker, isMinimized]);
 
   // Attach remote stream & mute controls to audio element cleanly
   useEffect(() => {
@@ -659,9 +854,7 @@ export function CallModal({
         try {
           stream = await navigator.mediaDevices.getUserMedia({
             audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-            video: wantVideo
-              ? { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" }
-              : false,
+            video: wantVideo ? buildCameraConstraints("user", isHdModeRef.current) : false,
           });
         } catch (err) {
           console.warn("Could not get requested video, falling back to audio only:", err);
@@ -742,6 +935,9 @@ export function CallModal({
             pc.addTransceiver("video", { direction: "recvonly" });
           }
         }
+        if (options.wantVideo) {
+          preferHighQualityVideoCodec(pc);
+        }
       }
 
       pc.ontrack = (event) => {
@@ -787,6 +983,7 @@ export function CallModal({
         const conn = pc.connectionState;
         if (ice === "connected" || ice === "completed" || conn === "connected") {
           setIceStatus("connected");
+          void applyVideoSenderQuality(pc, isHdModeRef.current, isScreenSharingRef.current);
           setErrorMessage((prev) =>
             prev &&
             (prev.includes("Reconnecting") ||
@@ -842,6 +1039,9 @@ export function CallModal({
 
       await pc.setRemoteDescription(new RTCSessionDescription(offer));
       attachLocalTracks(pc, stream);
+      if (wantVideo) {
+        preferHighQualityVideoCodec(pc);
+      }
       await flushQueuedCandidates(pc);
 
       const answer = await pc.createAnswer();
@@ -884,14 +1084,17 @@ export function CallModal({
   }, [activeCall, acquireLocalMedia, getOrCreatePeerConnection, sendCallSignal]);
 
   // RECIPIENT: Accept Incoming Call (uses pre-received Offer if ready -> connects immediately)
-  const handleAcceptIncomingCall = async () => {
+  const handleAcceptIncomingCall = async (audioOnly = false) => {
     const current = useChatStore.getState().activeCall || activeCallRef.current;
     if (!current) return;
     callSounds.stop();
 
     signalChainRef.current = signalChainRef.current.then(async () => {
       try {
-        const wantVideo = current.callType === "video";
+        const wantVideo = current.callType === "video" && !audioOnly;
+        if (current.callType === "video" && audioOnly) {
+          setIsVideoOff(true);
+        }
         const stream = await acquireLocalMedia(wantVideo);
 
         // Drain any early buffered signals if they arrived before component render
@@ -956,7 +1159,7 @@ export function CallModal({
   }, [activeCall]);
 
   // Auto-answer when user tapped Answer on OS/PWA call notification while app was closed
-  const handleAcceptRef = useRef<() => Promise<void>>(handleAcceptIncomingCall);
+  const handleAcceptRef = useRef<(audioOnly?: boolean) => Promise<void>>(handleAcceptIncomingCall);
   handleAcceptRef.current = handleAcceptIncomingCall;
   useEffect(() => {
     if (!activeCall || activeCall.status !== "incoming" || !activeCall.autoAnswer || !isConnected) {
@@ -1077,6 +1280,8 @@ export function CallModal({
               await flushQueuedCandidates(pc);
               setActiveCall({ ...currentCall, status: "connected" });
             }
+          } else if (signal.type === "reaction" && typeof signal.emoji === "string") {
+            pushFloatingReaction(signal.emoji.slice(0, 8));
           } else if (signal.type === "candidate" && signal.candidate) {
             const pc = pcRef.current;
             if (pc && pc.remoteDescription && pc.remoteDescription.type) {
@@ -1181,7 +1386,7 @@ export function CallModal({
 
     try {
       const videoStream = await navigator.mediaDevices.getUserMedia({
-        video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode },
+        video: buildCameraConstraints(facingMode, isHdModeRef.current),
       });
       const newTrack = videoStream.getVideoTracks()[0];
       if (!newTrack) return;
@@ -1200,6 +1405,8 @@ export function CallModal({
         } else {
           pcRef.current.addTrack(newTrack, localStreamRef.current);
         }
+        preferHighQualityVideoCodec(pcRef.current);
+        await applyVideoSenderQuality(pcRef.current, isHdModeRef.current, false);
         const offer = await pcRef.current.createOffer();
         await pcRef.current.setLocalDescription(offer);
         const current = useChatStore.getState().activeCall || activeCallRef.current;
@@ -1229,7 +1436,7 @@ export function CallModal({
       let newStream: MediaStream | null = null;
       try {
         newStream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { exact: nextMode }, width: { ideal: 1280 }, height: { ideal: 720 } },
+          video: buildCameraConstraints(nextMode, isHdModeRef.current, true),
         });
       } catch {
         const devices = await navigator.mediaDevices.enumerateDevices();
@@ -1237,11 +1444,15 @@ export function CallModal({
         const otherDevice = videoDevices.find((d) => d.deviceId && d.deviceId !== oldDeviceId);
         if (otherDevice) {
           newStream = await navigator.mediaDevices.getUserMedia({
-            video: { deviceId: { exact: otherDevice.deviceId } },
+            video: {
+              ...buildCameraConstraints(nextMode, isHdModeRef.current),
+              facingMode: undefined,
+              deviceId: { exact: otherDevice.deviceId },
+            },
           });
         } else {
           newStream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: nextMode },
+            video: buildCameraConstraints(nextMode, isHdModeRef.current),
           });
         }
       }
@@ -1255,6 +1466,7 @@ export function CallModal({
         const sender = findVideoSender(pcRef.current);
         if (sender) {
           await sender.replaceTrack(newTrack);
+          await applyVideoSenderQuality(pcRef.current, isHdModeRef.current, false);
         }
       }
 
@@ -1267,14 +1479,14 @@ export function CallModal({
     }
   };
 
-  // Screen Sharing
+  // Screen Sharing (preserves crisp 1080p detail and restores HD camera on stop)
   const toggleScreenShare = async () => {
     if (!pcRef.current || !localStreamRef.current) return;
 
     if (isScreenSharing) {
       try {
         const cameraStream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode },
+          video: buildCameraConstraints(facingMode, isHdModeRef.current),
         });
         const camTrack = cameraStream.getVideoTracks()[0];
         const sender = findVideoSender(pcRef.current);
@@ -1288,10 +1500,17 @@ export function CallModal({
         if (camTrack) localStreamRef.current.addTrack(camTrack);
         setLocalStream(new MediaStream(localStreamRef.current.getTracks()));
         setIsScreenSharing(false);
+        await applyVideoSenderQuality(pcRef.current, isHdModeRef.current, false);
       } catch {}
     } else {
       try {
-        const screenStream = await navigator.mediaDevices.getDisplayMedia({ video: true });
+        const screenStream = await navigator.mediaDevices.getDisplayMedia({
+          video: {
+            width: { ideal: VIDEO_QUALITY_PRESETS.screen.width },
+            height: { ideal: VIDEO_QUALITY_PRESETS.screen.height },
+            frameRate: { ideal: VIDEO_QUALITY_PRESETS.screen.frameRate },
+          },
+        });
         const screenTrack = screenStream.getVideoTracks()[0];
         const sender = findVideoSender(pcRef.current);
         if (sender && screenTrack) {
@@ -1299,15 +1518,35 @@ export function CallModal({
         }
 
         screenTrack.onended = () => {
-          toggleScreenShare();
+          void toggleScreenShare();
         };
 
-        setLocalStream(screenStream);
+        const audioTracks = localStreamRef.current?.getAudioTracks() || [];
+        const combined = new MediaStream([...audioTracks, screenTrack]);
+        localStreamRef.current = combined;
+        setLocalStream(combined);
         setIsScreenSharing(true);
+        await applyVideoSenderQuality(pcRef.current, isHdModeRef.current, true);
       } catch (e) {
         console.warn("Screen share cancelled:", e);
       }
     }
+  };
+
+  // Toggle live HD / SD (Data Saver) picture quality
+  const toggleHdMode = async () => {
+    const nextHd = !isHdModeRef.current;
+    isHdModeRef.current = nextHd;
+    setIsHdMode(nextHd);
+    if (!isScreenSharingRef.current && localStreamRef.current) {
+      const track = localStreamRef.current.getVideoTracks()[0];
+      if (track && typeof track.applyConstraints === "function") {
+        try {
+          await track.applyConstraints(buildCameraConstraints(facingMode, nextHd));
+        } catch {}
+      }
+    }
+    await applyVideoSenderQuality(pcRef.current, nextHd, isScreenSharingRef.current);
   };
 
   // Toggle Speaker Audio Mute
@@ -1316,9 +1555,6 @@ export function CallModal({
     if (remoteAudioRef.current) {
       remoteAudioRef.current.muted = nextMuted;
       remoteAudioRef.current.volume = nextMuted ? 0 : 1;
-    }
-    if (remoteVideoRef.current) {
-      remoteVideoRef.current.muted = true;
     }
     if (remoteStreamRef.current) {
       remoteStreamRef.current.getAudioTracks().forEach((track) => {
@@ -1372,11 +1608,156 @@ export function CallModal({
       : "Connecting audio..."
     : "Calling...";
 
+  const remoteHasLiveVideo = Boolean(
+    (hasRemoteVideo && isP2PConnected) || (!isP2PConnected && isRelayFallback && relayRemoteVideoUrl)
+  );
+  const mainHasVideo = isSwapped ? localHasActiveVideo : remoteHasLiveVideo;
+  const pipHasVideo = isSwapped ? remoteHasLiveVideo : localHasActiveVideo;
+  const mainMirrored = isSwapped && facingMode === "user" && !isScreenSharing;
+  const pipMirrored = !isSwapped && facingMode === "user" && !isScreenSharing;
+  const mainShowRelayImg = !isSwapped && !isP2PConnected && isRelayFallback && Boolean(relayRemoteVideoUrl);
+  const pipShowRelayImg = isSwapped && !isP2PConnected && isRelayFallback && Boolean(relayRemoteVideoUrl);
+  const canAutoHideChrome = showVideoLayout && isMediaConnected && remoteHasLiveVideo && !showReactionPicker && !isMinimized;
+  const showChrome = !canAutoHideChrome || controlsVisible;
+  const callerName = activeCall.caller.name || activeCall.caller.username || "Contact";
+  const qualityBadgeText = isRelayFallback && !isP2PConnected ? "Relay" : isHdMode ? remoteResLabel || "HD" : "SD";
+
+  const handleVideoSurfaceTap = () => {
+    if (!canAutoHideChrome) return;
+    const now = Date.now();
+    if (now - lastVideoTapRef.current < 280) {
+      setVideoFit((prev) => (prev === "cover" ? "contain" : "cover"));
+      lastVideoTapRef.current = 0;
+      return;
+    }
+    lastVideoTapRef.current = now;
+    setControlsVisible((v) => !v);
+  };
+
+  const handlePipPointerDown = (e: React.PointerEvent) => {
+    pipPointerStartRef.current = { x: e.clientX, y: e.clientY };
+  };
+
+  const handlePipPointerUp = (e: React.PointerEvent) => {
+    const start = pipPointerStartRef.current;
+    pipPointerStartRef.current = null;
+    if (!start) return;
+    const dist = Math.hypot(e.clientX - start.x, e.clientY - start.y);
+    if (dist < 6 && showVideoLayout && (localHasActiveVideo || remoteHasLiveVideo)) {
+      setIsSwapped((prev) => !prev);
+    }
+  };
+
+  const signalBarsEl = (
+    <span
+      className="inline-flex items-end gap-[2px] h-3 shrink-0"
+      aria-label={`Signal quality ${signalBars} of 3`}
+      title={`Signal quality: ${signalBars}/3`}
+    >
+      {[1, 2, 3].map((bar) => (
+        <span
+          key={bar}
+          className={`w-[3px] rounded-full transition-colors ${
+            bar === 1 ? "h-1.5" : bar === 2 ? "h-2.5" : "h-3"
+          } ${
+            bar <= signalBars
+              ? signalBars === 1
+                ? "bg-rose-400"
+                : "bg-[#BC25FA]"
+              : "bg-white/25"
+          }`}
+        />
+      ))}
+    </span>
+  );
+
+  // Minimized Floating Draggable Call Window (WhatsApp-style multitasking while chatting)
+  if (isMinimized) {
+    return createPortal(
+      <div className="fixed inset-0 z-[99999] pointer-events-none">
+        <audio ref={remoteAudioRef} autoPlay playsInline />
+        <motion.div
+          drag
+          dragMomentum={false}
+          dragElastic={0.08}
+          className="pointer-events-auto fixed bottom-24 right-3 sm:bottom-6 sm:right-6 w-36 sm:w-44 rounded-[22px] overflow-hidden bg-[#0E0916]/95 border border-white/20 shadow-[0_20px_50px_rgba(0,0,0,0.65)] backdrop-blur-xl select-none touch-none"
+        >
+          <button
+            type="button"
+            onClick={() => setIsMinimized(false)}
+            aria-label={`Expand call with ${callerName}`}
+            className="relative w-full aspect-[3/4] flex items-center justify-center bg-[#171024] overflow-hidden cursor-pointer"
+          >
+            {showVideoLayout ? (
+              <>
+                <video
+                  ref={mainVideoRef}
+                  autoPlay
+                  playsInline
+                  muted
+                  className={`w-full h-full object-cover ${mainHasVideo && !mainShowRelayImg ? "opacity-100" : "opacity-0 absolute"} ${mainMirrored ? "scale-x-[-1]" : ""}`}
+                />
+                {mainShowRelayImg && relayRemoteVideoUrl && (
+                  <img src={relayRemoteVideoUrl} alt={callerName} className="w-full h-full object-cover" />
+                )}
+              </>
+            ) : null}
+            {(!showVideoLayout || !mainHasVideo) && (
+              <div className="w-16 h-16 rounded-full overflow-hidden ring-2 ring-[#BC25FA]/50 shadow-lg">
+                <AvatarImage
+                  src={activeCall.caller.image}
+                  alt={callerName}
+                  fallbackName={callerName}
+                  className="w-full h-full object-cover"
+                />
+              </div>
+            )}
+            <div className="absolute inset-x-0 bottom-0 p-2 bg-gradient-to-t from-black/85 via-black/45 to-transparent text-left">
+              <p className="text-[11px] font-bold text-white truncate">{callerName}</p>
+              <p className="text-[10px] font-medium text-[#F1DFFD] tabular-nums">
+                {isMediaConnected ? formatDuration(callDuration) : statusText}
+              </p>
+            </div>
+          </button>
+          <div className="flex items-center justify-between px-2.5 py-2 bg-[#0E0916]/95 border-t border-white/10">
+            <button
+              type="button"
+              onClick={toggleMicrophone}
+              aria-label={isMuted ? "Unmute microphone" : "Mute microphone"}
+              className={`size-8 rounded-full flex items-center justify-center cursor-pointer ${
+                isMuted ? "bg-rose-600 text-white" : "bg-white/12 text-white"
+              }`}
+            >
+              {isMuted ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsMinimized(false)}
+              aria-label="Maximize call"
+              className="size-8 rounded-full bg-white/12 text-white flex items-center justify-center cursor-pointer"
+            >
+              <Maximize2 className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={handleEndCall}
+              aria-label="End call"
+              className="size-8 rounded-full bg-rose-600 hover:bg-rose-500 text-white flex items-center justify-center cursor-pointer"
+            >
+              <PhoneOff className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </motion.div>
+      </div>,
+      document.body
+    );
+  }
+
   return createPortal(
     <div
       ref={modalContainerRef}
-      className={`fixed inset-0 z-[99999] flex items-center justify-center bg-black/85 backdrop-blur-md transition-opacity duration-200 animate-in fade-in ${
-        isFullscreen ? "p-0" : "p-2.5 sm:p-6"
+      className={`fixed inset-0 z-[99999] flex items-center justify-center bg-[#07040C]/95 backdrop-blur-md transition-opacity duration-200 animate-in fade-in ${
+        isFullscreen || showVideoLayout ? "p-0 sm:p-5" : "p-3 sm:p-6"
       }`}
     >
       {/* Remote audio element for real-time voice */}
@@ -1385,65 +1766,284 @@ export function CallModal({
       <div
         className={`relative w-full ${
           isFullscreen
-            ? "h-full rounded-none"
+            ? "h-[100dvh] rounded-none border-0"
             : showVideoLayout
-            ? "max-w-4xl h-[92dvh] sm:h-[88dvh] max-h-[760px] rounded-[30px]"
-            : "max-w-sm rounded-[30px]"
-        } bg-[#0E0916]/88 backdrop-blur-2xl border border-white/[0.14] shadow-[0_32px_90px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.16)] flex flex-col items-center justify-between overflow-hidden animate-in zoom-in-95`}
+            ? "h-[100dvh] rounded-none border-0 sm:border sm:max-w-5xl sm:h-[90dvh] sm:max-h-[820px] sm:rounded-[30px]"
+            : "max-w-sm min-h-[540px] max-h-[90dvh] rounded-[30px] border"
+        } bg-[#0E0916] border-white/[0.14] shadow-[0_32px_90px_rgba(0,0,0,0.7),inset_0_1px_0_rgba(255,255,255,0.16)] flex flex-col items-center justify-between overflow-hidden`}
       >
-        {/* Subtle Ambient Glow */}
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-72 h-72 bg-[#9102E0]/16 rounded-full blur-3xl pointer-events-none" />
+        {/* Subtle ambient blurred caller backdrop when video frame isn't active */}
+        {!mainHasVideo && (
+          <div className="absolute inset-0 pointer-events-none overflow-hidden">
+            {activeCall.caller.image && (
+              <img
+                src={activeCall.caller.image}
+                alt=""
+                aria-hidden="true"
+                className="w-full h-full object-cover scale-125 blur-3xl opacity-25"
+              />
+            )}
+            <div className="absolute inset-0 bg-gradient-to-b from-[#0E0916]/80 via-[#171024]/75 to-[#0E0916]/95" />
+            <div className="absolute top-12 left-1/2 -translate-x-1/2 w-72 h-72 bg-[#9102E0]/22 rounded-full blur-3xl" />
+          </div>
+        )}
 
-        {/* Top Header Bar */}
-        <div className="w-full px-4 sm:px-5 py-3.5 sm:py-4 flex items-center justify-between z-20 bg-gradient-to-b from-black/55 to-transparent">
-          <div className="flex items-center gap-2 min-w-0 px-3 py-1.5 rounded-full bg-white/[0.08] border border-white/[0.14] backdrop-blur-md">
-            <span
-              className={`w-2.5 h-2.5 rounded-full shrink-0 ${
-                isMediaConnected
-                  ? "bg-[#BC25FA] animate-pulse"
-                  : isAccepted
-                  ? "bg-[#9102E0] animate-pulse"
-                  : "bg-[#BC25FA] animate-ping"
+        {/* Full-bleed Video Canvas (controls overlay directly on top like WhatsApp) */}
+        {showVideoLayout ? (
+          <div
+            ref={videoAreaRef}
+            onClick={handleVideoSurfaceTap}
+            className="absolute inset-0 w-full h-full flex items-center justify-center overflow-hidden bg-black select-none"
+          >
+            {/* Primary Video Slot (remote by default, local when swapped) */}
+            <video
+              ref={mainVideoRef}
+              autoPlay
+              playsInline
+              muted
+              onLoadedMetadata={(e) => {
+                if (!isSwapped) setHasRemoteVideo(true);
+                const el = e.currentTarget;
+                const label = !isSwapped ? classifyVideoQualityLabel(el.videoWidth, el.videoHeight) : null;
+                if (label) setRemoteResLabel(label);
+                el.play().catch(() => {});
+              }}
+              onResize={(e) => {
+                if (isSwapped) return;
+                const el = e.currentTarget;
+                const label = classifyVideoQualityLabel(el.videoWidth, el.videoHeight);
+                if (label) setRemoteResLabel(label);
+              }}
+              onCanPlay={(e) => e.currentTarget.play().catch(() => {})}
+              className={`w-full h-full transition-opacity duration-300 ${
+                videoFit === "contain" ? "object-contain bg-black" : "object-cover"
+              } ${mainMirrored ? "scale-x-[-1]" : ""} ${
+                mainHasVideo && !mainShowRelayImg ? "opacity-100" : "opacity-0 absolute pointer-events-none"
               }`}
             />
-            <span className="text-xs font-semibold text-white/95 uppercase tracking-wider truncate tabular-nums">
-              {isMediaConnected
-                ? `${showVideoLayout ? "Video" : "Voice"} • ${formatDuration(callDuration)}${
-                    isRelayFallback && !isP2PConnected ? " (Relay)" : ""
-                  }`
-                : showVideoLayout
-                ? "Video Call"
-                : "Voice Call"}
-            </span>
+
+            {/* Fallback Relayed Video Stream in Main Slot */}
+            {mainShowRelayImg && relayRemoteVideoUrl && (
+              <img
+                src={relayRemoteVideoUrl}
+                alt={callerName}
+                className={`w-full h-full ${videoFit === "contain" ? "object-contain bg-black" : "object-cover"}`}
+              />
+            )}
+
+            {/* Connecting / Remote Camera Off Overlay */}
+            {(!isMediaConnected || !mainHasVideo) && (
+              <div className="flex flex-col items-center justify-center p-6 text-center z-10 space-y-4 pointer-events-none">
+                <div className="relative">
+                  <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-full overflow-hidden ring-4 ring-[#9102E0]/55 shadow-2xl bg-[#171024]">
+                    <AvatarImage
+                      src={activeCall.caller.image}
+                      alt={callerName}
+                      fallbackName={callerName}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  {!isMediaConnected && (
+                    <span className="absolute -inset-2.5 rounded-full border-2 border-[#BC25FA]/60 animate-ping pointer-events-none" />
+                  )}
+                </div>
+                <div>
+                  <h3 className="text-xl sm:text-2xl font-bold text-white mb-1 drop-shadow">
+                    {callerName}
+                  </h3>
+                  <p className="text-sm font-medium text-[#F1DFFD] tabular-nums drop-shadow">
+                    {statusText}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* Draggable Tap-to-Swap PiP (self view by default, remote when swapped) */}
+            <motion.div
+              drag
+              dragConstraints={videoAreaRef}
+              dragElastic={0.08}
+              dragMomentum={false}
+              whileDrag={{ scale: 1.05 }}
+              onClick={(e) => e.stopPropagation()}
+              onPointerDown={handlePipPointerDown}
+              onPointerUp={handlePipPointerUp}
+              className={`absolute right-3 sm:right-6 w-28 h-40 sm:w-40 sm:h-56 rounded-[22px] overflow-hidden border border-white/35 shadow-[0_18px_45px_rgba(0,0,0,0.65)] bg-[#171024] z-30 cursor-grab active:cursor-grabbing touch-none transition-[bottom,opacity] duration-200 ${
+                showChrome ? "bottom-28 sm:bottom-32" : "bottom-6 sm:bottom-7"
+              } ${
+                !isIncoming && pipHasVideo ? "opacity-100" : "opacity-0 pointer-events-none"
+              }`}
+              title="Drag to move • Tap to swap view"
+            >
+              <video
+                ref={pipVideoRef}
+                autoPlay
+                playsInline
+                muted
+                className={`w-full h-full object-cover pointer-events-none ${
+                  pipMirrored ? "scale-x-[-1]" : ""
+                } ${pipShowRelayImg ? "opacity-0 absolute" : "opacity-100"}`}
+              />
+              {pipShowRelayImg && relayRemoteVideoUrl && (
+                <img src={relayRemoteVideoUrl} alt={callerName} className="w-full h-full object-cover pointer-events-none" />
+              )}
+              <span className="absolute top-2 right-2 size-6 rounded-full bg-black/45 backdrop-blur-sm flex items-center justify-center text-white/90 pointer-events-none">
+                <ArrowLeftRight className="w-3 h-3" />
+              </span>
+              {!isSwapped && isMuted && (
+                <span className="absolute bottom-2 left-2 size-6 rounded-full bg-rose-600/90 flex items-center justify-center text-white shadow pointer-events-none">
+                  <MicOff className="w-3 h-3" />
+                </span>
+              )}
+              {isSwapped && (
+                <span className="absolute bottom-2 left-2 px-1.5 py-0.5 rounded-md bg-black/55 backdrop-blur-sm text-[9px] font-semibold text-white truncate max-w-[85%] pointer-events-none">
+                  {callerName}
+                </span>
+              )}
+            </motion.div>
+          </div>
+        ) : (
+          /* Voice Call Center Avatar Screen */
+          <div className="relative flex-1 flex flex-col items-center justify-center p-6 text-center z-10 space-y-5 my-auto">
+            <div className="relative">
+              <div className="w-32 h-32 rounded-full overflow-hidden ring-4 ring-[#9102E0]/50 shadow-2xl bg-[#171024]">
+                <AvatarImage
+                  src={activeCall.caller.image}
+                  alt={callerName}
+                  fallbackName={callerName}
+                  className="w-full h-full object-cover"
+                />
+              </div>
+              {!isMediaConnected && (
+                <span className="absolute -inset-3 rounded-full border-2 border-[#BC25FA]/55 animate-ping pointer-events-none" />
+              )}
+            </div>
+            <div>
+              <h3 className="text-2xl font-bold text-white mb-1.5">{callerName}</h3>
+              <p className="text-sm font-semibold text-[#F1DFFD] tabular-nums">{statusText}</p>
+            </div>
+          </div>
+        )}
+
+        {/* Floating Emoji Reactions */}
+        {reactions.length > 0 && (
+          <div className="absolute inset-0 pointer-events-none z-30 overflow-hidden">
+            {reactions.map((r) => (
+              <motion.span
+                key={r.id}
+                initial={{ opacity: 0, y: 0, scale: 0.6 }}
+                animate={{ opacity: [0, 1, 1, 0], y: -240, scale: [0.7, 1.25, 1.05, 0.9] }}
+                transition={{ duration: 2.1, ease: "easeOut" }}
+                style={{ left: `${r.xPct}%` }}
+                className="absolute bottom-28 text-4xl drop-shadow-[0_6px_16px_rgba(0,0,0,0.65)]"
+              >
+                {r.emoji}
+              </motion.span>
+            ))}
+          </div>
+        )}
+
+        {/* Overlaid Top Header Bar (WhatsApp style: Minimize, E2E + Name/Timer + Signal + HD Pill + Controls) */}
+        <div
+          className={`absolute top-0 inset-x-0 z-20 px-3 sm:px-5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-6 bg-gradient-to-b from-black/75 via-black/35 to-transparent flex items-start justify-between gap-2 transition-[opacity,transform] duration-200 ${
+            showChrome ? "opacity-100 translate-y-0" : "opacity-0 -translate-y-3 pointer-events-none"
+          }`}
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            {isAccepted && (
+              <button
+                type="button"
+                onClick={() => setIsMinimized(true)}
+                aria-label="Minimize call"
+                title="Minimize call"
+                className="size-10 rounded-full bg-white/[0.12] hover:bg-white/[0.22] border border-white/[0.16] backdrop-blur-md text-white flex items-center justify-center shrink-0 cursor-pointer"
+              >
+                <ChevronDown className="w-5 h-5" />
+              </button>
+            )}
+            <div className="min-w-0 px-3 py-1.5 rounded-2xl bg-black/35 border border-white/[0.12] backdrop-blur-md">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <Lock className="w-3 h-3 text-[#BC25FA] shrink-0" aria-hidden="true" />
+                <span className="text-xs sm:text-sm font-bold text-white truncate">
+                  {callerName}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 mt-0.5">
+                <span className="text-[11px] font-medium text-[#F1DFFD] tabular-nums truncate">
+                  {isMediaConnected ? formatDuration(callDuration) : statusText}
+                </span>
+                {isMediaConnected && signalBarsEl}
+              </div>
+            </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {isAudioBlocked && isAccepted && (
               <button
                 type="button"
                 onClick={handleUnlockAudio}
-                className="px-2.5 py-1.5 rounded-full bg-[#9102E0] hover:bg-[#7C02C0] text-[#FAFAFB] text-[11px] font-bold flex items-center gap-1 cursor-pointer shadow-lg"
+                className="h-9 px-2.5 rounded-full bg-[#9102E0] hover:bg-[#7C02C0] text-[#FAFAFB] text-[11px] font-bold flex items-center gap-1 cursor-pointer shadow-lg"
               >
                 <Volume2 className="w-3.5 h-3.5" />
-                <span>Tap for Audio</span>
+                <span className="hidden sm:inline">Tap for Audio</span>
               </button>
             )}
             {showVideoLayout && (
-              <button
-                type="button"
-                onClick={() => setIsFullscreen(!isFullscreen)}
-                className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-full bg-white/[0.12] hover:bg-white/[0.22] border border-white/[0.18] backdrop-blur-md text-white transition-colors cursor-pointer"
-                title={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
-              >
-                {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => void toggleHdMode()}
+                  aria-label={isHdMode ? "Switch to SD Data Saver" : "Switch to HD Quality"}
+                  title={isHdMode ? "HD video on (tap for SD data saver)" : "SD mode (tap for HD video)"}
+                  className={`h-9 px-2.5 rounded-full border backdrop-blur-md text-[11px] font-bold tracking-wide transition-colors cursor-pointer tabular-nums ${
+                    isHdMode
+                      ? "bg-[#9102E0]/85 border-[#BC25FA]/60 text-[#FAFAFB]"
+                      : "bg-white/[0.12] border-white/[0.18] text-white/85"
+                  }`}
+                >
+                  {qualityBadgeText}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setVideoFit((f) => (f === "cover" ? "contain" : "cover"))}
+                  aria-label={videoFit === "cover" ? "Fit full video frame" : "Fill screen with video"}
+                  title={videoFit === "cover" ? "Fit full frame (no crop)" : "Fill screen"}
+                  className="size-9 flex items-center justify-center rounded-full bg-white/[0.12] hover:bg-white/[0.22] border border-white/[0.16] backdrop-blur-md text-white transition-colors cursor-pointer"
+                >
+                  <Scan className="w-4 h-4" />
+                </button>
+                {isAccepted && (
+                  <button
+                    type="button"
+                    onClick={() => setShowReactionPicker((v) => !v)}
+                    aria-label="Send reaction"
+                    title="Send reaction"
+                    className={`sm:hidden size-9 flex items-center justify-center rounded-full border backdrop-blur-md text-white transition-colors cursor-pointer ${
+                      showReactionPicker
+                        ? "bg-[#9102E0] border-[#BC25FA]/60"
+                        : "bg-white/[0.12] hover:bg-white/[0.22] border-white/[0.16]"
+                    }`}
+                  >
+                    <Smile className="w-4 h-4" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setIsFullscreen((f) => !f)}
+                  aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+                  title={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
+                  className="hidden sm:flex size-9 items-center justify-center rounded-full bg-white/[0.12] hover:bg-white/[0.22] border border-white/[0.16] backdrop-blur-md text-white transition-colors cursor-pointer"
+                >
+                  {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+                </button>
+              </>
             )}
           </div>
         </div>
 
         {/* Notification / Error + Retry alert */}
         {errorMessage && (
-          <div className="absolute top-14 left-1/2 -translate-x-1/2 z-30 max-w-[92%] px-3.5 py-2 rounded-xl bg-[#2E0260]/65 border border-[#9102E0]/50 text-[#FAFAFB] text-xs flex items-center gap-2 text-center animate-in fade-in">
+          <div className="absolute top-20 left-1/2 -translate-x-1/2 z-30 max-w-[92%] px-3.5 py-2 rounded-xl bg-[#2E0260]/80 border border-[#9102E0]/55 backdrop-blur-md text-[#FAFAFB] text-xs flex items-center gap-2 text-center animate-in fade-in">
             <AlertCircle className="w-4 h-4 text-[#BC25FA] shrink-0" />
             <span className="leading-snug">{errorMessage}</span>
             {isAccepted && !isMediaConnected && (
@@ -1458,119 +2058,31 @@ export function CallModal({
           </div>
         )}
 
-        {/* Center Content */}
-        {showVideoLayout ? (
-          <div
-            ref={videoAreaRef}
-            className="relative flex-1 min-h-0 w-full h-full flex items-center justify-center overflow-hidden bg-slate-950"
-          >
-            {/* Remote Video Stream (Native WebRTC P2P / TURN) */}
-            <video
-              ref={remoteVideoRef}
-              autoPlay
-              playsInline
-              muted
-              onLoadedMetadata={() => {
-                setHasRemoteVideo(true);
-                remoteVideoRef.current?.play().catch(() => {});
-              }}
-              onCanPlay={() => {
-                remoteVideoRef.current?.play().catch(() => {});
-              }}
-              className={`w-full h-full object-cover transition-opacity duration-300 ${
-                hasRemoteVideo && isP2PConnected ? "opacity-100" : "opacity-0 absolute"
-              }`}
-            />
-
-            {/* Fallback Relayed Video Stream (when NAT/firewall blocks direct WebRTC UDP) */}
-            {!isP2PConnected && isRelayFallback && relayRemoteVideoUrl && (
-              <img
-                src={relayRemoteVideoUrl}
-                alt={activeCall.caller.name || "Remote video"}
-                className="w-full h-full object-cover"
-              />
-            )}
-
-            {/* Connecting / Remote Camera Off Overlay */}
-            {(!isMediaConnected || (!hasRemoteVideo && !(isRelayFallback && relayRemoteVideoUrl))) && (
-              <div className="flex flex-col items-center justify-center p-6 text-center z-10 space-y-4">
-                <div className="relative">
-                  <div className="w-24 h-24 sm:w-32 sm:h-32 rounded-full overflow-hidden ring-4 ring-[#9102E0]/45 shadow-2xl bg-[#171024]">
-                    <AvatarImage
-                      src={activeCall.caller.image}
-                      alt={activeCall.caller.name || "User"}
-                      fallbackName={activeCall.caller.name || activeCall.caller.username || "User"}
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                  {!isMediaConnected && (
-                    <span className="absolute -inset-2 rounded-full border-2 border-[#BC25FA]/55 animate-ping pointer-events-none" />
-                  )}
-                </div>
-
-                <div>
-                  <h3 className="text-lg sm:text-2xl font-bold text-white mb-1">
-                    {activeCall.caller.name || activeCall.caller.username || "Contact"}
-                  </h3>
-                  <p className="text-sm font-medium text-[#BC25FA] tabular-nums">{statusText}</p>
-                </div>
-              </div>
-            )}
-
-            {/* Draggable Local Camera Floating PiP */}
-            <motion.div
-              drag
-              dragConstraints={videoAreaRef}
-              dragElastic={0.08}
-              dragMomentum={false}
-              whileDrag={{ scale: 1.05 }}
-              className={`absolute bottom-4 right-3 sm:bottom-6 sm:right-6 w-28 h-40 sm:w-40 sm:h-56 rounded-2xl overflow-hidden border-2 border-white/30 shadow-2xl bg-black z-30 cursor-grab active:cursor-grabbing touch-none transition-opacity ${
-                isVideoOff || !localHasActiveVideo ? "opacity-0 pointer-events-none" : "opacity-100"
-              }`}
-              title="Drag to move camera view"
-            >
-              <video
-                ref={localVideoRef}
-                autoPlay
-                playsInline
-                muted
-                className={`w-full h-full object-cover pointer-events-none ${
-                  facingMode === "user" && !isScreenSharing ? "scale-x-[-1]" : ""
-                }`}
-              />
-            </motion.div>
-          </div>
-        ) : (
-          /* Voice Call Center Avatar Screen */
-          <div className="flex-1 flex flex-col items-center justify-center p-6 text-center z-10 space-y-5 my-auto">
-            <div className="relative">
-              <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-full overflow-hidden ring-4 ring-[#9102E0]/45 shadow-2xl bg-[#171024]">
-                <AvatarImage
-                  src={activeCall.caller.image}
-                  alt={activeCall.caller.name || "User"}
-                  fallbackName={activeCall.caller.name || activeCall.caller.username || "User"}
-                  className="w-full h-full object-cover"
-                />
-              </div>
-
-              {!isMediaConnected && (
-                <span className="absolute -inset-3 rounded-full border-2 border-[#BC25FA]/55 animate-ping pointer-events-none" />
-              )}
+        {/* Overlaid Bottom Call Controls Dock */}
+        <div
+          className={`absolute bottom-0 inset-x-0 z-20 px-3 sm:px-6 pt-8 pb-[max(1.25rem,env(safe-area-inset-bottom))] bg-gradient-to-t from-black/85 via-black/45 to-transparent flex flex-col items-center gap-3 transition-[opacity,transform] duration-200 ${
+            showChrome ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4 pointer-events-none"
+          }`}
+        >
+          {/* Floating Reaction Picker Tray */}
+          {showReactionPicker && !isIncoming && (
+            <div className="px-2.5 py-1.5 rounded-full bg-[#171024]/90 border border-white/20 backdrop-blur-xl shadow-2xl flex items-center gap-1 animate-in fade-in zoom-in-95">
+              {CALL_REACTIONS.map((emoji) => (
+                <button
+                  key={emoji}
+                  type="button"
+                  onClick={() => handleSendReaction(emoji)}
+                  aria-label={`React ${emoji}`}
+                  className="size-10 rounded-full hover:bg-white/15 active:scale-125 transition-transform flex items-center justify-center text-xl cursor-pointer"
+                >
+                  {emoji}
+                </button>
+              ))}
             </div>
+          )}
 
-            <div>
-              <h3 className="text-xl sm:text-2xl font-bold text-white mb-1.5">
-                {activeCall.caller.name || activeCall.caller.username || "Contact"}
-              </h3>
-              <p className="text-sm font-semibold text-[#BC25FA] tabular-nums">{statusText}</p>
-            </div>
-          </div>
-        )}
-
-        {/* Bottom Call Controls Toolbar */}
-        <div className="w-full px-4 sm:px-6 py-4 sm:py-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] flex items-center justify-center gap-2.5 sm:gap-5 z-20 bg-gradient-to-t from-black/80 to-transparent shrink-0">
           {isIncoming ? (
-            <div className="flex items-center gap-8 animate-in fade-in zoom-in-95">
+            <div className="flex items-center justify-center gap-6 sm:gap-10 animate-in fade-in zoom-in-95">
               <button
                 type="button"
                 onClick={handleDeclineCall}
@@ -1580,42 +2092,58 @@ export function CallModal({
                 <div className="w-14 h-14 rounded-full bg-rose-600 hover:bg-rose-500 text-white flex items-center justify-center shadow-lg shadow-rose-600/40 group-active:scale-95 transition-transform">
                   <PhoneOff className="w-6 h-6" />
                 </div>
-                <span className="text-xs font-medium text-slate-300">Decline</span>
+                <span className="text-xs font-medium text-[#FAFAFB]">Decline</span>
               </button>
+
+              {isVideoCall && (
+                <button
+                  type="button"
+                  onClick={() => void handleAcceptIncomingCall(true)}
+                  className="flex flex-col items-center gap-1.5 group cursor-pointer"
+                  title="Answer with Audio Only"
+                >
+                  <div className="w-14 h-14 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 backdrop-blur-md text-white flex items-center justify-center shadow-lg group-active:scale-95 transition-transform">
+                    <Mic className="w-6 h-6" />
+                  </div>
+                  <span className="text-xs font-medium text-[#F1DFFD]">Audio only</span>
+                </button>
+              )}
 
               <button
                 type="button"
-                onClick={handleAcceptIncomingCall}
+                onClick={() => void handleAcceptIncomingCall(false)}
                 className="flex flex-col items-center gap-1.5 group cursor-pointer"
                 title="Accept"
               >
-                <div className="w-16 h-16 rounded-full bg-[#9102E0] hover:bg-[#7C02C0] text-[#FAFAFB] flex items-center justify-center shadow-xl shadow-[#9102E0]/45 group-active:scale-95 transition-transform animate-bounce">
-                  <Phone className="w-7 h-7" />
+                <div className="w-16 h-16 rounded-full bg-[#9102E0] hover:bg-[#7C02C0] text-[#FAFAFB] flex items-center justify-center shadow-xl shadow-[#9102E0]/50 group-active:scale-95 transition-transform animate-bounce">
+                  {isVideoCall ? <Video className="w-7 h-7" /> : <Phone className="w-7 h-7" />}
                 </div>
-                <span className="text-xs font-bold text-[#BC25FA]">Accept</span>
+                <span className="text-xs font-bold text-[#F1DFFD]">Accept</span>
               </button>
             </div>
           ) : (
-            <div className="px-2.5 py-2 rounded-full bg-white/[0.1] border border-white/[0.18] backdrop-blur-xl shadow-[0_14px_38px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.22)] flex items-center gap-2 sm:gap-3 flex-wrap justify-center">
-              {/* Mute Mic */}
+            <div className="px-2.5 sm:px-3 py-2 rounded-full bg-[#0E0916]/65 border border-white/[0.18] backdrop-blur-2xl shadow-[0_14px_38px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.2)] flex items-center flex-nowrap gap-2 sm:gap-3 justify-center">
+              {/* Speaker */}
               <button
                 type="button"
-                onClick={toggleMicrophone}
-                className={`p-3 sm:p-3.5 rounded-full border transition-colors cursor-pointer ${
-                  isMuted
-                    ? "bg-rose-600 border-rose-400/50 text-white shadow-lg shadow-rose-600/30"
+                onClick={toggleSpeaker}
+                aria-label={isSpeakerMuted ? "Unmute Speaker" : "Mute Speaker"}
+                className={`size-12 sm:size-[52px] rounded-full border flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
+                  isSpeakerMuted
+                    ? "bg-rose-600 border-rose-400/50 text-white"
                     : "bg-white/[0.12] hover:bg-white/[0.22] border-white/[0.14] text-white"
                 }`}
-                title={isMuted ? "Unmute Microphone" : "Mute Microphone"}
+                title={isSpeakerMuted ? "Unmute Speaker" : "Mute Speaker"}
               >
-                {isMuted ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
+                {isSpeakerMuted ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />}
               </button>
 
               {/* Toggle Camera */}
               <button
                 type="button"
                 onClick={toggleCamera}
-                className={`p-3 sm:p-3.5 rounded-full border transition-colors cursor-pointer ${
+                aria-label={isVideoOff ? "Turn Camera On" : "Turn Camera Off"}
+                className={`size-12 sm:size-[52px] rounded-full border flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
                   isVideoOff
                     ? "bg-rose-600 border-rose-400/50 text-white shadow-lg shadow-rose-600/30"
                     : "bg-white/[0.12] hover:bg-white/[0.22] border-white/[0.14] text-white"
@@ -1625,15 +2153,48 @@ export function CallModal({
                 {isVideoOff ? <VideoOff className="w-5 h-5" /> : <Video className="w-5 h-5" />}
               </button>
 
+              {/* Mute Mic */}
+              <button
+                type="button"
+                onClick={toggleMicrophone}
+                aria-label={isMuted ? "Unmute Microphone" : "Mute Microphone"}
+                className={`size-12 sm:size-[52px] rounded-full border flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
+                  isMuted
+                    ? "bg-rose-600 border-rose-400/50 text-white shadow-lg shadow-rose-600/30"
+                    : "bg-white/[0.12] hover:bg-white/[0.22] border-white/[0.14] text-white"
+                }`}
+                title={isMuted ? "Unmute Microphone" : "Mute Microphone"}
+              >
+                {isMuted ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
+              </button>
+
               {/* Flip Camera */}
               {showVideoLayout && (
                 <button
                   type="button"
                   onClick={flipCamera}
-                  className="p-3 sm:p-3.5 rounded-full bg-white/[0.12] hover:bg-white/[0.22] border border-white/[0.14] text-white transition-colors cursor-pointer"
+                  aria-label="Flip Camera"
+                  className="size-12 sm:size-[52px] rounded-full bg-white/[0.12] hover:bg-white/[0.22] border border-white/[0.14] text-white flex items-center justify-center transition-colors shrink-0 cursor-pointer"
                   title="Flip Camera"
                 >
                   <RefreshCw className="w-5 h-5" />
+                </button>
+              )}
+
+              {/* Reactions (Desktop dock) */}
+              {showVideoLayout && isAccepted && (
+                <button
+                  type="button"
+                  onClick={() => setShowReactionPicker((v) => !v)}
+                  aria-label="Send reaction"
+                  className={`hidden sm:flex size-[52px] rounded-full border items-center justify-center transition-colors shrink-0 cursor-pointer ${
+                    showReactionPicker
+                      ? "bg-[#9102E0] border-[#BC25FA]/50 text-[#FAFAFB]"
+                      : "bg-white/[0.12] hover:bg-white/[0.22] border-white/[0.14] text-white"
+                  }`}
+                  title="Send reaction"
+                >
+                  <Smile className="w-5 h-5" />
                 </button>
               )}
 
@@ -1645,7 +2206,8 @@ export function CallModal({
                   <button
                     type="button"
                     onClick={toggleScreenShare}
-                    className={`hidden sm:flex p-3.5 rounded-full border transition-colors cursor-pointer ${
+                    aria-label={isScreenSharing ? "Stop Sharing" : "Share Screen"}
+                    className={`hidden sm:flex size-[52px] rounded-full border items-center justify-center transition-colors shrink-0 cursor-pointer ${
                       isScreenSharing
                         ? "bg-[#9102E0] border-[#BC25FA]/50 text-[#FAFAFB] shadow-lg shadow-[#9102E0]/30"
                         : "bg-white/[0.12] hover:bg-white/[0.22] border-white/[0.14] text-white"
@@ -1656,28 +2218,15 @@ export function CallModal({
                   </button>
                 )}
 
-              {/* Speaker Mute Toggle */}
-              <button
-                type="button"
-                onClick={toggleSpeaker}
-                className={`p-3 sm:p-3.5 rounded-full border transition-colors cursor-pointer ${
-                  isSpeakerMuted
-                    ? "bg-rose-600 border-rose-400/50 text-white"
-                    : "bg-white/[0.12] hover:bg-white/[0.22] border-white/[0.14] text-white"
-                }`}
-                title={isSpeakerMuted ? "Unmute Speaker" : "Mute Speaker"}
-              >
-                {isSpeakerMuted ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />}
-              </button>
-
               {/* End Call */}
               <button
                 type="button"
                 onClick={handleEndCall}
-                className="p-3 sm:p-3.5 rounded-full bg-rose-600 hover:bg-rose-500 border border-rose-400/50 text-white shadow-xl shadow-rose-600/40 active:scale-95 transition-transform cursor-pointer ml-1"
+                aria-label="End Call"
+                className="size-12 sm:size-[52px] rounded-full bg-rose-600 hover:bg-rose-500 border border-rose-400/50 text-white shadow-xl shadow-rose-600/45 flex items-center justify-center active:scale-95 transition-transform shrink-0 cursor-pointer"
                 title="End Call"
               >
-                <PhoneOff className="w-6 h-6" />
+                <PhoneOff className="w-5 h-5 sm:w-6 sm:h-6" />
               </button>
             </div>
           )}
