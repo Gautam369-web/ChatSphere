@@ -27,11 +27,14 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Prepare Android keystore directory
+        run: mkdir -p ~/.android
+
       - name: Cache persistent Android debug keystore
         uses: actions/cache@v4
         with:
           path: ~/.android/debug.keystore
-          key: chatsphere-android-debug-keystore-v1
+          key: chatsphere-android-debug-keystore-v2
 
       - name: Decode optional release signing keystore and google-services.json secrets
         env:
@@ -75,6 +78,15 @@ jobs:
           sed -i 's/\r$//' gradlew
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
+
+      - name: Inspect APK signing certificate
+        run: |
+          if [ -n "${ANDROID_KEYSTORE_PATH:-}" ]; then
+            echo "Signed with permanent ANDROID_KEYSTORE_BASE64 secret."
+          else
+            echo "::warning::ANDROID_KEYSTORE_BASE64 secret is not set — debug.keystore cache eviction can trigger package conflict on future updates."
+          fi
+          keytool -printcert -jarfile mobile/android/app/build/outputs/apk/debug/app-debug.apk | grep -E "Owner:|SHA256:" || true
 
       - name: Upload APK workflow artifact
         uses: actions/upload-artifact@v4

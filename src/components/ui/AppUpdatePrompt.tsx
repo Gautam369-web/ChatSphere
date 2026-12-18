@@ -25,6 +25,7 @@ interface AndroidAppBridge {
   getVersionCode?: () => number;
   getVersionName?: () => string;
   downloadApkUpdate?: (url: string, versionLabel?: string) => boolean;
+  uninstallSelf?: () => boolean;
 }
 
 interface AndroidBridgeWindow {
@@ -47,6 +48,8 @@ export function AppUpdatePrompt() {
   const [apkUpdate, setApkUpdate] = useState<AndroidApkUpdatePayload | null>(null);
   const [isDownloadingApk, setIsDownloadingApk] = useState(false);
   const [apkDownloadHint, setApkDownloadHint] = useState<string | null>(null);
+  const [apkHasConflict, setApkHasConflict] = useState(false);
+  const [apkCanUninstallSelf, setApkCanUninstallSelf] = useState(false);
 
   const waitingWorkerRef = useRef<ServiceWorker | null>(null);
   const lastCheckAtRef = useRef<number>(0);
@@ -255,6 +258,21 @@ export function AppUpdatePrompt() {
     window.addEventListener("focus", handleVisibleOrFocus);
     document.addEventListener("visibilitychange", handleVisibleOrFocus);
 
+    const handleApkConflict = (event: Event) => {
+      const detail = (event as CustomEvent<{ fileName?: string }>).detail;
+      const savedFile = detail?.fileName?.trim() || "";
+      setApkHasConflict(true);
+      setApkCanUninstallSelf(
+        typeof (window as AndroidBridgeWindow).AndroidApp?.uninstallSelf === "function"
+      );
+      setApkDownloadHint(
+        savedFile
+          ? `Package conflict detected. Confirm Uninstall, then open Downloads/${savedFile}.`
+          : "Package conflict detected. Confirm Uninstall, then open Downloads to install."
+      );
+    };
+    window.addEventListener("chatsphere:apk_install_conflict", handleApkConflict);
+
     return () => {
       disposed = true;
       if (swConfirmTimer !== null) {
@@ -264,6 +282,7 @@ export function AppUpdatePrompt() {
       window.clearInterval(intervalId);
       window.removeEventListener("focus", handleVisibleOrFocus);
       document.removeEventListener("visibilitychange", handleVisibleOrFocus);
+      window.removeEventListener("chatsphere:apk_install_conflict", handleApkConflict);
       if (trackedReg) {
         const handler = (
           trackedReg as ServiceWorkerRegistration & {
@@ -337,6 +356,8 @@ export function AppUpdatePrompt() {
     setIsDownloadingApk(true);
     try {
       const bridge = (window as AndroidBridgeWindow).AndroidApp;
+      const canUninstall = typeof bridge?.uninstallSelf === "function";
+      setApkCanUninstallSelf(canUninstall);
       const installedCode =
         typeof bridge?.getVersionCode === "function" ? bridge.getVersionCode() : 0;
       const startedNative =
@@ -348,18 +369,44 @@ export function AppUpdatePrompt() {
         if (!popup) {
           window.location.assign(apkUpdate.apkUrl);
         }
-        setApkDownloadHint("Opened browser download — tap the APK when ready.");
+        setApkDownloadHint(
+          "Saved in browser Downloads. If Android says package conflicts, uninstall ChatSphere once, then tap the APK in Downloads."
+        );
+      } else if (canUninstall) {
+        setApkDownloadHint(
+          "Saving to Downloads — if keys differ, uninstall will prompt automatically."
+        );
       } else if (installedCode >= 10) {
-        setApkDownloadHint("Downloading... Installer will open automatically.");
+        setApkDownloadHint(
+          "Installer opening. If Android shows 'package conflicts', tap Save APK, uninstall old ChatSphere once, then install from Downloads."
+        );
       } else {
         setApkDownloadHint(
-          "Saved in notification bar / Files -> Downloads. Tap the downloaded APK to install."
+          "Saved in Downloads. If Android shows package conflicts, tap Save APK, uninstall old ChatSphere once, then install from Downloads."
         );
       }
     } finally {
       window.setTimeout(() => {
         setIsDownloadingApk(false);
       }, 1800);
+    }
+  };
+
+  const handleSaveApkPublic = () => {
+    if (!apkUpdate) return;
+    const popup = window.open(apkUpdate.apkUrl, "_blank", "noopener,noreferrer");
+    if (!popup) {
+      window.location.assign(apkUpdate.apkUrl);
+    }
+    setApkDownloadHint(
+      "Downloading in browser to Downloads/. Uninstall old ChatSphere once, then tap chatsphere-android.apk in Downloads."
+    );
+  };
+
+  const handleUninstallOld = () => {
+    const bridge = (window as AndroidBridgeWindow).AndroidApp;
+    if (typeof bridge?.uninstallSelf === "function") {
+      bridge.uninstallSelf();
     }
   };
 
@@ -370,6 +417,7 @@ export function AppUpdatePrompt() {
       } catch {}
     }
     setApkDownloadHint(null);
+    setApkHasConflict(false);
     setApkUpdate(null);
   };
 
@@ -386,53 +434,83 @@ export function AppUpdatePrompt() {
       >
         <SurfaceCard
           variant="elevated"
-          className="rounded-2xl p-3 flex items-center justify-between gap-2.5"
+          className="rounded-2xl p-3 space-y-2.5"
         >
-          <div className="flex items-center gap-2.5 min-w-0 flex-1">
-            <div className="size-9 rounded-xl bg-[#9102E0]/15 text-[#7C02C0] dark:text-[#BC25FA] flex items-center justify-center shrink-0">
-              <Download className="w-4 h-4" aria-hidden="true" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-                <p className="text-xs sm:text-sm font-bold text-slate-950 dark:text-white">
-                  Android update
-                </p>
-                <span className="px-1.5 py-0.5 rounded-full bg-black/[0.06] dark:bg-white/10 text-[10px] font-mono text-slate-700 dark:text-slate-200 shrink-0 whitespace-nowrap">
-                  v{apkUpdate.versionName}
-                </span>
+          <div className="flex items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+              <div className="size-9 rounded-xl bg-[#9102E0]/15 text-[#7C02C0] dark:text-[#BC25FA] flex items-center justify-center shrink-0">
+                <Download className="w-4 h-4" aria-hidden="true" />
               </div>
-              <p className="text-[11px] text-slate-600 dark:text-slate-300 truncate">
-                {apkDownloadHint || "Tap Update APK to install"}
-              </p>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                  <p className="text-xs sm:text-sm font-bold text-slate-950 dark:text-white">
+                    {apkHasConflict ? "Update needs reinstall" : "Android update"}
+                  </p>
+                  <span className="px-1.5 py-0.5 rounded-full bg-black/[0.06] dark:bg-white/10 text-[10px] font-mono text-slate-700 dark:text-slate-200 shrink-0 whitespace-nowrap">
+                    v{apkUpdate.versionName}
+                  </span>
+                </div>
+                {!apkDownloadHint && (
+                  <p className="text-[11px] text-slate-600 dark:text-slate-300 truncate">
+                    Tap Update APK to install
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                disabled={isDownloadingApk}
+                onClick={handleDownloadApk}
+                className="h-8 px-3 rounded-full bg-[#9102E0] hover:bg-[#7C02C0] text-[#FAFAFB] text-xs font-semibold flex items-center gap-1.5 shadow-sm transition active:scale-95 shrink-0 cursor-pointer disabled:opacity-60"
+              >
+                <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>
+                  {isDownloadingApk
+                    ? "Starting..."
+                    : apkDownloadHint
+                    ? "Redownload"
+                    : "Update APK"}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                aria-label="Dismiss Android update notification"
+                onClick={handleDismissApk}
+                className="size-8 rounded-full flex items-center justify-center text-slate-500 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+              >
+                <X className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              disabled={isDownloadingApk}
-              onClick={handleDownloadApk}
-              className="h-8 px-3 rounded-full bg-[#9102E0] hover:bg-[#7C02C0] text-[#FAFAFB] text-xs font-semibold flex items-center gap-1.5 shadow-sm transition active:scale-95 shrink-0 cursor-pointer disabled:opacity-60"
-            >
-              <Download className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>
-                {isDownloadingApk
-                  ? "Starting..."
-                  : apkDownloadHint
-                  ? "Redownload"
-                  : "Update APK"}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              aria-label="Dismiss Android update notification"
-              onClick={handleDismissApk}
-              className="size-8 rounded-full flex items-center justify-center text-slate-500 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
-            >
-              <X className="w-3.5 h-3.5" aria-hidden="true" />
-            </button>
-          </div>
+          {apkDownloadHint && (
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-black/[0.06] dark:border-white/[0.08]">
+              <p className="text-[11px] leading-snug text-slate-600 dark:text-slate-300 text-pretty flex-1 min-w-[180px]">
+                {apkDownloadHint}
+              </p>
+              <div className="flex items-center gap-2 shrink-0">
+                {apkCanUninstallSelf && (
+                  <button
+                    type="button"
+                    onClick={handleUninstallOld}
+                    className="h-7 px-2.5 rounded-full bg-rose-500/15 hover:bg-rose-500/25 text-rose-600 dark:text-rose-300 border border-rose-500/25 text-[11px] font-semibold cursor-pointer transition-colors"
+                  >
+                    Uninstall Old
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={handleSaveApkPublic}
+                  className="h-7 px-2.5 rounded-full bg-black/[0.06] hover:bg-black/[0.1] dark:bg-white/10 dark:hover:bg-white/15 text-slate-800 dark:text-white text-[11px] font-semibold cursor-pointer transition-colors"
+                >
+                  Save APK
+                </button>
+              </div>
+            </div>
+          )}
         </SurfaceCard>
       </div>
     );

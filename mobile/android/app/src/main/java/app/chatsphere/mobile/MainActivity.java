@@ -2,6 +2,7 @@ package app.chatsphere.mobile;
 
 import android.Manifest;
 import android.app.DownloadManager;
+import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.ContentResolver;
 import android.content.ContentValues;
@@ -9,6 +10,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageInfo;
+import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.media.MediaScannerConnection;
@@ -49,13 +51,16 @@ import com.google.firebase.FirebaseApp;
 import com.google.firebase.messaging.FirebaseMessaging;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import org.json.JSONObject;
 
 public class MainActivity extends BridgeActivity {
     private static final int REQUEST_POST_NOTIFICATIONS = 1001;
+    private static final String ACTION_APK_INSTALL_RESULT = "app.chatsphere.mobile.ACTION_APK_INSTALL_RESULT";
     private static final String EXTRA_CONVERSATION_ID = ChatSphereNotificationHelper.EXTRA_CONVERSATION_ID;
     private static final String OFFLINE_ASSET_URL = "file:///android_asset/public/index.html";
     private static final String FALLBACK_ORIGIN = ChatSphereNotificationHelper.DEFAULT_ORIGIN;
@@ -70,12 +75,16 @@ public class MainActivity extends BridgeActivity {
     private BroadcastReceiver fcmCallReceiver = null;
     private BroadcastReceiver fcmCallEndedReceiver = null;
     private BroadcastReceiver apkDownloadReceiver = null;
+    private BroadcastReceiver apkInstallResultReceiver = null;
     private volatile boolean isAppInForeground = true;
     private boolean jsInterfacesAttached = false;
     private long pendingApkDownloadId = -1L;
     private File pendingApkFile = null;
     private Uri pendingInstallFallbackUri = null;
     private String pendingApkUrl = null;
+    private String pendingApkFilename = null;
+    private int pendingInstallSessionId = -1;
+    private String pendingInstallNonce = null;
     private boolean pendingInstallAfterPermission = false;
 
     @Override
@@ -353,6 +362,12 @@ public class MainActivity extends BridgeActivity {
                 unregisterReceiver(apkDownloadReceiver);
             } catch (Exception ignored) {}
             apkDownloadReceiver = null;
+        }
+        if (apkInstallResultReceiver != null) {
+            try {
+                unregisterReceiver(apkInstallResultReceiver);
+            } catch (Exception ignored) {}
+            apkInstallResultReceiver = null;
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && networkCallback != null) {
             ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
@@ -665,6 +680,7 @@ public class MainActivity extends BridgeActivity {
                         if (status == DownloadManager.STATUS_SUCCESSFUL) {
                             pendingApkDownloadId = -1L;
                             Uri dmUri = dm.getUriForDownloadedFile(completedId);
+                            pendingInstallFallbackUri = dmUri;
                             launchApkInstaller(pendingApkFile, dmUri);
                             return;
                         }
@@ -690,6 +706,125 @@ public class MainActivity extends BridgeActivity {
             new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
             ContextCompat.RECEIVER_EXPORTED
         );
+
+        apkInstallResultReceiver = new BroadcastReceiver() {
+            @Override
+            @SuppressWarnings("deprecation")
+            public void onReceive(Context context, Intent intent) {
+                if (intent == null) return;
+                String nonce = intent.getStringExtra("installNonce");
+                int sessionId = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1);
+                if (
+                    nonce == null ||
+                    !nonce.equals(pendingInstallNonce) ||
+                    (pendingInstallSessionId >= 0 && sessionId != pendingInstallSessionId)
+                ) {
+                    return;
+                }
+                int status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, -999);
+                if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                    Intent confirmIntent = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                        ? intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent.class)
+                        : intent.getParcelableExtra(Intent.EXTRA_INTENT);
+                    if (confirmIntent != null) {
+                        confirmIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        try {
+                            startActivity(confirmIntent);
+                        } catch (Exception ex) {
+                            openApkViaActionView(pendingApkFile, pendingInstallFallbackUri);
+                        }
+                    }
+                    return;
+                }
+                pendingInstallNonce = null;
+                pendingInstallSessionId = -1;
+                if (status == PackageInstaller.STATUS_SUCCESS) {
+                    Toast.makeText(MainActivity.this, "ChatSphere updated!", Toast.LENGTH_SHORT).show();
+                } else if (status == PackageInstaller.STATUS_FAILURE_CONFLICT) {
+                    handleInstallConflict();
+                } else if (status != PackageInstaller.STATUS_FAILURE_ABORTED) {
+                    openApkViaActionView(pendingApkFile, pendingInstallFallbackUri);
+                }
+            }
+        };
+        ContextCompat.registerReceiver(
+            this,
+            apkInstallResultReceiver,
+            new IntentFilter(ACTION_APK_INSTALL_RESULT),
+            ContextCompat.RECEIVER_EXPORTED
+        );
+    }
+
+    private void handleInstallConflict() {
+        String fileLabel = (pendingApkFilename != null && !pendingApkFilename.isEmpty())
+            ? pendingApkFilename
+            : "ChatSphere update APK";
+        emitApkConflictToWebView(fileLabel);
+        runOnUiThread(() -> {
+            Toast.makeText(
+                MainActivity.this,
+                "Signature conflict — tap OK to uninstall old app, then open Downloads/" + fileLabel,
+                Toast.LENGTH_LONG
+            ).show();
+            promptUninstallForUpdate();
+        });
+    }
+
+    private void promptUninstallForUpdate() {
+        try {
+            Intent uninstallIntent = new Intent(Intent.ACTION_DELETE);
+            uninstallIntent.setData(Uri.parse("package:" + getPackageName()));
+            uninstallIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(uninstallIntent);
+        } catch (Exception ex) {
+            try {
+                Intent details = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                details.setData(Uri.fromParts("package", getPackageName(), null));
+                details.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(details);
+            } catch (Exception ignored) {}
+        }
+    }
+
+    private void emitApkConflictToWebView(String fileLabel) {
+        WebView webView = getBridge() != null ? getBridge().getWebView() : null;
+        if (webView == null) return;
+        String fileJson = JSONObject.quote(fileLabel != null ? fileLabel : "");
+        webView.post(() ->
+            webView.evaluateJavascript(
+                "window.dispatchEvent(new CustomEvent('chatsphere:apk_install_conflict',{detail:{fileName:" +
+                    fileJson +
+                    "}}));",
+                null
+            )
+        );
+    }
+
+    private void openApkViaActionView(File apkFile, Uri fallbackUri) {
+        try {
+            Uri installUri = fallbackUri;
+            if (installUri == null && apkFile != null && apkFile.exists()) {
+                installUri = FileProvider.getUriForFile(
+                    this,
+                    getPackageName() + ".fileprovider",
+                    apkFile
+                );
+            }
+            if (installUri == null) {
+                Toast.makeText(MainActivity.this, "Open Downloads folder to install the APK", Toast.LENGTH_LONG).show();
+                return;
+            }
+            Intent installIntent = new Intent(Intent.ACTION_VIEW);
+            installIntent.setDataAndType(installUri, "application/vnd.android.package-archive");
+            installIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(installIntent);
+        } catch (Exception ex) {
+            Toast.makeText(
+                MainActivity.this,
+                "Open Downloads folder and tap the ChatSphere APK to install",
+                Toast.LENGTH_LONG
+            ).show();
+        }
     }
 
     private void launchApkInstaller(File apkFile, Uri fallbackUri) {
@@ -711,32 +846,69 @@ public class MainActivity extends BridgeActivity {
                 return;
             }
 
-            Uri installUri = null;
-            if (apkFile != null && apkFile.exists()) {
-                installUri = FileProvider.getUriForFile(
-                    this,
-                    getPackageName() + ".fileprovider",
-                    apkFile
-                );
-            }
-            if (installUri == null) {
-                installUri = fallbackUri;
-            }
-            if (installUri == null) {
-                Toast.makeText(MainActivity.this, "Downloaded APK not found", Toast.LENGTH_SHORT).show();
-                return;
-            }
-
-            Intent installIntent = new Intent(Intent.ACTION_VIEW);
-            installIntent.setDataAndType(installUri, "application/vnd.android.package-archive");
-            installIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            startActivity(installIntent);
+            ioExecutor.execute(() -> {
+                Uri streamUri = fallbackUri;
+                if (streamUri == null && apkFile != null && apkFile.exists()) {
+                    streamUri = Uri.fromFile(apkFile);
+                }
+                if (streamUri == null) {
+                    runOnUiThread(() ->
+                        Toast.makeText(MainActivity.this, "Downloaded APK not found", Toast.LENGTH_SHORT).show()
+                    );
+                    return;
+                }
+                PackageInstaller.Session session = null;
+                try {
+                    PackageInstaller packageInstaller = getPackageManager().getPackageInstaller();
+                    PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(
+                        PackageInstaller.SessionParams.MODE_FULL_INSTALL
+                    );
+                    int sessionId = packageInstaller.createSession(params);
+                    String nonce = UUID.randomUUID().toString();
+                    pendingInstallSessionId = sessionId;
+                    pendingInstallNonce = nonce;
+                    session = packageInstaller.openSession(sessionId);
+                    try (
+                        InputStream in = getContentResolver().openInputStream(streamUri);
+                        OutputStream out = session.openWrite("chatsphere_update.apk", 0, -1)
+                    ) {
+                        if (in == null) {
+                            throw new IllegalStateException("Unable to read downloaded APK");
+                        }
+                        byte[] buffer = new byte[65536];
+                        int bytesRead;
+                        while ((bytesRead = in.read(buffer)) != -1) {
+                            out.write(buffer, 0, bytesRead);
+                        }
+                        session.fsync(out);
+                    }
+                    Intent callbackIntent = new Intent(ACTION_APK_INSTALL_RESULT);
+                    callbackIntent.setPackage(getPackageName());
+                    callbackIntent.putExtra("installNonce", nonce);
+                    int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        flags |= PendingIntent.FLAG_MUTABLE;
+                    }
+                    PendingIntent statusIntent = PendingIntent.getBroadcast(
+                        MainActivity.this,
+                        sessionId,
+                        callbackIntent,
+                        flags
+                    );
+                    session.commit(statusIntent.getIntentSender());
+                    session.close();
+                    session = null;
+                } catch (Exception ex) {
+                    if (session != null) {
+                        try {
+                            session.abandon();
+                        } catch (Exception ignored) {}
+                    }
+                    runOnUiThread(() -> openApkViaActionView(apkFile, fallbackUri));
+                }
+            });
         } catch (Exception ex) {
-            Toast.makeText(
-                MainActivity.this,
-                "Open Downloads folder and tap the ChatSphere APK to install",
-                Toast.LENGTH_LONG
-            ).show();
+            openApkViaActionView(apkFile, fallbackUri);
         }
     }
 
@@ -1093,7 +1265,7 @@ public class MainActivity extends BridgeActivity {
                         ? versionLabel.trim().replaceAll("[^A-Za-z0-9._-]", "")
                         : "";
                 final String safeVersion = sanitizedVersion.isEmpty() ? "latest" : sanitizedVersion;
-                String filename = "ChatSphere-v" + safeVersion + ".apk";
+                String filename = "ChatSphere-v" + safeVersion + "-" + (System.currentTimeMillis() / 1000) + ".apk";
 
                 DownloadManager.Request req = new DownloadManager.Request(targetUri);
                 req.setMimeType("application/vnd.android.package-archive");
@@ -1102,24 +1274,12 @@ public class MainActivity extends BridgeActivity {
                 req.setNotificationVisibility(
                     DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED
                 );
-
-                File updatesDir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
-                if (updatesDir != null && !updatesDir.exists()) {
-                    updatesDir.mkdirs();
-                }
-                File targetFile = updatesDir != null ? new File(updatesDir, filename) : null;
-                if (targetFile != null && targetFile.exists()) {
-                    targetFile.delete();
-                }
-                if (targetFile != null) {
-                    req.setDestinationUri(Uri.fromFile(targetFile));
-                } else {
-                    req.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, filename);
-                }
+                req.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, filename);
 
                 DownloadManager dm = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
                 if (dm != null) {
-                    pendingApkFile = targetFile;
+                    pendingApkFile = null;
+                    pendingApkFilename = filename;
                     pendingInstallFallbackUri = null;
                     pendingApkUrl = targetUri.toString();
                     pendingInstallAfterPermission = false;
@@ -1127,7 +1287,7 @@ public class MainActivity extends BridgeActivity {
                     runOnUiThread(() ->
                         Toast.makeText(
                             MainActivity.this,
-                            "Downloading ChatSphere v" + safeVersion + " — installer will open automatically",
+                            "Saving ChatSphere v" + safeVersion + " to Downloads — installer will open automatically",
                             Toast.LENGTH_LONG
                         ).show()
                     );
@@ -1143,6 +1303,12 @@ public class MainActivity extends BridgeActivity {
                 );
                 return false;
             }
+        }
+
+        @JavascriptInterface
+        public boolean uninstallSelf() {
+            runOnUiThread(MainActivity.this::promptUninstallForUpdate);
+            return true;
         }
     }
 }
