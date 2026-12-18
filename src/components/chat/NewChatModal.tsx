@@ -403,6 +403,7 @@ export function NewChatModal({
                 <AdaptiveGlassCheckbox
                   checked={isPublic}
                   onChange={setIsPublic}
+                  label=""
                 />
               </div>
             </div>
