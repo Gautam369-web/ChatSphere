@@ -457,7 +457,7 @@ export function ConversationList({
   }, [rawHero]);
 
   return (
-    <div className="w-full md:w-80 lg:w-96 h-full bg-[#F5F6F9]/96 dark:bg-[#0E0916]/96 md:bg-white/60 md:dark:bg-[#0E0916]/65 md:backdrop-blur-xl border-r border-black/[0.06] dark:border-white/[0.08] flex flex-col shrink-0 md:transition-colors md:duration-200">
+    <div className="w-full md:w-80 lg:w-96 h-full bg-[#F5F6F9]/80 dark:bg-[#0E0916]/82 md:bg-white/60 md:dark:bg-[#0E0916]/65 md:backdrop-blur-xl border-r border-black/[0.06] dark:border-white/[0.08] flex flex-col shrink-0 md:transition-colors md:duration-200">
       {listsOpen && currentUserId && <ChatLists key={currentUserId} user={currentUserId} send={onBroadcast} open={onSelectConversation} close={()=>showLists(false)} chats={conversations.filter(c=>!c.isChannel && (c.isGroup || c.members.length===2)).map(c=>({id:c.id,title:getConversationDetails(c).title,group:c.isGroup}))}/>}
       {section ? <ActivityPanel user={currentUserId || ""} section={section}
         chats={conversations.map(c => ({ id: c.id, title: getConversationDetails(c).title, group: c.isGroup && !c.isChannel }))}

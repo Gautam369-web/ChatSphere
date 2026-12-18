@@ -508,8 +508,12 @@ async function createRuntime() {
   // class="dark" is only watched on <html> (a subtree class watch would fire on every re-render).
   new MutationObserver(themeChanged).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
 
+  const isMobileCoarse =
+    typeof window !== 'undefined' &&
+    (window.innerWidth < 768 || Boolean(window.matchMedia?.('(pointer: coarse)').matches))
+
   function resizeLayers(v: View, spec: GlassViewSpec) {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2)
+    const dpr = Math.min(window.devicePixelRatio || 1, isMobileCoarse ? 1.5 : 2)
     const devW = Math.max(2, Math.round(spec.width * dpr))
     const devH = Math.max(2, Math.round(spec.height * dpr))
     if (devW === v.devW && devH === v.devH && dpr === v.dpr) return
@@ -530,6 +534,7 @@ async function createRuntime() {
   window.addEventListener(
     'pointermove',
     (e) => {
+      if (e.pointerType !== 'mouse') return
       pointer.x = e.clientX
       pointer.y = e.clientY
       pointer.active = true
@@ -538,10 +543,11 @@ async function createRuntime() {
     },
     { passive: true },
   )
-  // Scrolling moves the controls under a still cursor.
+  // Scrolling moves the controls under a still desktop cursor.
   window.addEventListener(
     'scroll',
     () => {
+      if (!pointer.active) return
       pointer.moved = true
       wake()
     },

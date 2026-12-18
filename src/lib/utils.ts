@@ -749,9 +749,9 @@ export function resolveAdaptiveGlassProfile(
     return {
       tier: "frosted",
       enableWebGL: false,
-      enableWebGLControls: false,
+      enableWebGLControls: true,
       enableLiveBackdrop: false,
-      blurPx: 8,
+      blurPx: 10,
       reason: "mobile-device",
     };
   }

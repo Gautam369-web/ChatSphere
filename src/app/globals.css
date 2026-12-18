@@ -357,7 +357,7 @@ html[data-theme-wave]::view-transition-new(root) {
   will-change: clip-path;
 }
 
-/* Mobile & Android WebView GPU compositor protection: remove heavy saturate chains, mask-image, and inline blurs */
+/* Mobile & Android WebView GPU tuning: genuine frosted LiquidGlass without fullscreen mask or heavy saturate chains */
 @media (max-width: 767px), (pointer: coarse) {
   .liquid-backdrop-grid,
   .dark .liquid-backdrop-grid {
@@ -365,36 +365,35 @@ html[data-theme-wave]::view-transition-new(root) {
     mask-image: none;
   }
 
-  .glass-panel,
+  .glass-panel {
+    -webkit-backdrop-filter: blur(10px) saturate(135%);
+    backdrop-filter: blur(10px) saturate(135%);
+  }
+
   .macos-glass-pill {
-    background: rgba(250, 250, 251, 0.96);
+    -webkit-backdrop-filter: blur(10px) saturate(140%);
+    backdrop-filter: blur(10px) saturate(140%);
+  }
+
+  textarea.macos-glass-pill {
+    background: rgba(255, 255, 255, 0.88);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
 
-  .dark .glass-panel,
-  .dark .macos-glass-pill {
-    background: rgba(22, 14, 36, 0.96);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
+  .dark textarea.macos-glass-pill {
+    background: rgba(30, 21, 48, 0.88);
   }
 
   .macos-glass-dock {
-    background: linear-gradient(180deg, rgba(250, 250, 251, 0.94) 0%, rgba(235, 237, 243, 0.9) 100%);
-    -webkit-backdrop-filter: blur(8px);
-    backdrop-filter: blur(8px);
-  }
-
-  .dark .macos-glass-dock {
-    background: linear-gradient(180deg, rgba(26, 17, 42, 0.94) 0%, rgba(16, 10, 28, 0.91) 100%);
-    -webkit-backdrop-filter: blur(8px);
-    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(12px) saturate(145%);
+    backdrop-filter: blur(12px) saturate(145%);
   }
 
   .glass-dropdown,
   .glass-elevated {
-    -webkit-backdrop-filter: blur(8px);
-    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(10px) saturate(140%);
+    backdrop-filter: blur(10px) saturate(140%);
   }
 }
 
