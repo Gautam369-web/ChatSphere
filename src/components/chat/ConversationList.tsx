@@ -944,21 +944,6 @@ export function ConversationList({
                           <AdaptiveGlassCounter value={unreadCount} follow />
                         </span>
                       )}
-
-                      {/* 3-dots options button on hover (desktop) */}
-                      <button
-                        type="button"
-                        aria-label={`Options for ${details.title}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setSelectedConvForMenu(conv);
-                        }}
-                        onKeyDown={e => e.stopPropagation()}
-                        className="size-10 sm:size-8 sm:opacity-0 group-hover:opacity-100 focus:opacity-100 rounded-full hover:bg-slate-200 dark:hover:bg-slate-700/70 text-slate-500 dark:text-slate-300 transition-opacity flex items-center justify-center cursor-pointer"
-                        title="Chat options"
-                      >
-                        <MoreVertical className="w-3.5 h-3.5" aria-hidden="true" />
-                      </button>
                     </div>
                   </div>
                 </div>

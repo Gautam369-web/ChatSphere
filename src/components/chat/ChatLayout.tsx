@@ -1755,32 +1755,27 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
 
   const mobileViewport = useMobileViewport();
   const activeConversation = conversations.find((c) => c.id === activeConversationId);
-  const lastActiveConvRef = React.useRef(activeConversation ?? null);
   const [closingConversation, setClosingConversation] = useState<typeof activeConversation | null>(null);
 
+  // Retain the closing conversation synchronously across Frame 0 so Back slides out without unmounting or flashing empty.
+  if (activeConversation && closingConversation?.id !== activeConversation.id) {
+    setClosingConversation(activeConversation);
+  }
+
   useEffect(() => {
-    if (activeConversation) {
-      lastActiveConvRef.current = activeConversation;
-      setClosingConversation(null);
-      return;
-    }
-    const prev = lastActiveConvRef.current;
+    if (activeConversation || !closingConversation) return;
     if (
-      prev &&
       typeof window !== "undefined" &&
       window.innerWidth < 768 &&
       !prefersReducedMotion()
     ) {
-      setClosingConversation(prev);
       const timer = window.setTimeout(() => {
-        lastActiveConvRef.current = null;
         setClosingConversation(null);
-      }, 250);
+      }, 240);
       return () => window.clearTimeout(timer);
     }
-    lastActiveConvRef.current = null;
     setClosingConversation(null);
-  }, [activeConversation]);
+  }, [activeConversation, closingConversation]);
 
   const displayConversation = activeConversation || closingConversation;
   const displayMessages =
@@ -1968,12 +1963,12 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
           key="tab-conversations"
           className="relative flex-1 flex h-full min-h-0 min-w-0 overflow-hidden cs-view-enter"
         >
-          {/* Conversation List (glides smoothly left on mobile chat open, parallax back on Back) */}
+          {/* Conversation List (native iOS/Android parallax push-left on open & smooth pop-right on back) */}
           <div
-            className={`max-md:absolute max-md:inset-0 max-md:z-10 max-md:w-full max-md:will-change-[transform,opacity] max-md:transition-[transform,opacity,visibility] max-md:duration-250 max-md:ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            className={`max-md:absolute max-md:inset-0 max-md:z-10 max-md:w-full max-md:transform-gpu max-md:will-change-[transform] max-md:transition-[transform,visibility] max-md:duration-[220ms] max-md:ease-[cubic-bezier(0.22,1,0.36,1)] ${
               activeConversationId
-                ? "max-md:-translate-x-[18%] max-md:opacity-0 max-md:pointer-events-none max-md:invisible max-md:[transition-delay:0ms,0ms,250ms]"
-                : "max-md:translate-x-0 max-md:opacity-100 max-md:pointer-events-auto max-md:visible max-md:[transition-delay:0ms,0ms,0ms]"
+                ? "max-md:-translate-x-[26%] max-md:pointer-events-none max-md:invisible max-md:[transition-delay:0ms,220ms]"
+                : "max-md:translate-x-0 max-md:pointer-events-auto max-md:visible max-md:[transition-delay:0ms,0ms]"
             } flex md:static md:w-auto h-full shrink-0`}
           >
             <ConversationList hiddenIds={gate.ids} hideChat={gate.ask}
@@ -1990,18 +1985,24 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
               }}
               onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
             />
+            <div
+              aria-hidden="true"
+              className={`md:hidden pointer-events-none absolute inset-0 z-30 bg-[#0E0916]/16 dark:bg-black/45 transition-opacity duration-[220ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                activeConversationId ? "opacity-100" : "opacity-0"
+              }`}
+            />
           </div>
 
-          {/* Chat Window Panel (glides smoothly in from right on mobile open, back to right on Back) */}
+          {/* Chat Window Panel (native full-opacity GPU slide in from right on open, slide out right on back) */}
           <main
             onDragEnter={handleChatDragEnter}
             onDragOver={handleChatDragOver}
             onDragLeave={handleChatDragLeave}
             onDrop={handleChatDrop}
-            className={`max-md:absolute max-md:inset-0 max-md:z-20 max-md:w-full max-md:will-change-[transform,opacity] max-md:transition-[transform,opacity,visibility] max-md:duration-250 max-md:ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            className={`max-md:absolute max-md:inset-0 max-md:z-20 max-md:w-full max-md:transform-gpu max-md:will-change-[transform] max-md:transition-[transform,visibility] max-md:duration-[220ms] max-md:ease-[cubic-bezier(0.22,1,0.36,1)] ${
               activeConversationId
-                ? "max-md:translate-x-0 max-md:opacity-100 max-md:pointer-events-auto max-md:visible max-md:shadow-[-16px_0_36px_rgba(14,9,22,0.18)] max-md:[transition-delay:0ms,0ms,0ms]"
-                : "max-md:translate-x-full max-md:opacity-0 max-md:pointer-events-none max-md:invisible max-md:[transition-delay:0ms,0ms,250ms]"
+                ? "max-md:translate-x-0 max-md:pointer-events-auto max-md:visible max-md:shadow-[-18px_0_40px_rgba(14,9,22,0.18)] max-md:[transition-delay:0ms,0ms]"
+                : "max-md:translate-x-full max-md:pointer-events-none max-md:invisible max-md:[transition-delay:0ms,220ms]"
             } flex flex-1 flex-col h-full min-h-0 overflow-clip bg-[#F5F6F9] dark:bg-[#0E0916] md:bg-transparent md:dark:bg-transparent md:static md:shadow-none min-w-0 relative`}
           >
             <DropzoneOverlay visible={isDragOver} accent="indigo" />
