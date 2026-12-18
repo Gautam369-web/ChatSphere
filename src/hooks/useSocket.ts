@@ -22,9 +22,14 @@ let socketInstance: Socket | null = null;
 let socketUserId: string | null = null;
 let boundSocketInstance: Socket | null = null;
 let convListFetchInFlight: Promise<void> | null = null;
+let lastSocketError: string | null = null;
 
 export function getSocket(): Socket | null {
   return socketInstance;
+}
+
+export function getSocketLastError(): string | null {
+  return lastSocketError;
 }
 
 export function resetSocket() {
@@ -35,6 +40,7 @@ export function resetSocket() {
   }
   boundSocketInstance = null;
   socketUserId = null;
+  lastSocketError = null;
 }
 
 export interface SocketFallbackUser {
@@ -110,11 +116,23 @@ export function useSocket(fallbackUser?: SocketFallbackUser | null) {
 
     socket.on("connect", () => {
       console.log("[Client Socket] Connected to server, ID:", socket.id);
+      lastSocketError = null;
       setSocket(socket);
       // Re-join currently active conversation after reconnect (e.g. mobile network switch)
       const activeConvId = useChatStore.getState().activeConversationId;
       if (activeConvId) {
         socket.emit("join_conversation", activeConvId);
+      }
+    });
+
+    socket.on("connect_error", (err: Error) => {
+      lastSocketError = err?.message || "Connection failed";
+      console.warn("[Client Socket] Connect error:", lastSocketError);
+    });
+
+    socket.on("disconnect", (reason: string) => {
+      if (reason && reason !== "io client disconnect") {
+        lastSocketError = reason;
       }
     });
 

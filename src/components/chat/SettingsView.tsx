@@ -8,7 +8,7 @@ import { saveOfflinePinVerifier } from "@/lib/offlinePin";
 import { clearOfflineCacheOnly } from "@/lib/offlineDb";
 import { sounds } from "@/lib/sound";
 import { useChatStore } from "@/store/useChatStore";
-import { useSocket, getSocket } from "@/hooks/useSocket";
+import { useSocket, getSocket, getSocketLastError } from "@/hooks/useSocket";
 import {
   MAX_AVATAR_DATA_URI_LENGTH,
   isSafeAvatarImageValue,
@@ -232,6 +232,7 @@ export function SettingsView({ fallbackUser, privateChats }: { fallbackUser?: Us
     webPushCount: number;
   } | null>(null);
   const [socketConnectedDiag, setSocketConnectedDiag] = useState(false);
+  const [socketErrorDiag, setSocketErrorDiag] = useState<string | null>(null);
   const [copiedDiag, setCopiedDiag] = useState(false);
   const [status, setStatus] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
@@ -244,7 +245,9 @@ export function SettingsView({ fallbackUser, privateChats }: { fallbackUser?: Us
 
   const refreshDiagnostics = useCallback(async (fetchServer = false) => {
     setDiagSnapshot(collectNotificationDiagnostics());
-    setSocketConnectedDiag(Boolean(getSocket()?.connected));
+    const liveSock = getSocket();
+    setSocketConnectedDiag(Boolean(liveSock?.connected));
+    setSocketErrorDiag(liveSock?.connected ? null : getSocketLastError());
     if (fetchServer) {
       try {
         const res = await fetch("/api/push/subscribe");
@@ -259,6 +262,25 @@ export function SettingsView({ fallbackUser, privateChats }: { fallbackUser?: Us
       } catch {}
     }
   }, []);
+
+  useEffect(() => {
+    if (!showDiagnostics) return;
+    const sock = getSocket();
+    if (!sock) return;
+    const syncSocketDiag = () => {
+      setSocketConnectedDiag(Boolean(sock.connected));
+      setSocketErrorDiag(sock.connected ? null : getSocketLastError());
+    };
+    syncSocketDiag();
+    sock.on("connect", syncSocketDiag);
+    sock.on("disconnect", syncSocketDiag);
+    sock.on("connect_error", syncSocketDiag);
+    return () => {
+      sock.off("connect", syncSocketDiag);
+      sock.off("disconnect", syncSocketDiag);
+      sock.off("connect_error", syncSocketDiag);
+    };
+  }, [showDiagnostics]);
 
   const fetchProfile = useCallback(async () => {
     setProfileLoadError(false);
@@ -1308,7 +1330,11 @@ export function SettingsView({ fallbackUser, privateChats }: { fallbackUser?: Us
                 <div>
                   <span className="text-[10px] text-slate-400 block">Socket</span>
                   <span className="font-mono font-medium text-slate-800 dark:text-slate-100">
-                    {socketConnectedDiag ? "Connected" : "Offline"}
+                    {socketConnectedDiag
+                      ? "Connected"
+                      : socketErrorDiag
+                      ? `Offline (${socketErrorDiag})`
+                      : "Offline"}
                   </span>
                 </div>
                 <div>
@@ -1344,6 +1370,7 @@ export function SettingsView({ fallbackUser, privateChats }: { fallbackUser?: Us
                       `perm=${diagSnapshot?.osPermission || deviceNotifPerm}`,
                       `fcm=${diagSnapshot?.fcmTokenPresent}`,
                       `socket=${socketConnectedDiag}`,
+                      ...(socketErrorDiag ? [`socketErr=${socketErrorDiag}`] : []),
                       `serverFcm=${serverPushDiag?.serverFcmConfigured}`,
                       `subs=FCM:${serverPushDiag?.fcmCount ?? "?"}/Web:${serverPushDiag?.webPushCount ?? "?"}`,
                     ].join(" | ");
