@@ -58,7 +58,7 @@ export default function ForgotPasswordPage() {
           <div className="flex justify-end -mt-1 mb-2">
             <AdaptiveGlassThemeButton size="sm" showLabel />
           </div>
-          <div className="text-center mb-6">
+          <div className="text-center mb-2">
             <img
               src="/icons/logo.png"
               alt="ChatSphere"
@@ -70,25 +70,29 @@ export default function ForgotPasswordPage() {
             </p>
           </div>
 
-          {status && (
-            <div
-              role="alert"
-              className={`mb-5 p-4 rounded-xl text-xs flex flex-col gap-2 ${
-                status.type === "success"
-                  ? "bg-[#F3E6FE] dark:bg-[#2E0260]/45 border border-[#9102E0]/25 dark:border-[#BC25FA]/35 text-[#430281] dark:text-[#FAFAFB]"
-                  : "bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 text-rose-700 dark:text-rose-300"
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                {status.type === "success" ? (
-                  <CheckCircle className="w-4 h-4 shrink-0 text-[#9102E0] dark:text-[#BC25FA]" />
-                ) : (
-                  <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
-                )}
-                <span>{status.text}</span>
+          <div className="min-h-[44px] mb-2 flex items-center" aria-live="polite">
+            {status ? (
+              <div
+                role="alert"
+                className={`w-full p-2.5 rounded-xl text-xs flex flex-col gap-2 ${
+                  status.type === "success"
+                    ? "bg-[#F3E6FE] dark:bg-[#2E0260]/45 border border-[#9102E0]/25 dark:border-[#BC25FA]/35 text-[#430281] dark:text-[#FAFAFB]"
+                    : "bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 text-rose-700 dark:text-rose-300"
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  {status.type === "success" ? (
+                    <CheckCircle className="w-4 h-4 shrink-0 text-[#9102E0] dark:text-[#BC25FA]" />
+                  ) : (
+                    <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
+                  )}
+                  <span>{status.text}</span>
+                </div>
               </div>
-            </div>
-          )}
+            ) : (
+              <span aria-hidden="true" className="text-xs select-none">&nbsp;</span>
+            )}
+          </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>

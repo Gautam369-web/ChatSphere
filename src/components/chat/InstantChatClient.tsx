@@ -982,24 +982,28 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
             </p>
           </div>
 
-          {errorMsg && (
-            <div role="alert" className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 text-rose-700 dark:text-rose-300 text-xs space-y-2.5">
-              <div className="flex items-start gap-2">
-                <AlertCircle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
-                <span className="leading-relaxed">{errorMsg}</span>
+          <div className="min-h-[40px] flex items-center" aria-live="polite">
+            {errorMsg ? (
+              <div role="alert" className="w-full p-2.5 rounded-2xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 text-rose-700 dark:text-rose-300 text-xs space-y-2.5">
+                <div className="flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
+                  <span className="leading-relaxed">{errorMsg}</span>
+                </div>
+                {notFoundRoomId && (
+                  <AdaptiveGlassButton
+                    size="md"
+                    material="tinted"
+                    onClick={() => handleCreateRoom(undefined, notFoundRoomId)}
+                    className="w-full bg-[#9102E0] hover:bg-[#7C02C0] text-[#FAFAFB]"
+                  >
+                    Create &amp; Open Room &ldquo;{notFoundRoomId}&rdquo; as Admin
+                  </AdaptiveGlassButton>
+                )}
               </div>
-              {notFoundRoomId && (
-                <AdaptiveGlassButton
-                  size="md"
-                  material="tinted"
-                  onClick={() => handleCreateRoom(undefined, notFoundRoomId)}
-                  className="w-full bg-[#9102E0] hover:bg-[#7C02C0] text-[#FAFAFB]"
-                >
-                  Create &amp; Open Room &ldquo;{notFoundRoomId}&rdquo; as Admin
-                </AdaptiveGlassButton>
-              )}
-            </div>
-          )}
+            ) : (
+              <span aria-hidden="true" className="text-xs select-none">&nbsp;</span>
+            )}
+          </div>
 
           {/* Tab Switcher */}
           <AdaptiveGlassTabs

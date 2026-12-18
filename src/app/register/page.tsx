@@ -210,7 +210,7 @@ export default function RegisterPage() {
             <AdaptiveGlassThemeButton size="sm" showLabel />
           </div>
           {/* Logo & Header */}
-          <div className="flex flex-col items-center text-center mb-6">
+          <div className="flex flex-col items-center text-center mb-2">
             <img
               src="/icons/logo.png"
               alt="ChatSphere"
@@ -226,20 +226,22 @@ export default function RegisterPage() {
             </p>
           </div>
 
-          {/* Feedback Banners */}
-          {errorMessage && (
-            <div role="alert" className="mb-4 p-3 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2 text-pretty">
-              <AlertCircle className="w-4 h-4 shrink-0 text-rose-500 dark:text-rose-400" aria-hidden="true" />
-              <span>{errorMessage}</span>
-            </div>
-          )}
-
-          {successMessage && (
-            <div className="mb-4 p-3 rounded-xl bg-[#F3E6FE] dark:bg-[#2E0260]/45 border border-[#9102E0]/25 dark:border-[#BC25FA]/35 text-[#430281] dark:text-[#FAFAFB] text-xs flex items-center gap-2">
-              <CheckCircle className="w-4 h-4 shrink-0 text-[#9102E0] dark:text-[#BC25FA]" />
-              <span>{successMessage}</span>
-            </div>
-          )}
+          {/* Reserved fixed-height feedback slot prevents form shifting on errors */}
+          <div className="min-h-[44px] mb-2 flex items-center" aria-live="polite">
+            {errorMessage ? (
+              <div role="alert" className="w-full p-2.5 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2 text-pretty">
+                <AlertCircle className="w-4 h-4 shrink-0 text-rose-500 dark:text-rose-400" aria-hidden="true" />
+                <span>{errorMessage}</span>
+              </div>
+            ) : successMessage ? (
+              <div role="status" className="w-full p-2.5 rounded-xl bg-[#F3E6FE] dark:bg-[#2E0260]/45 border border-[#9102E0]/25 dark:border-[#BC25FA]/35 text-[#430281] dark:text-[#FAFAFB] text-xs flex items-center gap-2">
+                <CheckCircle className="w-4 h-4 shrink-0 text-[#9102E0] dark:text-[#BC25FA]" />
+                <span>{successMessage}</span>
+              </div>
+            ) : (
+              <span aria-hidden="true" className="text-xs select-none">&nbsp;</span>
+            )}
+          </div>
 
           <AnimatePresence mode="wait">
             {step === 1 ? (

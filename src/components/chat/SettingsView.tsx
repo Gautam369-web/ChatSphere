@@ -797,14 +797,14 @@ export function SettingsView({ fallbackUser, privateChats }: { fallbackUser?: Us
         </div>
       )}
 
-      {/* Feedback Toast */}
+      {/* Floating feedback toast avoids shifting settings controls vertically */}
       {status && (
         <div
           role="status"
-          className={`p-3.5 rounded-2xl text-sm flex items-center justify-between gap-2 border cs-sheet-down ${
+          className={`fixed top-[max(0.75rem,env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-[90] w-[min(26rem,calc(100%-2rem))] p-3.5 rounded-2xl text-sm flex items-center justify-between gap-2 border shadow-xl backdrop-blur-xl cs-sheet-down ${
             status.type === "success"
-              ? "bg-[#F1DFFD] dark:bg-[#430281]/50 border-[#9102E0]/35 dark:border-[#BC25FA]/40 text-[#430281] dark:text-[#FAFAFB]"
-              : "bg-rose-50 dark:bg-rose-950/35 border-rose-500/35 text-rose-700 dark:text-rose-300"
+              ? "bg-[#F1DFFD]/95 dark:bg-[#430281]/95 border-[#9102E0]/35 dark:border-[#BC25FA]/45 text-[#430281] dark:text-[#FAFAFB]"
+              : "bg-rose-50/95 dark:bg-rose-950/95 border-rose-500/40 text-rose-700 dark:text-rose-200"
           }`}
         >
           <span className="flex items-center gap-2 font-medium">

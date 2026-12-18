@@ -32,6 +32,7 @@ export function PasscodeGate({ initialUser, hasPasscode }: PasscodeGateProps) {
   const [confirmPin, setConfirmPin] = useState("");
   const [showDigits, setShowDigits] = useState(false);
   const [error, setError] = useState("");
+  const [errorSeq, setErrorSeq] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isOffline, setIsOffline] = useState(false);
   const isSubmittingRef = useRef(false);
@@ -88,6 +89,7 @@ export function PasscodeGate({ initialUser, hasPasscode }: PasscodeGateProps) {
               ? "Incorrect 4-digit passcode"
               : "Connect online once on this device to enable offline PIN unlock."
           );
+          setErrorSeq((n) => n + 1);
           return;
         }
 
@@ -120,9 +122,11 @@ export function PasscodeGate({ initialUser, hasPasscode }: PasscodeGateProps) {
 
         setPin("");
         setError(data?.error || "Incorrect 4-digit passcode");
+        setErrorSeq((n) => n + 1);
       } catch {
         setPin("");
         setError("Unable to verify passcode right now. Please try again.");
+        setErrorSeq((n) => n + 1);
       } finally {
         isSubmittingRef.current = false;
         setIsSubmitting(false);
@@ -237,7 +241,12 @@ export function PasscodeGate({ initialUser, hasPasscode }: PasscodeGateProps) {
   return (
     <div className="relative isolate min-h-dvh w-full flex items-center justify-center p-4 transition-colors overflow-hidden">
       <div className="liquid-backdrop" aria-hidden="true" />
-      <AdaptiveGlassCard live tint={0.16} blur={0} className="w-full max-w-sm rounded-3xl p-6 space-y-5 relative z-10 cs-view-enter">
+      <AdaptiveGlassCard live tint={0.16} blur={0} className="w-full max-w-sm rounded-3xl p-6 space-y-4 relative z-10 cs-view-enter">
+        {isOffline && (
+          <span className="absolute top-3.5 right-3.5 inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[#E3E5EB] dark:bg-[#2E0260]/60 text-[#240251] dark:text-[#D0D2DC] pointer-events-none">
+            Offline
+          </span>
+        )}
         {/* User & Brand Header */}
         <div className="flex flex-col items-center text-center gap-2">
           <div className="relative">
@@ -251,52 +260,59 @@ export function PasscodeGate({ initialUser, hasPasscode }: PasscodeGateProps) {
               <Lock className="w-3.5 h-3.5" />
             </span>
           </div>
-          <div>
+          <div className="w-full min-w-0">
             <h1 className="text-lg font-bold text-slate-900 dark:text-white">
               {status === "setup" ? "Create 4-Digit Passcode" : "Enter 4-Digit Passcode"}
             </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
               {initialUser.name || initialUser.username} ({initialUser.email})
             </p>
-            {isOffline && (
-              <span className="inline-flex items-center gap-1 mt-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#E3E5EB] dark:bg-[#2E0260]/60 text-[#240251] dark:text-[#D0D2DC]">
-                Offline mode
-              </span>
-            )}
           </div>
         </div>
 
         {status === "setup" && (
-          <div className="p-3 rounded-2xl bg-[#F3E6FE] dark:bg-[#2E0260]/45 border border-[#9102E0]/25 dark:border-[#BC25FA]/35 flex items-start gap-2.5 text-left">
-            <ShieldAlert className="w-4 h-4 text-[#9102E0] dark:text-[#BC25FA] shrink-0 mt-0.5" />
-            <p className="text-xs text-[#240251] dark:text-[#FAFAFB] leading-relaxed">
-              <strong>Security notice:</strong> Your account does not have a 4-digit passcode yet. Create one now to unlock and protect your chats.
-            </p>
-          </div>
-        )}
-
-        {error && (
-          <div
-            role="alert"
-            className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs text-center font-medium"
-          >
-            {error}
-          </div>
+          <>
+            <div className="p-3 rounded-2xl bg-[#F3E6FE] dark:bg-[#2E0260]/45 border border-[#9102E0]/25 dark:border-[#BC25FA]/35 flex items-start gap-2.5 text-left">
+              <ShieldAlert className="w-4 h-4 text-[#9102E0] dark:text-[#BC25FA] shrink-0 mt-0.5" />
+              <p className="text-xs text-[#240251] dark:text-[#FAFAFB] leading-relaxed">
+                <strong>Security notice:</strong> Your account does not have a 4-digit passcode yet. Create one now to unlock and protect your chats.
+              </p>
+            </div>
+            <div className="h-10 flex items-center justify-center">
+              {error ? (
+                <div
+                  role="alert"
+                  className="w-full px-3 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs text-center font-medium line-clamp-2 leading-tight"
+                >
+                  {error}
+                </div>
+              ) : (
+                <span aria-hidden="true" className="text-xs text-transparent select-none">
+                  &nbsp;
+                </span>
+              )}
+            </div>
+          </>
         )}
 
         {status === "locked" ? (
           <>
-            {/* 4-Digit PIN Indicator Dots */}
-            <div className="flex items-center justify-center gap-3 py-1">
+            {/* 4-Digit PIN Indicator Dots (shakes on wrong PIN without moving the keypad) */}
+            <div
+              key={errorSeq}
+              className={`flex items-center justify-center gap-3 py-1 ${error && errorSeq > 0 ? "cs-shake" : ""}`}
+            >
               {[0, 1, 2, 3].map((idx) => {
                 const digit = pin[idx];
                 const filled = Boolean(digit);
                 return (
                   <div
                     key={idx}
-                    className={`w-12 h-14 rounded-2xl border-2 flex items-center justify-center text-lg font-bold transition-all ${
-                      filled
-                        ? "border-[#9102E0] bg-[#9102E0]/12 dark:border-[#BC25FA] dark:bg-[#9102E0]/20 text-slate-900 dark:text-white scale-105"
+                    className={`w-12 h-14 rounded-2xl border-2 flex items-center justify-center text-lg font-bold transition-colors ${
+                      error
+                        ? "border-rose-400 dark:border-rose-500/70 bg-rose-50/70 dark:bg-rose-500/10 text-rose-700 dark:text-rose-200"
+                        : filled
+                        ? "border-[#9102E0] bg-[#9102E0]/12 dark:border-[#BC25FA] dark:bg-[#9102E0]/20 text-slate-900 dark:text-white"
                         : "border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/70 text-slate-400"
                     }`}
                   >
@@ -314,11 +330,25 @@ export function PasscodeGate({ initialUser, hasPasscode }: PasscodeGateProps) {
               </button>
             </div>
 
-            {isSubmitting && (
-              <p className="text-center text-xs text-[#7C02C0] dark:text-[#BC25FA] font-medium animate-pulse">
-                Verifying passcode...
-              </p>
-            )}
+            {/* Reserved fixed-height status slot prevents keypad jumps on wrong PIN / verify */}
+            <div className="h-11 flex items-center justify-center" aria-live="polite">
+              {error ? (
+                <div
+                  role="alert"
+                  className="w-full px-3 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs text-center font-medium line-clamp-2 leading-tight"
+                >
+                  {error}
+                </div>
+              ) : isSubmitting ? (
+                <p className="text-center text-xs text-[#7C02C0] dark:text-[#BC25FA] font-medium animate-pulse">
+                  Verifying passcode...
+                </p>
+              ) : (
+                <p className="text-center text-xs text-slate-400 dark:text-slate-500 select-none">
+                  Tap 4 digits to unlock
+                </p>
+              )}
+            </div>
 
             {/* Touch Numeric Keypad (also supports physical keyboard above) */}
             <div className="grid grid-cols-3 gap-2.5 select-none">

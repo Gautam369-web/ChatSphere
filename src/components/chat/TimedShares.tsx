@@ -276,11 +276,15 @@ export function TimedShares({
               </AdaptiveGlassButton>
             </SurfaceCard>
 
-            {(entries.isError || error) && (
-              <p role="alert" className="text-xs font-medium text-rose-600 dark:text-rose-300">
-                {error || "Unable to load shares."}
-              </p>
-            )}
+            <p
+              role={entries.isError || error ? "alert" : undefined}
+              aria-live="polite"
+              className={`min-h-[18px] text-xs font-medium text-rose-600 dark:text-rose-300 ${
+                entries.isError || error ? "" : "invisible select-none"
+              }`}
+            >
+              {entries.isError || error ? error || "Unable to load shares." : "\u00A0"}
+            </p>
             {!entries.isError &&
               entries.data
                 ?.filter((row) => Date.parse(row.expiresAt) > now)

@@ -61,7 +61,7 @@ function ResetPasswordForm() {
 
   return (
     <AdaptiveGlassCard live tint={0.16} blur={0} className="p-6 sm:p-8 rounded-3xl">
-      <div className="text-center mb-6">
+      <div className="text-center mb-2">
         <img
           src="/icons/logo.png"
           alt="ChatSphere"
@@ -71,23 +71,27 @@ function ResetPasswordForm() {
         <p className="text-sm text-slate-600 dark:text-slate-400 mt-1 text-pretty">Choose a strong password for your account</p>
       </div>
 
-      {status && (
-        <div
-          role="alert"
-          className={`mb-5 p-3 rounded-xl text-xs flex items-center gap-2 ${
-            status.type === "success"
-              ? "bg-[#F3E6FE] dark:bg-[#2E0260]/45 border border-[#9102E0]/25 dark:border-[#BC25FA]/35 text-[#430281] dark:text-[#FAFAFB]"
-              : "bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 text-rose-700 dark:text-rose-300"
-          }`}
-        >
-          {status.type === "success" ? (
-            <CheckCircle className="w-4 h-4 shrink-0 text-[#9102E0] dark:text-[#BC25FA]" />
-          ) : (
-            <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
-          )}
-          <span>{status.text}</span>
-        </div>
-      )}
+      <div className="min-h-[44px] mb-2 flex items-center" aria-live="polite">
+        {status ? (
+          <div
+            role="alert"
+            className={`w-full p-2.5 rounded-xl text-xs flex items-center gap-2 ${
+              status.type === "success"
+                ? "bg-[#F3E6FE] dark:bg-[#2E0260]/45 border border-[#9102E0]/25 dark:border-[#BC25FA]/35 text-[#430281] dark:text-[#FAFAFB]"
+                : "bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 text-rose-700 dark:text-rose-300"
+            }`}
+          >
+            {status.type === "success" ? (
+              <CheckCircle className="w-4 h-4 shrink-0 text-[#9102E0] dark:text-[#BC25FA]" />
+            ) : (
+              <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
+            )}
+            <span>{status.text}</span>
+          </div>
+        ) : (
+          <span aria-hidden="true" className="text-xs select-none">&nbsp;</span>
+        )}
+      </div>
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>

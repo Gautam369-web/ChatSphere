@@ -250,11 +250,13 @@ export function PrivateChats({
               </AdaptiveGlassButton>
             </form>
           )}
-          {error && (
-            <p role="alert" className="text-xs font-medium text-rose-600 dark:text-rose-300">
-              {error}
-            </p>
-          )}
+          <p
+            role={error ? "alert" : undefined}
+            aria-live="polite"
+            className={`min-h-[20px] text-xs font-medium text-rose-600 dark:text-rose-300 ${error ? "" : "invisible select-none"}`}
+          >
+            {error || "\u00A0"}
+          </p>
         </div>
 
         <AdaptiveGlassDialogFooter>

@@ -208,11 +208,18 @@ export function NewChatModal({
               </p>
             </div>
 
-            {codeFeedback && (
-              <p className="text-xs text-rose-600 dark:text-rose-400 bg-rose-500/10 px-3 py-1.5 rounded-xl border border-rose-500/20 w-full">
-                {codeFeedback}
-              </p>
-            )}
+            <div className="w-full min-h-[34px] flex items-center justify-center" aria-live="polite">
+              {codeFeedback ? (
+                <p
+                  role="alert"
+                  className="text-xs text-rose-600 dark:text-rose-400 bg-rose-500/10 px-3 py-1.5 rounded-xl border border-rose-500/20 w-full leading-tight line-clamp-2"
+                >
+                  {codeFeedback}
+                </p>
+              ) : (
+                <span aria-hidden="true" className="text-xs select-none">&nbsp;</span>
+              )}
+            </div>
 
             <input
               type="text"

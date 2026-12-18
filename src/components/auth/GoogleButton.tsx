@@ -130,12 +130,17 @@ export function GoogleButton({ text = "Continue with Google", callbackUrl = "/ch
         )}
       </AdaptiveGlassButton>
 
-      {error && <p role="alert" className="text-sm text-center text-rose-700 dark:text-rose-300">{error}</p>}
-      {webViewNotice && (
-        <p role="status" className="text-[11px] text-[#7C02C0] dark:text-[#BC25FA] text-center px-2">
-          Update the Android APK or open in your device browser to sign in with Google, or use Email &amp; Password below.
-        </p>
-      )}
+      <div className="min-h-[20px]" aria-live="polite">
+        {error ? (
+          <p role="alert" className="text-xs text-center text-rose-700 dark:text-rose-300 leading-tight">{error}</p>
+        ) : webViewNotice ? (
+          <p role="status" className="text-[11px] text-[#7C02C0] dark:text-[#BC25FA] text-center px-2 leading-tight">
+            Update the Android APK or open in your device browser to sign in with Google, or use Email &amp; Password below.
+          </p>
+        ) : (
+          <span aria-hidden="true" className="text-xs select-none">&nbsp;</span>
+        )}
+      </div>
     </div>
   );
 }
