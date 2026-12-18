@@ -70,11 +70,11 @@ export default function ForgotPasswordPage() {
             </p>
           </div>
 
-          <div className="min-h-[44px] mb-2 flex items-center" aria-live="polite">
+          <div className="min-h-[56px] mb-2 flex items-center" aria-live="polite">
             {status ? (
               <div
                 role="alert"
-                className={`w-full p-2.5 rounded-xl text-xs flex flex-col gap-2 ${
+                className={`w-full px-2.5 py-2 leading-snug rounded-xl text-xs flex flex-col gap-2 ${
                   status.type === "success"
                     ? "bg-[#F3E6FE] dark:bg-[#2E0260]/45 border border-[#9102E0]/25 dark:border-[#BC25FA]/35 text-[#430281] dark:text-[#FAFAFB]"
                     : "bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 text-rose-700 dark:text-rose-300"

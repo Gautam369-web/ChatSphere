@@ -18,6 +18,7 @@
     "prisma:push": "prisma db push",
     "prisma:seed": "node prisma/seed.mjs",
     "test": "node --test",
+    "test:e2e": "playwright test",
     "android:sync": "npm --prefix mobile run cap:sync",
     "android:open": "npm --prefix mobile run cap:open",
     "android:debug": "npm --prefix mobile run android:debug",
@@ -71,6 +72,7 @@
     "zustand": "^4.5.5"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "concurrently": "^9.0.1"
   }
 }

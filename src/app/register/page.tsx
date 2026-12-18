@@ -227,14 +227,14 @@ export default function RegisterPage() {
           </div>
 
           {/* Reserved fixed-height feedback slot prevents form shifting on errors */}
-          <div className="min-h-[44px] mb-2 flex items-center" aria-live="polite">
+          <div className="min-h-[56px] mb-2 flex items-center" aria-live="polite">
             {errorMessage ? (
-              <div role="alert" className="w-full p-2.5 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2 text-pretty">
+              <div role="alert" className="w-full px-2.5 py-2 leading-snug rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2 text-pretty">
                 <AlertCircle className="w-4 h-4 shrink-0 text-rose-500 dark:text-rose-400" aria-hidden="true" />
                 <span>{errorMessage}</span>
               </div>
             ) : successMessage ? (
-              <div role="status" className="w-full p-2.5 rounded-xl bg-[#F3E6FE] dark:bg-[#2E0260]/45 border border-[#9102E0]/25 dark:border-[#BC25FA]/35 text-[#430281] dark:text-[#FAFAFB] text-xs flex items-center gap-2">
+              <div role="status" className="w-full px-2.5 py-2 leading-snug rounded-xl bg-[#F3E6FE] dark:bg-[#2E0260]/45 border border-[#9102E0]/25 dark:border-[#BC25FA]/35 text-[#430281] dark:text-[#FAFAFB] text-xs flex items-center gap-2">
                 <CheckCircle className="w-4 h-4 shrink-0 text-[#9102E0] dark:text-[#BC25FA]" />
                 <span>{successMessage}</span>
               </div>
