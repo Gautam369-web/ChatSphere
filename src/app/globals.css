@@ -378,7 +378,7 @@ textarea {
     inset 0 -1px 0 rgba(0, 0, 0, 0.24);
 }
 
-/* Clean logo silver-ice and deep plum backdrop with radial-faded grid only */
+/* Clean logo silver-ice and deep plum solid backdrop */
 .liquid-backdrop {
   position: absolute;
   inset: 0;
@@ -391,28 +391,6 @@ textarea {
 
 .dark .liquid-backdrop {
   background-color: #0e0916;
-}
-
-.liquid-backdrop-grid {
-  position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(to right, rgba(0, 0, 0, 0.085) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(0, 0, 0, 0.085) 1px, transparent 1px);
-  background-size: 40px 40px;
-  background-position: center center;
-  mask-image: radial-gradient(ellipse 72% 72% at 50% 50%, #000 32%, transparent 90%);
-  -webkit-mask-image: radial-gradient(ellipse 72% 72% at 50% 50%, #000 32%, transparent 90%);
-}
-
-.dark .liquid-backdrop-grid {
-  background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.085) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.085) 1px, transparent 1px);
-  background-size: 40px 40px;
-  background-position: center center;
-  mask-image: radial-gradient(ellipse 72% 72% at 50% 50%, #000 32%, transparent 90%);
-  -webkit-mask-image: radial-gradient(ellipse 72% 72% at 50% 50%, #000 32%, transparent 90%);
 }
 
 /* Keep focus rings clean around LiquidGlass hosts */
@@ -451,12 +429,6 @@ html[data-theme-wave]::view-transition-new(root) {
 
 /* Mobile & Android WebView GPU tuning: genuine frosted LiquidGlass without fullscreen mask or heavy saturate chains */
 @media (max-width: 767px), (pointer: coarse) {
-  .liquid-backdrop-grid,
-  .dark .liquid-backdrop-grid {
-    -webkit-mask-image: none;
-    mask-image: none;
-  }
-
   .glass-panel {
     -webkit-backdrop-filter: blur(10px) saturate(135%);
     backdrop-filter: blur(10px) saturate(135%);

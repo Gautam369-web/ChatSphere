@@ -1840,9 +1840,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
       }
       className="fixed inset-0 isolate flex w-full overflow-clip bg-transparent text-slate-900 dark:text-slate-100 font-sans transition-colors duration-200 select-none cs-app-enter"
     >
-      <div className="liquid-backdrop" data-glass-skip="">
-        <div className="liquid-backdrop-grid" data-glass-skip="" />
-      </div>
+      <div className="liquid-backdrop" data-glass-skip="" aria-hidden="true" />
       {/* 1-Tap Device Notification Prompt (when inside a chat on mobile or desktop) */}
       {showNotifPrompt && !liveNotification && activeConversationId && (
         <SurfaceCard
@@ -2235,9 +2233,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
               </div>
             ) : (
               <div key="empty-chat" className="relative isolate flex-1 flex flex-col items-center justify-center text-center p-6 overflow-hidden cs-view-enter">
-                <div className="liquid-backdrop">
-                  <div className="liquid-backdrop-grid" />
-                </div>
+                <div className="liquid-backdrop" aria-hidden="true" />
                 <AdaptiveGlassCard
                   live
                   tint={0.16}

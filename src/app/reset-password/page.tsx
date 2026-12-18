@@ -159,9 +159,7 @@ function ResetPasswordForm() {
 export default function ResetPasswordPage() {
   return (
     <div className="relative isolate min-h-dvh w-full flex items-center justify-center p-4 overflow-hidden">
-      <div className="liquid-backdrop">
-        <div className="liquid-backdrop-grid" />
-      </div>
+      <div className="liquid-backdrop" aria-hidden="true" />
       <motion.div
         initial={{ opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}

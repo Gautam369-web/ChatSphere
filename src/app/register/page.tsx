@@ -198,9 +198,7 @@ export default function RegisterPage() {
 
   return (
     <div className="relative isolate min-h-dvh w-full flex items-center justify-center p-4 transition-colors duration-200 overflow-hidden">
-      <div className="liquid-backdrop">
-        <div className="liquid-backdrop-grid" />
-      </div>
+      <div className="liquid-backdrop" aria-hidden="true" />
       <motion.div
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}

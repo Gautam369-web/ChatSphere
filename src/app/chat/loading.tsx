@@ -16,9 +16,7 @@ export default function ChatLoading() {
         <ConversationListSkeleton count={7} />
       </div>
       <div className="relative isolate hidden md:flex flex-1 h-full overflow-hidden">
-        <div className="liquid-backdrop">
-          <div className="liquid-backdrop-grid" />
-        </div>
+        <div className="liquid-backdrop" aria-hidden="true" />
       </div>
     </div>
   );

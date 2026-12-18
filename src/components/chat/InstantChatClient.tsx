@@ -905,9 +905,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
   if (!activeRoomId) {
     return (
       <div className="relative isolate min-h-[100dvh] w-full flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
-        <div className="liquid-backdrop">
-          <div className="liquid-backdrop-grid" aria-hidden="true" />
-        </div>
+        <div className="liquid-backdrop" aria-hidden="true" />
         <AdaptiveGlassCard
           live
           tint={0.16}
