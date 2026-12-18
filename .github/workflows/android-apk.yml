@@ -97,6 +97,39 @@ jobs:
       - name: Sync Capacitor Android configuration
         run: npm run android:sync
 
+      - name: Cache Gradle wrapper and dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: chatsphere-gradle-${{ runner.os }}-${{ hashFiles('mobile/android/**/*.gradle*', 'mobile/android/gradle/wrapper/gradle-wrapper.properties', 'mobile/package-lock.json') }}
+          restore-keys: |
+            chatsphere-gradle-${{ runner.os }}-
+
+      - name: Configure Gradle Maven Central mirror
+        run: |
+          mkdir -p ~/.gradle
+          cat << 'EOF' > ~/.gradle/init.gradle
+          // Prefer Google's Maven Central mirror before mavenCentral() to avoid GitHub runner HTTP 429 limits.
+          gradle.beforeProject { project ->
+              project.buildscript.repositories {
+                  google()
+                  maven {
+                      name = 'GoogleMavenCentralMirror'
+                      url = project.uri('https://maven-central.storage-download.googleapis.com/maven2/')
+                  }
+              }
+              project.repositories {
+                  google()
+                  maven {
+                      name = 'GoogleMavenCentralMirror'
+                      url = project.uri('https://maven-central.storage-download.googleapis.com/maven2/')
+                  }
+              }
+          }
+          EOF
+
       - name: Build Android APK
         working-directory: mobile/android
         env:
