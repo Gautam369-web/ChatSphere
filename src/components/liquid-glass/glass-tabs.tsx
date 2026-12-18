@@ -34,6 +34,8 @@ export type GlassTabsProps<T extends string> = {
   size?: 'sm' | 'md' | 'lg'
   /** Classes of the selected (resting) pill; its background colour is the lens colour. */
   highlightClassName?: string
+  /** Stretch equally across the container width so tabs fit cleanly on narrow screens. */
+  fullWidth?: boolean
   className?: string
 }
 
@@ -41,6 +43,12 @@ const sizes = {
   sm: 'h-7 px-3 text-xs gap-1.5 [&_svg]:size-3.5',
   md: 'h-8 px-3.5 text-[13px] gap-1.5 [&_svg]:size-4',
   lg: 'h-10 px-4 text-sm gap-2 [&_svg]:size-4',
+}
+
+const fullWidthSizes = {
+  sm: 'h-7 px-1.5 sm:px-2.5 text-[11px] sm:text-xs gap-1 [&_svg]:size-3.5',
+  md: 'h-8 px-2 sm:px-3 text-xs gap-1 [&_svg]:size-4',
+  lg: 'h-10 px-2.5 sm:px-4 text-xs sm:text-sm gap-1.5 [&_svg]:size-4',
 }
 
 // Outer corners concentric with the pill items (`item half-height + p-1`).
@@ -58,10 +66,12 @@ export function GlassTabs<T extends string>({
   name,
   size = 'md',
   highlightClassName = 'bg-white dark:bg-neutral-700',
+  fullWidth = false,
   className = '',
   ...aria
 }: GlassTabsProps<T>) {
   const vertical = orientation === 'vertical'
+  const stretch = fullWidth && !vertical
   const corners = /(^|\s)!?rounded-/.test(className) ? '' : vertical ? stacked[size] : 'rounded-full'
   return (
     <SegmentedControl<T>
@@ -73,7 +83,7 @@ export function GlassTabs<T extends string>({
       orientation={orientation}
       name={name}
       data-glass-host=""
-      className={`relative isolate inline-flex ${vertical ? 'flex-col items-stretch' : 'items-center'} gap-1 ${corners} bg-black/[0.05] p-1 dark:bg-white/[0.08] ${className}`}
+      className={`relative isolate ${stretch ? 'flex w-full gap-0.5 sm:gap-1' : 'inline-flex gap-1'} ${vertical ? 'flex-col items-stretch' : 'items-center'} ${corners} bg-black/[0.05] p-1 dark:bg-white/[0.08] ${className}`}
     >
       <GlassLens value={value} orientation={orientation} />
       {options.map((o) => {
@@ -83,7 +93,7 @@ export function GlassTabs<T extends string>({
             key={o.value}
             value={o.value}
             aria-label={o['aria-label']}
-            className={`relative inline-flex cursor-pointer items-center justify-center rounded-full font-semibold whitespace-nowrap transition-colors duration-200 outline-none [[data-glass-moving]_&]:transition-none select-none focus-visible:ring-2 focus-visible:ring-[#3291FF] [&_svg]:shrink-0 ${sizes[size]} ${
+            className={`relative inline-flex ${stretch ? 'flex-auto min-w-0' : ''} cursor-pointer items-center justify-center rounded-full font-semibold whitespace-nowrap transition-colors duration-200 outline-none [[data-glass-moving]_&]:transition-none select-none focus-visible:ring-2 focus-visible:ring-[#3291FF] [&_svg]:shrink-0 ${stretch ? fullWidthSizes[size] : sizes[size]} ${
               selected
                 ? 'text-neutral-900 dark:text-white [[data-glass-traveling]_&]:text-neutral-500 dark:[[data-glass-traveling]_&]:text-neutral-400'
                 : 'text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white'
@@ -97,7 +107,7 @@ export function GlassTabs<T extends string>({
               />
             )}
             {o.icon && <span className="relative z-20 flex">{o.icon}</span>}
-            {o.label !== undefined && o.label !== null && o.label !== '' && <span className="relative z-20">{o.label}</span>}
+            {o.label !== undefined && o.label !== null && o.label !== '' && <span className={`relative z-20 ${stretch ? 'truncate' : ''}`}>{o.label}</span>}
           </SegmentedControlItem>
         )
       })}

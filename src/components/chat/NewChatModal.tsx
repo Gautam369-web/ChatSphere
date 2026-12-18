@@ -167,11 +167,12 @@ export function NewChatModal({
     >
       <AdaptiveGlassDialogContent className="!p-0 max-h-[88dvh] flex flex-col !overflow-hidden">
         {/* Modal Header */}
-        <div className="p-4 border-b border-black/[0.08] dark:border-white/10 bg-[#FAFAFB]/92 dark:bg-[#171024]/92 flex items-center justify-between gap-2 shrink-0">
-          <div className="min-w-0 flex-1 overflow-x-auto sm:overflow-visible no-scrollbar">
+        <div className="px-3 py-3 sm:p-4 border-b border-black/[0.08] dark:border-white/10 bg-[#FAFAFB]/92 dark:bg-[#171024]/92 flex items-center justify-between gap-1.5 sm:gap-2 shrink-0">
+          <div className="min-w-0 flex-1">
             <AdaptiveGlassTabs
               aria-label="New conversation type"
               size="sm"
+              fullWidth
               value={tab}
               onValueChange={setTab}
               options={[
@@ -188,7 +189,7 @@ export function NewChatModal({
             material="tinted"
             onClick={onClose}
             aria-label="Close modal"
-            className="size-8 !px-0"
+            className="size-8 !px-0 shrink-0"
           >
             <X className="w-4 h-4" />
           </AdaptiveGlassButton>
@@ -241,7 +242,7 @@ export function NewChatModal({
                 className="w-full py-2.5 px-3 rounded-xl font-semibold text-xs text-[#7C02C0] dark:text-[#FAFAFB] bg-[#9102E0]/12 hover:bg-[#9102E0]/20 dark:bg-[#9102E0]/18 dark:hover:bg-[#9102E0]/28 border border-[#9102E0]/30 dark:border-[#BC25FA]/35 transition flex items-center justify-center gap-2"
               >
                 <Sparkles className="w-3.5 h-3.5 text-[#7C02C0] dark:text-[#BC25FA]" />
-                <span>Create Instant Guest Room (No Login for Guests)</span>
+                <span>Create Instant Guest Room</span>
               </Link>
             </div>
           </form>
@@ -264,12 +265,12 @@ export function NewChatModal({
             </div>
 
             <div className="w-full rounded-2xl border border-black/10 dark:border-white/10 bg-black/[0.03] dark:bg-white/[0.03] p-4 space-y-3 text-left">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-[#D0D2DC] flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-[#7C02C0] dark:text-[#BC25FA]" aria-hidden="true" />
-                  Instant Chat (No History)
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-[#D0D2DC] flex items-center gap-1.5 whitespace-nowrap">
+                  <Sparkles className="w-3.5 h-3.5 text-[#7C02C0] dark:text-[#BC25FA] shrink-0" aria-hidden="true" />
+                  Instant Chat
                 </span>
-                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#9102E0]/15 text-[#7C02C0] dark:text-[#F1DFFD] border border-[#BC25FA]/25">
+                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#9102E0]/15 text-[#7C02C0] dark:text-[#F1DFFD] border border-[#BC25FA]/25 whitespace-nowrap shrink-0">
                   Auto-deletes 24h
                 </span>
               </div>
@@ -279,19 +280,19 @@ export function NewChatModal({
                   href="/instant"
                   prefetch={false}
                   onClick={(e) => handleOpenInstantRoom(e, "/instant")}
-                  className="py-2.5 px-3 rounded-xl font-semibold text-xs text-slate-900 dark:text-[#FAFAFB] bg-black/[0.06] hover:bg-black/[0.1] dark:bg-white/10 dark:hover:bg-white/15 border border-black/10 dark:border-white/15 transition flex items-center justify-center gap-1.5"
+                  className="min-h-[42px] py-2.5 px-3 rounded-xl font-semibold text-xs text-slate-900 dark:text-[#FAFAFB] bg-black/[0.06] hover:bg-black/[0.1] dark:bg-white/10 dark:hover:bg-white/15 border border-black/10 dark:border-white/15 transition flex items-center justify-center gap-1.5 whitespace-nowrap"
                 >
-                  <LogIn className="w-3.5 h-3.5 text-[#7C02C0] dark:text-[#BC25FA]" aria-hidden="true" />
+                  <LogIn className="w-3.5 h-3.5 text-[#7C02C0] dark:text-[#BC25FA] shrink-0" aria-hidden="true" />
                   <span>Join by ID</span>
                 </Link>
                 <Link
                   href="/instant?create=1"
                   prefetch={false}
                   onClick={(e) => handleOpenInstantRoom(e, "/instant?create=1")}
-                  className="py-2.5 px-3 rounded-xl font-semibold text-xs text-[#FAFAFB] bg-gradient-to-r from-[#9102E0] via-[#7C02C0] to-[#BC25FA] hover:brightness-110 shadow-md shadow-[#9102E0]/25 transition flex items-center justify-center gap-1.5"
+                  className="min-h-[42px] py-2.5 px-3 rounded-xl font-semibold text-xs text-[#FAFAFB] bg-gradient-to-r from-[#9102E0] via-[#7C02C0] to-[#BC25FA] hover:brightness-110 shadow-md shadow-[#9102E0]/25 transition flex items-center justify-center gap-1.5 whitespace-nowrap"
                 >
-                  <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Create Instant ID</span>
+                  <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Create ID</span>
                 </Link>
               </div>
             </div>

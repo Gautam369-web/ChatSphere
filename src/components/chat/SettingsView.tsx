@@ -763,13 +763,17 @@ export function SettingsView({ fallbackUser, privateChats }: { fallbackUser?: Us
         </span>
       </div>
 
-      <div className="max-w-full overflow-x-auto no-scrollbar pb-0.5">
+      <div className="w-full max-w-full">
         <AdaptiveGlassTabs
           size="sm"
+          fullWidth
           aria-label="Settings sections"
           value={category}
           onValueChange={(value) => changeCategory(value)}
-          options={sections.map((name) => ({ value: name, label: name }))}
+          options={sections.map((name) => ({
+            value: name,
+            label: name === "Appearance" ? "Theme" : name,
+          }))}
         />
       </div>
       <div key={category} className="cs-section-enter space-y-5">
@@ -1425,10 +1429,10 @@ export function SettingsView({ fallbackUser, privateChats }: { fallbackUser?: Us
           <div ref={appearanceTabsRef} className="w-full max-w-full">
             <AdaptiveGlassTabs
               size="sm"
+              fullWidth
               aria-label="Theme appearance mode"
               value={formData.theme}
               onValueChange={handleThemeChange}
-              className="w-full"
               options={[
                 { value: "system", label: "System" },
                 { value: "light", label: "Light" },

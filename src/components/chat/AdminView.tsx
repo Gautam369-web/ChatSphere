@@ -100,16 +100,17 @@ export function AdminView() {
       {/* Tabs */}
       <AdaptiveGlassTabs
         size="sm"
+        fullWidth
         aria-label="Administration sections"
         value={activeTab}
         onValueChange={(value) => setActiveTab(value as "overview" | "users" | "reports")}
-        className="mb-6 max-w-full overflow-x-auto no-scrollbar"
+        className="mb-6"
         options={[
-          { value: "overview", label: "Overview & Metrics" },
+          { value: "overview", label: "Overview" },
           { value: "users", label: `Users (${users.length})` },
           {
             value: "reports",
-            label: `Moderation (${reports.filter((r) => r.status === "PENDING").length})`,
+            label: `Reports (${reports.filter((r) => r.status === "PENDING").length})`,
           },
         ]}
       />

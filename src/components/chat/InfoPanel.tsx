@@ -286,10 +286,10 @@ export function InfoPanel({
         {/* Navigation Tabs */}
         <AdaptiveGlassTabs
           size="sm"
+          fullWidth
           aria-label="Conversation info sections"
           value={activeTab}
           onValueChange={(value) => setActiveTab(value as "members" | "media" | "pinned")}
-          className="w-full"
           options={[
             { value: "members", label: conversation.isGroup ? "Members" : "About" },
             { value: "media", label: `Media (${mediaMessages.length})` },

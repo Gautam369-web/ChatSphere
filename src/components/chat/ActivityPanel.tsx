@@ -112,9 +112,10 @@ export function ActivityPanel({ section, chats, user, back, open }: {
 
         {section === "Calls" && (
           <>
-            <div className="max-w-full overflow-x-auto no-scrollbar pb-0.5">
+            <div className="w-full max-w-full">
               <AdaptiveGlassTabs
                 size="sm"
+                fullWidth
                 aria-label="Call filters"
                 value={filter}
                 onValueChange={setFilter}

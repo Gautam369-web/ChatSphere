@@ -159,6 +159,7 @@ export function ChatLists({
 
               <AdaptiveGlassTabs
                 size="sm"
+                fullWidth
                 aria-label="List category"
                 value={draft.group ? "group" : "broadcast"}
                 onValueChange={(val) => {

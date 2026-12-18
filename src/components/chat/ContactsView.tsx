@@ -165,12 +165,13 @@ export function ContactsView({ onStartChat }: ContactsViewProps) {
       {/* Tabs */}
       <AdaptiveGlassTabs
         size="sm"
+        fullWidth
         aria-label="Contacts filter"
         value={tab}
         onValueChange={(value) => setTab(value as "contacts" | "received" | "sent")}
-        className="mb-6 max-w-full overflow-x-auto no-scrollbar"
+        className="mb-6"
         options={[
-          { value: "contacts", label: `All Contacts (${contacts.length})` },
+          { value: "contacts", label: `All (${contacts.length})` },
           {
             value: "received",
             label: receivedRequests.length > 0 ? `Pending (${receivedRequests.length})` : "Pending",

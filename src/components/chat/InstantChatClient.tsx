@@ -941,21 +941,22 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
           live
           tint={0.16}
           blur={0}
-          className="relative z-10 w-full max-w-md rounded-[30px] p-6 sm:p-8 space-y-6 cs-view-enter"
+          className="relative z-10 w-full max-w-md rounded-[30px] p-5 sm:p-8 space-y-6 cs-view-enter"
         >
           <div className="flex items-center justify-between gap-2">
             <Link
               href={session?.user ? "/chat" : "/login"}
               prefetch={false}
-              className="macos-glass-pill min-h-[38px] px-3 rounded-full text-xs text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white flex items-center gap-1.5 font-medium transition-colors"
+              className="macos-glass-pill min-h-[38px] px-3 rounded-full text-xs text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white flex items-center gap-1.5 font-medium transition-colors whitespace-nowrap shrink-0"
             >
               <ArrowLeft className="w-4 h-4 shrink-0" />
-              <span>{session?.user ? "Back to Chats" : "Back to Login"}</span>
+              <span className="sm:hidden">Back</span>
+              <span className="hidden sm:inline">{session?.user ? "Back to Chats" : "Back to Login"}</span>
             </Link>
             <div className="flex items-center gap-2 shrink-0">
               <AdaptiveGlassThemeButton size="sm" />
               <span
-                className={`macos-glass-pill text-[11px] font-semibold px-3 py-1 rounded-full flex items-center gap-1.5 tabular-nums ${
+                className={`macos-glass-pill text-[11px] font-semibold px-3 py-1 rounded-full flex items-center gap-1.5 tabular-nums whitespace-nowrap shrink-0 ${
                   isConnected
                     ? "text-[#7C02C0] dark:text-[#BC25FA]"
                     : "text-[#430281] dark:text-[#D0D2DC]"
@@ -1003,16 +1004,16 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
           {/* Tab Switcher */}
           <AdaptiveGlassTabs
             size="sm"
+            fullWidth
             aria-label="Instant chat mode"
             value={entryTab}
             onValueChange={(value) => {
               setEntryTab(value as "join" | "create");
               setErrorMsg(null);
             }}
-            className="w-full"
             options={[
-              { value: "join", label: "Join with ID" },
-              { value: "create", label: "Create New ID (Admin)" },
+              { value: "join", label: "Join by ID" },
+              { value: "create", label: "Create Room ID" },
             ]}
           />
 

@@ -299,6 +299,7 @@ export function AdaptiveGlassTabs<T extends string>({
   value,
   onValueChange,
   options,
+  fullWidth = false,
   className = "",
   highlightClassName = "bg-[#F1DFFD] text-[#240251] shadow-sm dark:bg-[#430281] dark:text-[#FAFAFB]",
   "aria-label": ariaLabel,
@@ -307,6 +308,7 @@ export function AdaptiveGlassTabs<T extends string>({
   value: T;
   onValueChange: (value: T) => void;
   options: AdaptiveTabOption<T>[];
+  fullWidth?: boolean;
   className?: string;
   highlightClassName?: string;
   "aria-label": string;
@@ -319,18 +321,25 @@ export function AdaptiveGlassTabs<T extends string>({
         size={size}
         value={value}
         onValueChange={onValueChange}
+        fullWidth={fullWidth}
         highlightClassName={highlightClassName}
         className={className}
         options={options}
       />
     );
   }
-  const pad = size === "sm" ? "h-7 px-2.5 text-xs" : "h-8 px-3 text-xs";
+  const pad = fullWidth
+    ? size === "sm"
+      ? "h-7 px-1.5 sm:px-2.5 text-[11px] sm:text-xs"
+      : "h-8 px-2 sm:px-3 text-xs"
+    : size === "sm"
+    ? "h-7 px-2.5 text-xs"
+    : "h-8 px-3 text-xs";
   return (
     <div
       role="tablist"
       aria-label={ariaLabel}
-      className={`inline-flex items-center gap-1 rounded-full p-1 ${PILL_SURFACE} ${className}`}
+      className={`${fullWidth ? "flex w-full gap-0.5 sm:gap-1" : "inline-flex gap-1"} items-center rounded-full p-1 ${PILL_SURFACE} ${className}`}
     >
       {options.map((opt) => {
         const active = opt.value === value;
@@ -342,14 +351,14 @@ export function AdaptiveGlassTabs<T extends string>({
             aria-selected={active}
             aria-label={opt["aria-label"]}
             onClick={() => onValueChange(opt.value)}
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full font-semibold transition-colors whitespace-nowrap cursor-pointer ${pad} ${
+            className={`inline-flex ${fullWidth ? "flex-auto min-w-0 justify-center" : "shrink-0"} items-center gap-1.5 rounded-full font-semibold transition-colors whitespace-nowrap cursor-pointer ${pad} ${
               active
                 ? highlightClassName
                 : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
             }`}
           >
             {opt.icon}
-            <span>{opt.label}</span>
+            <span className={fullWidth ? "truncate" : undefined}>{opt.label}</span>
           </button>
         );
       })}
