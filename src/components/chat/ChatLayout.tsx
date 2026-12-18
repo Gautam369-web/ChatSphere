@@ -1771,7 +1771,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
     ) {
       const timer = window.setTimeout(() => {
         setClosingConversation(null);
-      }, 240);
+      }, 260);
       return () => window.clearTimeout(timer);
     }
     setClosingConversation(null);
@@ -1965,7 +1965,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
         >
           {/* Conversation List (native iOS/Android parallax push-left on open & smooth pop-right on back) */}
           <div
-            className={`max-md:absolute max-md:inset-0 max-md:z-10 max-md:w-full max-md:transform-gpu max-md:will-change-[transform] max-md:transition-[transform,visibility] max-md:duration-[220ms] max-md:ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            className={`max-md:absolute max-md:inset-0 max-md:z-10 max-md:w-full max-md:transform-gpu max-md:will-change-[translate] max-md:transition-[translate,visibility] max-md:[transition-duration:220ms,0ms] max-md:ease-[cubic-bezier(0.22,1,0.36,1)] ${
               activeConversationId
                 ? "max-md:-translate-x-[26%] max-md:pointer-events-none max-md:invisible max-md:[transition-delay:0ms,220ms]"
                 : "max-md:translate-x-0 max-md:pointer-events-auto max-md:visible max-md:[transition-delay:0ms,0ms]"
@@ -1999,7 +1999,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
             onDragOver={handleChatDragOver}
             onDragLeave={handleChatDragLeave}
             onDrop={handleChatDrop}
-            className={`max-md:absolute max-md:inset-0 max-md:z-20 max-md:w-full max-md:transform-gpu max-md:will-change-[transform] max-md:transition-[transform,visibility] max-md:duration-[220ms] max-md:ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            className={`max-md:absolute max-md:inset-0 max-md:z-20 max-md:w-full max-md:transform-gpu max-md:will-change-[translate] max-md:transition-[translate,visibility] max-md:[transition-duration:220ms,0ms] max-md:ease-[cubic-bezier(0.22,1,0.36,1)] ${
               activeConversationId
                 ? "max-md:translate-x-0 max-md:pointer-events-auto max-md:visible max-md:shadow-[-18px_0_40px_rgba(14,9,22,0.18)] max-md:[transition-delay:0ms,0ms]"
                 : "max-md:translate-x-full max-md:pointer-events-none max-md:invisible max-md:[transition-delay:0ms,220ms]"
@@ -2280,7 +2280,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
             >
               <div
                 onClick={(e) => e.stopPropagation()}
-                className={`h-full w-full lg:w-auto transform-gpu transition-[transform,opacity] duration-220 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                className={`h-full w-full lg:w-auto transform-gpu transition-[translate,opacity] duration-220 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                   infoPresence.phase === "entered"
                     ? "translate-x-0 opacity-100"
                     : "translate-x-full opacity-0"
@@ -2317,7 +2317,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
         >
           <SurfaceCard
             variant="elevated"
-            className={`w-full sm:max-w-md rounded-t-3xl rounded-b-none sm:rounded-[28px] overflow-hidden flex flex-col max-h-[82dvh] transform-gpu transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            className={`w-full sm:max-w-md rounded-t-3xl rounded-b-none sm:rounded-[28px] overflow-hidden flex flex-col max-h-[82dvh] transform-gpu transition-[translate,scale,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
               forwardPresence.phase === "entered"
                 ? "translate-y-0 sm:scale-100 opacity-100"
                 : "translate-y-6 sm:translate-y-2 sm:scale-95 opacity-0"
