@@ -21,8 +21,6 @@ import { useChatStore } from "@/store/useChatStore";
 import { ConversationItem } from "@/types";
 import {
   AdaptiveGlassButton,
-  AdaptiveGlassButtonGroup,
-  AdaptiveGlassButtonGroupItem,
   AdaptiveGlassCounter,
   AdaptiveGlassDialog,
   AdaptiveGlassDialogClose,
@@ -31,6 +29,11 @@ import {
   AdaptiveGlassDialogFooter,
   AdaptiveGlassDialogIcon,
   AdaptiveGlassDialogTitle,
+  AdaptiveGlassMenu,
+  AdaptiveGlassMenuContent,
+  AdaptiveGlassMenuItem,
+  AdaptiveGlassMenuSeparator,
+  AdaptiveGlassMenuTrigger,
   AdaptiveGlassTabs,
 } from "@/components/ui/AdaptiveGlass";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
@@ -64,6 +67,9 @@ import {
   ChevronLeft,
   Phone,
   Lock,
+  BarChart3,
+  ListFilter,
+  Sparkles,
 } from "lucide-react";
 import { ConversationListSkeleton } from "@/components/ui/Skeleton";
 
@@ -487,47 +493,68 @@ export function ConversationList({
         </div>
 
         <div className="relative z-10 px-4 pt-[max(0.875rem,env(safe-area-inset-top))] pb-3 flex flex-col gap-3">
-          {/* Top Floating Glass Circle Controls */}
-          <div className="flex items-center justify-between gap-2">
-            <AdaptiveGlassButton
-              size="sm"
-              material="clear"
-              tint={0.14}
-              onClick={() => setShowDirectIdDrawer((v) => !v)}
-              aria-expanded={showDirectIdDrawer}
-              aria-label={`Direct ID ${myConnectCode}`}
-              className="min-h-[36px] px-3 text-xs font-semibold text-slate-800 dark:text-white"
-              title="Tap to share or connect by Direct ID"
-            >
-              <KeyRound className="w-3.5 h-3.5 text-[#7C02C0] dark:text-[#BC25FA]" aria-hidden="true" />
-              <span className="font-mono tabular-nums">{myConnectCode}</span>
-            </AdaptiveGlassButton>
+          {/* Clean WhatsApp-style Header: Chats + New/Incognito/More actions */}
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <h1 className="text-[30px] sm:text-[32px] leading-tight font-bold tracking-tight text-slate-950 dark:text-white text-balance">
+                Chats
+              </h1>
+              <div className="flex items-center gap-2 min-h-[20px] mt-0.5">
+                {waitingPeople.length > 0 ? (
+                  <>
+                    <div className="flex -space-x-1.5 shrink-0">
+                      {waitingPeople.slice(0, 3).map((person) => (
+                        <button
+                          key={person.conv.id}
+                          type="button"
+                          onClick={() => onSelectConversation(person.conv.id)}
+                          title={`Open chat with ${person.title}`}
+                          className="size-5 rounded-full overflow-hidden ring-2 ring-white dark:ring-[#0E0916] bg-[#EFF0F4] dark:bg-[#171024] cursor-pointer transition-transform hover:scale-105"
+                        >
+                          <AvatarImage src={person.avatar} alt={person.title} className="w-full h-full object-cover" />
+                        </button>
+                      ))}
+                    </div>
+                    <p className="text-xs font-medium text-slate-600 dark:text-[#C0C2D0] truncate">
+                      {unreadWaiting.length > 0 ? (
+                        <>
+                          <span className="text-[#9102E0] dark:text-[#BC25FA] font-semibold tabular-nums">
+                            {unreadWaiting.length} waiting
+                          </span>
+                          <span className="text-slate-400 dark:text-slate-500 mx-1">·</span>
+                          <span>{unreadWaiting.slice(0, 2).map((w) => w.title).join(", ")}</span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="inline-block size-1.5 rounded-full bg-[#9102E0] dark:bg-[#BC25FA] mr-1.5 align-middle" />
+                          <span className="tabular-nums">{onlineWaiting.length} online</span>
+                          <span className="text-slate-400 dark:text-slate-500 mx-1">·</span>
+                          <span>{onlineWaiting.slice(0, 2).map((w) => w.title).join(", ")}</span>
+                        </>
+                      )}
+                    </p>
+                  </>
+                ) : (
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    All caught up · <span className="tabular-nums">{conversations.length}</span> {conversations.length===1?"chat":"chats"}
+                  </p>
+                )}
+              </div>
+            </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 pt-0.5 shrink-0">
               <AdaptiveGlassButton
                 size="sm"
                 material="clear"
                 tint={0.14}
                 onClick={onOpenIncognitoModal}
                 aria-label="Incognito Instant Chat"
-                className="min-h-[36px] px-2.5 text-xs font-semibold text-slate-800 dark:text-white"
-                title="Open Incognito Instant Chat"
-              >
-                <EyeOff className="w-3.5 h-3.5 text-[#7C02C0] dark:text-[#BC25FA]" aria-hidden="true" />
-                <span className="max-[340px]:hidden">Incognito</span>
-              </AdaptiveGlassButton>
-              <AdaptiveGlassButton
-                size="sm"
-                material="clear"
-                tint={0.14}
-                onClick={handleRefresh}
-                disabled={isRefreshing}
-                aria-label="Refresh conversations and messages"
                 className="size-9 !px-0 text-slate-800 dark:text-white"
-                title="Refresh messages and status"
+                title="Incognito Instant Chat"
               >
-                <RotateCw className={`w-4 h-4 ${isRefreshing ? "animate-spin text-[#9102E0] dark:text-[#BC25FA]" : ""}`} aria-hidden="true" />
+                <EyeOff className="w-4 h-4 text-[#7C02C0] dark:text-[#BC25FA]" aria-hidden="true" />
               </AdaptiveGlassButton>
+
               <AdaptiveGlassButton
                 size="sm"
                 material="tinted"
@@ -538,74 +565,54 @@ export function ConversationList({
               >
                 <Plus className="w-5 h-5 stroke-[2.5]" aria-hidden="true" />
               </AdaptiveGlassButton>
-            </div>
-          </div>
 
-          {/* Large Hero Title + Who's Waiting Strip */}
-          <div className="space-y-1.5 pt-1">
-            <div className="flex items-center justify-between gap-2">
-              <h1 className="text-[32px] leading-none font-bold tracking-tight text-slate-950 dark:text-white text-balance">
-                Chats
-              </h1>
-              <AdaptiveGlassButtonGroup size="sm" material="clear" tint={0.14} aria-label="Activity and lists" className="shrink-0">
-                <AdaptiveGlassButtonGroupItem
-                  onClick={() => showLists(true)}
-                  className="!px-2 sm:!px-2.5 text-xs font-semibold"
+              <AdaptiveGlassMenu>
+                <AdaptiveGlassMenuTrigger
+                  aria-label="Chat features and views"
+                  className="size-9 text-slate-800 dark:text-white"
                 >
-                  Lists
-                </AdaptiveGlassButtonGroupItem>
-                {(["Calls", "Status", "Polls"] as const).map((label) => (
-                  <AdaptiveGlassButtonGroupItem
-                    key={label}
-                    onClick={() => setSection(label)}
-                    className="!px-2 sm:!px-2.5 text-xs font-semibold"
-                  >
-                    {label}
-                  </AdaptiveGlassButtonGroupItem>
-                ))}
-              </AdaptiveGlassButtonGroup>
-            </div>
-
-            <div className="flex items-center gap-2 min-h-[24px]">
-              {waitingPeople.length > 0 ? (
-                <>
-                  <div className="flex -space-x-1.5 shrink-0">
-                    {waitingPeople.slice(0, 4).map((person) => (
-                      <button
-                        key={person.conv.id}
-                        type="button"
-                        onClick={() => onSelectConversation(person.conv.id)}
-                        title={`Open chat with ${person.title}`}
-                        className="size-6 rounded-full overflow-hidden ring-2 ring-white dark:ring-[#0E0916] bg-[#EFF0F4] dark:bg-[#171024] cursor-pointer transition-transform hover:scale-105"
-                      >
-                        <AvatarImage src={person.avatar} alt={person.title} className="w-full h-full object-cover" />
-                      </button>
-                    ))}
-                  </div>
-                  <p className="text-xs font-medium text-slate-600 dark:text-[#C0C2D0] truncate">
-                    {unreadWaiting.length > 0 ? (
-                      <>
-                        <span className="text-[#9102E0] dark:text-[#BC25FA] font-semibold tabular-nums">
-                          {unreadWaiting.length} waiting
-                        </span>
-                        <span className="text-slate-400 dark:text-slate-500 mx-1">·</span>
-                        <span>{unreadWaiting.slice(0, 2).map((w) => w.title).join(", ")}</span>
-                      </>
-                    ) : (
-                      <>
-                        <span className="inline-block size-1.5 rounded-full bg-[#9102E0] dark:bg-[#BC25FA] mr-1.5 align-middle" />
-                        <span className="tabular-nums">{onlineWaiting.length} online</span>
-                        <span className="text-slate-400 dark:text-slate-500 mx-1">·</span>
-                        <span>{onlineWaiting.slice(0, 2).map((w) => w.title).join(", ")}</span>
-                      </>
-                    )}
-                  </p>
-                </>
-              ) : (
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  All caught up · <span className="tabular-nums">{conversations.length}</span> {conversations.length===1?"chat":"chats"}
-                </p>
-              )}
+                  <MoreVertical className="w-4 h-4" aria-hidden="true" />
+                </AdaptiveGlassMenuTrigger>
+                <AdaptiveGlassMenuContent align="end" sideOffset={8} className="w-52">
+                  <AdaptiveGlassMenuItem onSelect={() => setShowDirectIdDrawer((v) => !v)}>
+                    <KeyRound className="text-[#9102E0] dark:text-[#BC25FA]" aria-hidden="true" />
+                    <span>Direct ID · {myConnectCode}</span>
+                  </AdaptiveGlassMenuItem>
+                  <AdaptiveGlassMenuItem onSelect={() => void handleRefresh()}>
+                    <RotateCw
+                      className={isRefreshing ? "animate-spin text-[#9102E0] dark:text-[#BC25FA]" : ""}
+                      aria-hidden="true"
+                    />
+                    <span>{isRefreshing ? "Refreshing..." : "Refresh chats"}</span>
+                  </AdaptiveGlassMenuItem>
+                  <AdaptiveGlassMenuSeparator />
+                  <AdaptiveGlassMenuItem onSelect={() => setSection("Calls")}>
+                    <Phone className="text-[#9102E0] dark:text-[#BC25FA]" aria-hidden="true" />
+                    <span>Calls</span>
+                  </AdaptiveGlassMenuItem>
+                  <AdaptiveGlassMenuItem onSelect={() => setSection("Status")}>
+                    <Sparkles className="text-[#9102E0] dark:text-[#BC25FA]" aria-hidden="true" />
+                    <span>Status updates</span>
+                  </AdaptiveGlassMenuItem>
+                  <AdaptiveGlassMenuItem onSelect={() => setSection("Polls")}>
+                    <BarChart3 className="text-[#9102E0] dark:text-[#BC25FA]" aria-hidden="true" />
+                    <span>Polls</span>
+                  </AdaptiveGlassMenuItem>
+                  <AdaptiveGlassMenuItem onSelect={() => showLists(true)}>
+                    <ListFilter className="text-[#9102E0] dark:text-[#BC25FA]" aria-hidden="true" />
+                    <span>Chat lists</span>
+                  </AdaptiveGlassMenuItem>
+                  <AdaptiveGlassMenuSeparator />
+                  <AdaptiveGlassMenuItem onSelect={() => setActiveFilter("favorites")}>
+                    <Star className="text-[#9102E0] dark:text-[#BC25FA]" aria-hidden="true" />
+                    <span>Favorites</span>
+                  </AdaptiveGlassMenuItem>
+                  <AdaptiveGlassMenuItem onSelect={() => setActiveFilter("drafts")}>
+                    <FileText className="text-[#9102E0] dark:text-[#BC25FA]" aria-hidden="true" />
+                    <span>Drafts</span>
+                  </AdaptiveGlassMenuItem>
+                </AdaptiveGlassMenuContent>
+              </AdaptiveGlassMenu>
             </div>
           </div>
 
@@ -692,8 +699,8 @@ export function ConversationList({
             )}
           </div>
 
-          {/* Soft Filter Pills with Active WhatsApp Green & Adaptive Glass Lens */}
-          <div className="overflow-x-auto no-scrollbar pb-0.5">
+          {/* Core 4 Filter Pills (fit cleanly on 360px+ without horizontal clip) */}
+          <div className="flex items-center justify-between gap-2">
             <AdaptiveGlassTabs
               aria-label="Conversation filters"
               size="sm"
@@ -703,12 +710,21 @@ export function ConversationList({
               options={[
                 { value: "all", label: "All" },
                 { value: "unread", label: "Unread" },
-                { value: "favorites", label: "Favorites" },
-                { value: "drafts", label: "Drafts" },
                 { value: "direct", label: "Direct" },
                 { value: "groups", label: "Groups" },
               ]}
             />
+            {(activeFilter === "favorites" || activeFilter === "drafts") && (
+              <button
+                type="button"
+                onClick={() => setActiveFilter("all")}
+                className="inline-flex items-center gap-1 px-2.5 h-7 rounded-full bg-[#F1DFFD] dark:bg-[#430281] text-[#430281] dark:text-[#FAFAFB] text-[11px] font-semibold shrink-0 cursor-pointer"
+                title="Clear filter"
+              >
+                <span className="capitalize">{activeFilter}</span>
+                <X className="w-3 h-3" aria-hidden="true" />
+              </button>
+            )}
           </div>
         </div>
       </div>

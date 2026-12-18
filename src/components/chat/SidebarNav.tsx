@@ -233,21 +233,6 @@ export function SidebarNav({
               );
             })}
           </div>
-
-          {/* Theme toggle kept non-cohering so scrolled page GlassButtons never melt into the fixed nav */}
-          <button
-            type="button"
-            onClick={handleToggleTheme}
-            aria-label={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
-            className="h-[46px] min-w-[54px] px-3 rounded-full macos-glass-pill glass-spring-press text-slate-700 dark:text-slate-200 flex flex-col items-center justify-center gap-0.5 shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#9102E0]"
-          >
-            {isDark ? (
-              <Sun className="w-4 h-4 text-[#BC25FA]" aria-hidden="true" />
-            ) : (
-              <Moon className="w-4 h-4 text-[#9102E0]" aria-hidden="true" />
-            )}
-            <span className="text-[10px] font-semibold leading-none">{isDark ? "Light" : "Dark"}</span>
-          </button>
         </nav>
       )}
     </>
