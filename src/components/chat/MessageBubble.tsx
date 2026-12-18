@@ -52,6 +52,7 @@ interface MessageBubbleProps {
   onDelete: (messageId: string, everyone: boolean) => void;
   selectionMode?: boolean;
   isSelected?: boolean;
+  isNewArrival?: boolean;
   onToggleSelect?: (messageId: string) => void;
   onForward?: (message: MessageItem) => void;
 }
@@ -62,6 +63,7 @@ export const MessageBubble = React.memo(function MessageBubble({
   isGroup,
   currentUser,
   isSameSenderAsPrev = false,
+  isNewArrival = false,
   onReply,
   onReact,
   onPin,
@@ -290,6 +292,8 @@ export const MessageBubble = React.memo(function MessageBubble({
         setShowQuickReactions(false);
       }}
       className={`group relative flex w-full items-center [contain:layout_style] ${
+        isNewArrival ? "cs-msg-pop " : ""
+      }${
         isSameSenderAsPrev ? "mt-[2px]" : "mt-2 sm:mt-2.5"
       } px-1.5 sm:px-3 py-0.5 rounded-lg md:transition-colors ${
         selectionMode ? "cursor-pointer select-none" : ""

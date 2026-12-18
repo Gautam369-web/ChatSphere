@@ -763,6 +763,7 @@ export function SettingsView({ fallbackUser, privateChats }: { fallbackUser?: Us
           options={sections.map((name) => ({ value: name, label: name }))}
         />
       </div>
+      <div key={category} className="cs-section-enter space-y-5">
       {category === "Appearance" && <InstallAppPrompt />}
 
       {profileLoadError && (
@@ -787,7 +788,7 @@ export function SettingsView({ fallbackUser, privateChats }: { fallbackUser?: Us
       {status && (
         <div
           role="status"
-          className={`p-3.5 rounded-2xl text-sm flex items-center justify-between gap-2 border ${
+          className={`p-3.5 rounded-2xl text-sm flex items-center justify-between gap-2 border cs-sheet-down ${
             status.type === "success"
               ? "bg-[#F1DFFD] dark:bg-[#430281]/50 border-[#9102E0]/35 dark:border-[#BC25FA]/40 text-[#430281] dark:text-[#FAFAFB]"
               : "bg-rose-50 dark:bg-rose-950/35 border-rose-500/35 text-rose-700 dark:text-rose-300"
@@ -1484,6 +1485,7 @@ export function SettingsView({ fallbackUser, privateChats }: { fallbackUser?: Us
         </div>
       </SurfaceCard>
       )}
+      </div>
       {/* Blocked Contacts Dialog */}
       <AdaptiveGlassDialog
         open={showBlockedModal}

@@ -30,7 +30,7 @@ export function AttachmentTray({
   if (attachments.length === 0 && !isProcessing) return null;
 
   return (
-    <SurfaceCard variant="flat" className="w-full min-w-0 overflow-hidden mb-2.5 p-2 sm:p-2.5 !rounded-2xl space-y-2">
+    <SurfaceCard variant="flat" className="w-full min-w-0 overflow-hidden mb-2.5 p-2 sm:p-2.5 !rounded-2xl space-y-2 cs-sheet-up">
       <div className="flex items-center justify-between gap-2 px-1">
         <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 tabular-nums truncate">
           {isProcessing

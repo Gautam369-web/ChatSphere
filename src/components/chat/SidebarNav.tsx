@@ -171,70 +171,74 @@ export function SidebarNav({
         </div>
       </aside>
 
-      {/* 2. Mobile Floating macOS Liquid Glass Pill Tab Bar */}
-      {!isChatOpen && (
-        <nav
-          aria-label="Mobile navigation"
-          className="md:hidden fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 w-[calc(100%-1.5rem)] max-w-md rounded-full macos-glass-dock flex items-center gap-1 z-50 p-1.5 transition-colors duration-200"
+      {/* 2. Mobile Floating macOS Liquid Glass Pill Tab Bar (slides cleanly with chat open/back) */}
+      <nav
+        aria-label="Mobile navigation"
+        aria-hidden={Boolean(isChatOpen)}
+        className={`md:hidden fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 w-[calc(100%-1.5rem)] max-w-md rounded-full macos-glass-dock flex items-center gap-1 z-50 p-1.5 transform-gpu transition-[transform,opacity,visibility,background-color] duration-240 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          isChatOpen
+            ? "translate-y-[calc(100%+2.5rem)] opacity-0 pointer-events-none invisible [transition-delay:0ms,0ms,240ms,0ms]"
+            : "translate-y-0 opacity-100 pointer-events-auto visible [transition-delay:0ms,0ms,0ms,0ms]"
+        }`}
+      >
+        <div
+          role="tablist"
+          aria-label="Primary tabs"
+          data-glass-host=""
+          className="relative isolate flex-1 flex items-center gap-0.5 rounded-full bg-black/[0.03] dark:bg-white/[0.04]"
         >
-          <div
-            role="tablist"
-            aria-label="Primary tabs"
-            data-glass-host=""
-            className="relative isolate flex-1 flex items-center gap-0.5 rounded-full bg-black/[0.03] dark:bg-white/[0.04]"
-          >
-            {enableMobileGlassLens && (
-              <GlassLens
-                value={currentTab === "admin" ? null : currentTab}
-                orientation="horizontal"
-              />
-            )}
+          {enableMobileGlassLens && (
+            <GlassLens
+              value={currentTab === "admin" ? null : currentTab}
+              orientation="horizontal"
+            />
+          )}
 
-            {(
-              [
-                { id: "chats", label: "Chats", Icon: MessageSquare },
-                { id: "groups", label: "Groups", Icon: Users },
-                { id: "contacts", label: "Contacts", Icon: UserCheck },
-                { id: "settings", label: "Settings", Icon: Settings },
-              ] as const
-            ).map(({ id, label, Icon }) => {
-              const active = currentTab === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  onClick={() => onTabChange(id)}
-                  aria-label={label}
-                  aria-selected={active}
-                  className={mobilePillClass(active)}
-                >
-                  {active && (
-                    <span
-                      aria-hidden="true"
-                      data-glass-highlight=""
-                      className="absolute inset-0 rounded-full bg-[#F1DFFD] dark:bg-[#430281]/75 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:shadow-[inset_0_1px_0_rgba(192,194,208,0.18)] border border-[#9102E0]/20 dark:border-[#BC25FA]/30 [[data-glass-moving]_&]:opacity-0"
-                    />
-                  )}
-                  <Icon className="relative z-20 w-4 h-4" aria-hidden="true" />
-                  <span className="relative z-20 text-[10px] font-semibold">
-                    {label}
+          {(
+            [
+              { id: "chats", label: "Chats", Icon: MessageSquare },
+              { id: "groups", label: "Groups", Icon: Users },
+              { id: "contacts", label: "Contacts", Icon: UserCheck },
+              { id: "settings", label: "Settings", Icon: Settings },
+            ] as const
+          ).map(({ id, label, Icon }) => {
+            const active = currentTab === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                tabIndex={isChatOpen ? -1 : undefined}
+                onClick={() => onTabChange(id)}
+                aria-label={label}
+                aria-selected={active}
+                className={mobilePillClass(active)}
+              >
+                {active && (
+                  <span
+                    aria-hidden="true"
+                    data-glass-highlight=""
+                    className="absolute inset-0 rounded-full bg-[#F1DFFD] dark:bg-[#430281]/75 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:shadow-[inset_0_1px_0_rgba(192,194,208,0.18)] border border-[#9102E0]/20 dark:border-[#BC25FA]/30 [[data-glass-moving]_&]:opacity-0"
+                  />
+                )}
+                <Icon className="relative z-20 w-4 h-4" aria-hidden="true" />
+                <span className="relative z-20 text-[10px] font-semibold">
+                  {label}
+                </span>
+                {id === "chats" && unreadTotal > 0 && (
+                  <span
+                    data-glass-skip=""
+                    className="z-30 absolute top-1 right-2 min-w-[16px] h-[16px] px-1 bg-[#9102E0] text-[#FAFAFB] text-[9px] font-bold rounded-full flex items-center justify-center ring-2 ring-white dark:ring-[#171024] tabular-nums"
+                  >
+                    <AdaptiveGlassCounter value={Math.min(unreadTotal, 99)} follow />
+                    {unreadTotal > 99 ? "+" : ""}
                   </span>
-                  {id === "chats" && unreadTotal > 0 && (
-                    <span
-                      data-glass-skip=""
-                      className="z-30 absolute top-1 right-2 min-w-[16px] h-[16px] px-1 bg-[#9102E0] text-[#FAFAFB] text-[9px] font-bold rounded-full flex items-center justify-center ring-2 ring-white dark:ring-[#171024] tabular-nums"
-                    >
-                      <AdaptiveGlassCounter value={Math.min(unreadTotal, 99)} follow />
-                      {unreadTotal > 99 ? "+" : ""}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </nav>
-      )}
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </nav>
     </>
   );
 }

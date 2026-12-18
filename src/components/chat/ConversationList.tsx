@@ -129,6 +129,8 @@ export function ConversationList({
 
   const [listsOpen, showLists] = useState(false);
   const [section, setSection] = useState<Section | null>(null);
+  const visitedSectionRef = useRef(false);
+  if (section) visitedSectionRef.current = true;
   const [activeFilter, setActiveFilter] = useState<"all" | "direct" | "groups" | "unread" | "favorites" | "drafts">("all");
   const [showArchived, setShowArchived] = useState(false);
   const [showMuteChoices, setShowMuteChoices] = useState(false);
@@ -459,9 +461,13 @@ export function ConversationList({
   return (
     <div className="w-full md:w-80 lg:w-96 h-full bg-[#F5F6F9]/80 dark:bg-[#0E0916]/82 md:bg-white/60 md:dark:bg-[#0E0916]/65 md:backdrop-blur-xl border-r border-black/[0.06] dark:border-white/[0.08] flex flex-col shrink-0 md:transition-colors md:duration-200">
       {listsOpen && currentUserId && <ChatLists key={currentUserId} user={currentUserId} send={onBroadcast} open={onSelectConversation} close={()=>showLists(false)} chats={conversations.filter(c=>!c.isChannel && (c.isGroup || c.members.length===2)).map(c=>({id:c.id,title:getConversationDetails(c).title,group:c.isGroup}))}/>}
-      {section ? <ActivityPanel user={currentUserId || ""} section={section}
-        chats={conversations.map(c => ({ id: c.id, title: getConversationDetails(c).title, group: c.isGroup && !c.isChannel }))}
-        back={() => setSection(null)} open={id => { setSection(null); onSelectConversation(id); }} /> : <>
+      {section ? (
+        <div key={section} className="h-full min-h-0 flex flex-col cs-push-in">
+          <ActivityPanel user={currentUserId || ""} section={section}
+            chats={conversations.map(c => ({ id: c.id, title: getConversationDetails(c).title, group: c.isGroup && !c.isChannel }))}
+            back={() => setSection(null)} open={id => { setSection(null); onSelectConversation(id); }} />
+        </div>
+      ) : <div className={`h-full min-h-0 flex flex-col ${visitedSectionRef.current ? "cs-pop-back" : ""}`}>
       {/* iOS Full-Width Hero Header with Floating Glass Controls */}
       <div className="relative shrink-0">
         <div className="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
@@ -618,7 +624,7 @@ export function ConversationList({
 
           {/* Collapsible Direct Connect ID Panel (stays hidden so hero stays calm) */}
           {showDirectIdDrawer && (
-            <div className="p-2.5 rounded-2xl bg-white/90 dark:bg-[#1c1c1e]/95 backdrop-blur-md border border-slate-200/80 dark:border-white/10 shadow-sm flex flex-col gap-2">
+            <div className="p-2.5 rounded-2xl bg-white/90 dark:bg-[#1c1c1e]/95 backdrop-blur-md border border-slate-200/80 dark:border-white/10 shadow-sm flex flex-col gap-2 cs-sheet-down">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
                   Your Direct ID
@@ -860,7 +866,7 @@ export function ConversationList({
                   }
                   onSelectConversation(conv.id);
                 }}
-                className={`p-3 rounded-2xl flex items-center gap-3.5 cursor-pointer [contain:layout_style] md:transition-colors md:duration-150 relative select-none group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#9102E0] ${
+                className={`p-3 rounded-2xl flex items-center gap-3.5 cursor-pointer [contain:layout_style] transition-[transform,background-color] duration-150 active:scale-[0.985] relative select-none group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#9102E0] ${
                   isUnread
                     ? "bg-white dark:bg-[#171024] shadow-sm shadow-[#240251]/5 dark:shadow-black/40 ring-1 ring-[#9102E0]/20 dark:ring-[#BC25FA]/25"
                     : isSelected
@@ -1217,7 +1223,7 @@ export function ConversationList({
           </AdaptiveGlassDialogContent>
         )}
       </AdaptiveGlassDialog>
-      </>}
+      </div>}
     </div>
   );
 }

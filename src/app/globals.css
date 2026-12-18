@@ -124,6 +124,98 @@ img {
   animation: skeleton-shimmer 1.4s ease-in-out infinite;
 }
 
+@keyframes cs-enter {
+  from {
+    opacity: var(--cs-enter-opacity, 1);
+    transform: translate3d(var(--cs-enter-x, 0px), var(--cs-enter-y, 0px), 0)
+      scale(var(--cs-enter-scale, 1));
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0px, 0px, 0) scale(1);
+  }
+}
+
+.animate-in {
+  animation: cs-enter var(--cs-enter-dur, 180ms) cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.fade-in {
+  --cs-enter-opacity: 0;
+}
+
+.zoom-in-95 {
+  --cs-enter-scale: 0.95;
+}
+
+.slide-in-from-top-3 {
+  --cs-enter-y: -12px;
+}
+
+.slide-in-from-top-4 {
+  --cs-enter-y: -16px;
+}
+
+/* Smooth 60fps GPU-composited transitions across chat open/back, tabs, sub-views, and overlays */
+.cs-app-enter {
+  animation: cs-enter 250ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  --cs-enter-opacity: 0;
+  --cs-enter-scale: 0.985;
+}
+
+.cs-view-enter {
+  animation: cs-enter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  --cs-enter-opacity: 0;
+  --cs-enter-y: 10px;
+  --cs-enter-scale: 0.992;
+}
+
+.cs-thread-enter {
+  animation: cs-enter 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  --cs-enter-opacity: 0.85;
+  --cs-enter-y: 6px;
+  --cs-enter-scale: 0.994;
+}
+
+.cs-section-enter {
+  animation: cs-enter 190ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  --cs-enter-opacity: 0;
+  --cs-enter-y: 8px;
+}
+
+.cs-push-in {
+  animation: cs-enter 230ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  --cs-enter-opacity: 0.68;
+  --cs-enter-x: 26px;
+}
+
+.cs-pop-back {
+  animation: cs-enter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  --cs-enter-opacity: 0.72;
+  --cs-enter-x: -18px;
+}
+
+.cs-sheet-up {
+  animation: cs-enter 210ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  --cs-enter-opacity: 0;
+  --cs-enter-y: 16px;
+  --cs-enter-scale: 0.985;
+}
+
+.cs-sheet-down {
+  animation: cs-enter 185ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  --cs-enter-opacity: 0;
+  --cs-enter-y: -8px;
+  --cs-enter-scale: 0.985;
+}
+
+.cs-msg-pop {
+  animation: cs-enter 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  --cs-enter-opacity: 0;
+  --cs-enter-y: 10px;
+  --cs-enter-scale: 0.965;
+}
+
 .dark .skeleton-shimmer {
   background-image: linear-gradient(
     90deg,

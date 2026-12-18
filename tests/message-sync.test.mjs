@@ -30,6 +30,7 @@ import {
   compactMessagesForCache,
   shouldPrefetchConversationMessages,
   syncConversationPreviewFromMessages,
+  resolvePresenceExitDelay,
 } from "../src/lib/utils.ts";
 import { buildZipBlob, getSendingProgressLabel } from "../src/lib/fileSharing.ts";
 import {
@@ -562,6 +563,12 @@ test("avatar fallback detects placeholder URLs and builds safe local SVG initial
 
   const escaped = buildInitialsAvatarDataUri("<Test>");
   assert.ok(!decodeURIComponent(escaped).includes("<Test>"));
+});
+
+test("resolvePresenceExitDelay preserves exit timing normally and collapses under reduced motion", () => {
+  assert.equal(resolvePresenceExitDelay(220, false), 220);
+  assert.equal(resolvePresenceExitDelay(-10, false), 0);
+  assert.equal(resolvePresenceExitDelay(220, true), 0);
 });
 
 test("mergeMonotonicStatus and sync preserve higher SENT/DELIVERED/SEEN ticks without downgrades", () => {

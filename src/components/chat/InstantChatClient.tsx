@@ -910,7 +910,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
           live
           tint={0.16}
           blur={0}
-          className="relative z-10 w-full max-w-md rounded-[30px] p-6 sm:p-8 space-y-6"
+          className="relative z-10 w-full max-w-md rounded-[30px] p-6 sm:p-8 space-y-6 cs-view-enter"
         >
           <div className="flex items-center justify-between gap-2">
             <Link
@@ -1134,7 +1134,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
             }
           : undefined
       }
-      className="fixed inset-0 flex flex-col w-full overflow-clip bg-[#F5F6F9] dark:bg-[#0E0916] select-none"
+      className="fixed inset-0 flex flex-col w-full overflow-clip bg-[#F5F6F9] dark:bg-[#0E0916] select-none cs-push-in"
     >
       <DropzoneOverlay visible={isDragOver} accent="emerald" />
       <MediaLightbox

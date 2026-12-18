@@ -117,7 +117,7 @@ export function AdminView() {
       {/* Overview Tab */}
       {isLoadingData && activeTab === "overview" && <AdminSkeleton />}
       {!isLoadingData && activeTab === "overview" && stats && (
-        <div className="space-y-6">
+        <div key="admin-overview" className="space-y-6 cs-section-enter">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <SurfaceCard className="p-5 flex flex-col justify-between">
               <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-medium">
@@ -164,7 +164,7 @@ export function AdminView() {
 
       {/* Users Tab */}
       {activeTab === "users" && (
-        <SurfaceCard className="overflow-x-auto">
+        <SurfaceCard key="admin-users" className="overflow-x-auto cs-section-enter">
           <table className="w-full text-left text-xs">
             <thead className="bg-black/[0.03] dark:bg-white/[0.04] text-slate-500 dark:text-slate-400 font-semibold border-b border-black/[0.06] dark:border-white/[0.07]">
               <tr>
@@ -230,7 +230,7 @@ export function AdminView() {
 
       {/* Reports Tab */}
       {activeTab === "reports" && (
-        <div className="space-y-3">
+        <div key="admin-reports" className="space-y-3 cs-section-enter">
           {reports.length === 0 ? (
             <SurfaceCard className="p-8 text-center">
               <p className="text-xs text-slate-500 dark:text-slate-400">No reports filed</p>

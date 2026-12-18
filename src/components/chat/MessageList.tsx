@@ -63,6 +63,42 @@ export function MessageList({
   const prevFirstMsgIdRef = useRef<string | undefined>(undefined);
   const prevScrollHeightRef = useRef(0);
 
+  const initializedConvRef = useRef<string | undefined>(undefined);
+  const lastTrackedConvRef = useRef<string | undefined>(undefined);
+  const prevRenderedFirstIdRef = useRef<string | undefined>(undefined);
+  const prevRenderedCountRef = useRef(0);
+  const poppedMsgIdsRef = useRef<Set<string>>(new Set());
+
+  if (lastTrackedConvRef.current !== conversationId) {
+    lastTrackedConvRef.current = conversationId;
+    initializedConvRef.current = !isLoading ? conversationId : undefined;
+    prevRenderedFirstIdRef.current = messages[0]?.id;
+    prevRenderedCountRef.current = messages.length;
+    poppedMsgIdsRef.current.clear();
+  } else if (initializedConvRef.current !== conversationId && (!isLoading || messages.length > 0)) {
+    initializedConvRef.current = conversationId;
+    prevRenderedFirstIdRef.current = messages[0]?.id;
+    prevRenderedCountRef.current = messages.length;
+  } else if (
+    initializedConvRef.current === conversationId &&
+    messages.length > prevRenderedCountRef.current
+  ) {
+    const firstId = messages[0]?.id;
+    const isPrepend =
+      prevRenderedCountRef.current > 0 && firstId !== prevRenderedFirstIdRef.current;
+    if (!isPrepend) {
+      for (let i = prevRenderedCountRef.current; i < messages.length; i++) {
+        const msgId = messages[i]?.id;
+        if (msgId) poppedMsgIdsRef.current.add(msgId);
+      }
+    }
+    prevRenderedFirstIdRef.current = firstId;
+    prevRenderedCountRef.current = messages.length;
+  } else {
+    prevRenderedFirstIdRef.current = messages[0]?.id;
+    prevRenderedCountRef.current = messages.length;
+  }
+
   const scrollToBottom = (behavior: ScrollBehavior = "smooth") => {
     if (containerRef.current) {
       containerRef.current.scrollTo({
@@ -218,6 +254,7 @@ export function MessageList({
                   isGroup={isGroup}
                   currentUser={currentUser}
                   isSameSenderAsPrev={isSameSenderAsPrev}
+                  isNewArrival={Boolean(message.id && poppedMsgIdsRef.current.has(message.id))}
                   onReply={onReply}
                   onReact={onReact}
                   onPin={onPin}
@@ -246,7 +283,7 @@ export function MessageList({
         <button
           type="button"
           onClick={() => scrollToBottom("smooth")}
-          className="macos-glass-pill absolute bottom-4 right-4 sm:right-6 p-2.5 rounded-full text-slate-800 dark:text-white transition-transform hover:scale-105 active:scale-95 z-20 flex items-center gap-1.5 cursor-pointer"
+          className="macos-glass-pill absolute bottom-4 right-4 sm:right-6 p-2.5 rounded-full text-slate-800 dark:text-white transition-transform hover:scale-105 active:scale-95 z-20 flex items-center gap-1.5 cursor-pointer animate-in fade-in zoom-in-95"
           title="Jump to latest message"
         >
           <ArrowDown className="w-4 h-4" />

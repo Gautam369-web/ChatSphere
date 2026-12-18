@@ -799,6 +799,13 @@ export function canUseInteractiveWebGLLens(
   return profile.tier !== "light";
 }
 
+export function resolvePresenceExitDelay(
+  durationMs: number,
+  reducedMotion: boolean
+): number {
+  return reducedMotion ? 0 : Math.max(0, durationMs);
+}
+
 const AVATAR_PALETTE = [
   ["#9102E0", "#BC25FA"],
   ["#6002A1", "#9F05EF"],

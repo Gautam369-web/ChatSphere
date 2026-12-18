@@ -28,7 +28,7 @@ export function TypingIndicatorBubble({
       role="status"
       aria-live="polite"
       aria-label={label}
-      className="flex justify-start mt-2 px-1 sm:px-2"
+      className="flex justify-start mt-2 px-1 sm:px-2 cs-msg-pop"
     >
       <div className="flex flex-col items-start max-w-[80%]">
         {showNames && (

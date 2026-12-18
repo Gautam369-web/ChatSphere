@@ -6,6 +6,7 @@ import { useSession } from "next-auth/react";
 import { useChatStore } from "@/store/useChatStore";
 import { useSocket, getSocket } from "@/hooks/useSocket";
 import { useMobileViewport } from "@/hooks/useMobileViewport";
+import { prefersReducedMotion, useAnimatedPresence } from "@/hooks/useAnimatedPresence";
 import { SidebarNav } from "./SidebarNav";
 import { PrivateChats, usePrivateChats } from "./PrivateChats";
 import { ConversationList } from "./ConversationList";
@@ -1672,7 +1673,57 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
 
   const mobileViewport = useMobileViewport();
   const activeConversation = conversations.find((c) => c.id === activeConversationId);
-  const activeMessages = (activeConversationId && messages[activeConversationId]) || [];
+  const lastActiveConvRef = React.useRef(activeConversation ?? null);
+  const [closingConversation, setClosingConversation] = useState<typeof activeConversation | null>(null);
+
+  useEffect(() => {
+    if (activeConversation) {
+      lastActiveConvRef.current = activeConversation;
+      setClosingConversation(null);
+      return;
+    }
+    const prev = lastActiveConvRef.current;
+    if (
+      prev &&
+      typeof window !== "undefined" &&
+      window.innerWidth < 768 &&
+      !prefersReducedMotion()
+    ) {
+      setClosingConversation(prev);
+      const timer = window.setTimeout(() => {
+        lastActiveConvRef.current = null;
+        setClosingConversation(null);
+      }, 250);
+      return () => window.clearTimeout(timer);
+    }
+    lastActiveConvRef.current = null;
+    setClosingConversation(null);
+  }, [activeConversation]);
+
+  const displayConversation = activeConversation || closingConversation;
+  const displayMessages =
+    (displayConversation?.id && messages[displayConversation.id]) || [];
+  const infoPresence = useAnimatedPresence(
+    Boolean(displayConversation && infoPanelOpen),
+    220
+  );
+  const lastForwardRef = React.useRef<MessageItem[] | null>(null);
+  if (forwardModalMessages && forwardModalMessages.length > 0) {
+    lastForwardRef.current = forwardModalMessages;
+  }
+  const forwardPresence = useAnimatedPresence(
+    Boolean(forwardModalMessages && forwardModalMessages.length > 0),
+    190
+  );
+  const displayedForwardMessages =
+    forwardModalMessages && forwardModalMessages.length > 0
+      ? forwardModalMessages
+      : lastForwardRef.current;
+  useEffect(() => {
+    if (!forwardPresence.mounted) {
+      lastForwardRef.current = null;
+    }
+  }, [forwardPresence.mounted]);
 
   if (gate.unavailable) {
     return (
@@ -1705,7 +1756,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
             }
           : undefined
       }
-      className="fixed inset-0 isolate flex w-full overflow-clip bg-transparent text-slate-900 dark:text-slate-100 font-sans transition-colors duration-200 select-none"
+      className="fixed inset-0 isolate flex w-full overflow-clip bg-transparent text-slate-900 dark:text-slate-100 font-sans transition-colors duration-200 select-none cs-app-enter"
     >
       <div className="liquid-backdrop" data-glass-skip="">
         <div className="liquid-backdrop-grid" data-glass-skip="" />
@@ -1821,18 +1872,29 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
 
       {/* 2. Middle Views based on tab */}
       {currentTab === "settings" ? (
-        <SettingsView privateChats={()=>gate.ask("")} fallbackUser={currentUser} />
+        <div key="tab-settings" className="flex-1 h-full min-w-0 cs-view-enter">
+          <SettingsView privateChats={()=>gate.ask("")} fallbackUser={currentUser} />
+        </div>
       ) : currentTab === "contacts" ? (
-        <ContactsView onStartChat={handleCreateDirectChat} />
+        <div key="tab-contacts" className="flex-1 h-full min-w-0 cs-view-enter">
+          <ContactsView onStartChat={handleCreateDirectChat} />
+        </div>
       ) : currentTab === "admin" ? (
-        <AdminView />
+        <div key="tab-admin" className="flex-1 h-full min-w-0 cs-view-enter">
+          <AdminView />
+        </div>
       ) : (
-        <>
-          {/* Conversation List (Visible on mobile when no active chat is selected) */}
+        <div
+          key="tab-conversations"
+          className="relative flex-1 flex h-full min-h-0 min-w-0 overflow-hidden cs-view-enter"
+        >
+          {/* Conversation List (glides smoothly left on mobile chat open, parallax back on Back) */}
           <div
-            className={`${
-              activeConversationId ? "hidden md:flex" : "flex w-full"
-            } md:w-auto h-full shrink-0`}
+            className={`max-md:absolute max-md:inset-0 max-md:z-10 max-md:w-full max-md:will-change-[transform,opacity] max-md:transition-[transform,opacity,visibility] max-md:duration-250 max-md:ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              activeConversationId
+                ? "max-md:-translate-x-[18%] max-md:opacity-0 max-md:pointer-events-none max-md:invisible max-md:[transition-delay:0ms,0ms,250ms]"
+                : "max-md:translate-x-0 max-md:opacity-100 max-md:pointer-events-auto max-md:visible max-md:[transition-delay:0ms,0ms,0ms]"
+            } flex md:static md:w-auto h-full shrink-0`}
           >
             <ConversationList hiddenIds={gate.ids} hideChat={gate.ask}
               onBroadcast={(id,content)=>sendMessageToConversation(id,{content,type:'TEXT'})}
@@ -1850,21 +1912,28 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
             />
           </div>
 
-          {/* Chat Window Panel */}
+          {/* Chat Window Panel (glides smoothly in from right on mobile open, back to right on Back) */}
           <main
             onDragEnter={handleChatDragEnter}
             onDragOver={handleChatDragOver}
             onDragLeave={handleChatDragLeave}
             onDrop={handleChatDrop}
-            className={`${
-              !activeConversationId ? "hidden md:flex" : "flex w-full"
-            } flex-1 flex-col h-full min-h-0 overflow-clip bg-transparent min-w-0 relative`}
+            className={`max-md:absolute max-md:inset-0 max-md:z-20 max-md:w-full max-md:will-change-[transform,opacity] max-md:transition-[transform,opacity,visibility] max-md:duration-250 max-md:ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              activeConversationId
+                ? "max-md:translate-x-0 max-md:opacity-100 max-md:pointer-events-auto max-md:visible max-md:shadow-[-16px_0_36px_rgba(14,9,22,0.18)] max-md:[transition-delay:0ms,0ms,0ms]"
+                : "max-md:translate-x-full max-md:opacity-0 max-md:pointer-events-none max-md:invisible max-md:[transition-delay:0ms,0ms,250ms]"
+            } flex flex-1 flex-col h-full min-h-0 overflow-clip bg-[#F5F6F9] dark:bg-[#0E0916] md:bg-transparent md:dark:bg-transparent md:static md:shadow-none min-w-0 relative`}
           >
             <DropzoneOverlay visible={isDragOver} accent="indigo" />
-            {activeConversation ? (
-              <>
+            {displayConversation ? (
+              <div
+                key={displayConversation.id}
+                className={`flex-1 flex flex-col min-h-0 min-w-0 ${
+                  activeConversation ? "md:cs-thread-enter" : ""
+                }`}
+              >
                 <ChatHeader
-                  conversation={activeConversation}
+                  conversation={displayConversation}
                   onBackMobile={handleBackMobile}
                   onInitiateCall={handleInitiateCall}
                   searchQuery={chatSearchQuery}
@@ -1919,16 +1988,16 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
                 )}
 
                 <MessageList
-                  conversationId={activeConversation.id}
-                  messages={searchResults !== null ? searchResults : activeMessages}
+                  conversationId={displayConversation.id}
+                  messages={searchResults !== null ? searchResults : displayMessages}
                   isLoading={isLoadingActiveMessages}
                   isLoadingMore={isLoadingMoreMessages}
-                  hasMore={Boolean(searchResults === null && hasMoreMessages[activeConversation.id])}
+                  hasMore={Boolean(searchResults === null && hasMoreMessages[displayConversation.id])}
                   onLoadMore={handleLoadMoreMessages}
                   currentUser={currentUser}
-                  isGroup={activeConversation.isGroup}
-                  typingNames={Array.from(typingUsers[activeConversation.id] || [])}
-                  recordingNames={Array.from(recordingUsers[activeConversation.id] || [])}
+                  isGroup={displayConversation.isGroup}
+                  typingNames={Array.from(typingUsers[displayConversation.id] || [])}
+                  recordingNames={Array.from(recordingUsers[displayConversation.id] || [])}
                   onReply={handleReplyMessage}
                   onReact={handleReact}
                   onPin={handlePin}
@@ -1941,7 +2010,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
                 />
 
                 {selectedMessageIds.size > 0 ? (
-                  <div className="glass-panel px-3 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] border-t border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-2 shrink-0 z-20">
+                  <div className="glass-panel px-3 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] border-t border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-2 shrink-0 z-20 cs-sheet-up">
                     <div className="flex items-center gap-2.5">
                       <AdaptiveGlassButton
                         size="sm"
@@ -1962,7 +2031,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
                         size="sm"
                         material="tinted"
                         onClick={() => {
-                          const selected = activeMessages.filter((m) => selectedMessageIds.has(m.id));
+                          const selected = displayMessages.filter((m) => selectedMessageIds.has(m.id));
                           const text = selected
                             .map((m) => m.content || "")
                             .filter(Boolean)
@@ -1997,7 +2066,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
                         size="sm"
                         material="tinted"
                         onClick={() => {
-                          const selected = activeMessages.filter(
+                          const selected = displayMessages.filter(
                             (m) =>
                               selectedMessageIds.has(m.id) &&
                               !m.deletedAt &&
@@ -2016,9 +2085,9 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
                       </AdaptiveGlassButton>
                     </div>
                   </div>
-                ) : !activeConversation.isGroup &&
+                ) : !displayConversation.isGroup &&
                   (() => {
-                    const otherMember = activeConversation.members.find(
+                    const otherMember = displayConversation.members.find(
                       (m) => m.userId !== currentUser.id
                     );
                     return Boolean(otherMember && blockedUserIds.has(otherMember.userId));
@@ -2030,7 +2099,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
                     <button
                       type="button"
                       onClick={async () => {
-                        const otherMember = activeConversation.members.find(
+                        const otherMember = displayConversation.members.find(
                           (m) => m.userId !== currentUser.id
                         );
                         if (!otherMember) return;
@@ -2052,28 +2121,28 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
                   </div>
                 ) : (
                 <ChatInput
-                  key={activeConversation.id}
+                  key={displayConversation.id}
                   userId={currentUser.id}
-                  conversationId={activeConversation.id}
+                  conversationId={displayConversation.id}
                   onSendMessage={handleSendMessage}
                   onStartTyping={() =>
                     startTyping(
-                      activeConversation.id,
-                      activeConversation.members.map((m) => m.userId)
+                      displayConversation.id,
+                      displayConversation.members.map((m) => m.userId)
                     )
                   }
                   onStopTyping={() =>
                     stopTyping(
-                      activeConversation.id,
-                      activeConversation.members.map((m) => m.userId)
+                      displayConversation.id,
+                      displayConversation.members.map((m) => m.userId)
                     )
                   }
                   onRecordingChange={(recording) => {
-                    const memberIds = activeConversation.members.map((m) => m.userId);
+                    const memberIds = displayConversation.members.map((m) => m.userId);
                     if (recording) {
-                      startTyping(activeConversation.id, memberIds, "recording");
+                      startTyping(displayConversation.id, memberIds, "recording");
                     } else {
-                      stopTyping(activeConversation.id, memberIds, "recording");
+                      stopTyping(displayConversation.id, memberIds, "recording");
                     }
                   }}
                   droppedBatch={droppedBatch}
@@ -2081,9 +2150,9 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
                   dropProgress={dropProgress}
                 />
                 )}
-              </>
+              </div>
             ) : (
-              <div className="relative isolate flex-1 flex flex-col items-center justify-center text-center p-6 overflow-hidden">
+              <div key="empty-chat" className="relative isolate flex-1 flex flex-col items-center justify-center text-center p-6 overflow-hidden cs-view-enter">
                 <div className="liquid-backdrop">
                   <div className="liquid-backdrop-grid" />
                 </div>
@@ -2120,44 +2189,66 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
             )}
           </main>
 
-          {/* 3. Profile / Contact Info Panel (Responsive Mobile Overlay & Desktop Sidebar) */}
-          {activeConversation && infoPanelOpen && (
-            <div className="fixed inset-0 z-40 flex lg:static lg:inset-auto lg:z-auto lg:h-full">
-              <InfoPanel
-                conversation={activeConversation}
-                messages={activeMessages}
-                onClose={() => setInfoPanelOpen(false)}
-                onUnpin={handleUnpin}
-                onLeaveGroup={() => {
-                  fetch(`/api/conversations/${activeConversation.id}`, { method: "DELETE" }).then(() => {
-                    setActiveConversationId(null);
-                    loadConversations();
-                  });
-                }}
-              />
+          {/* 3. Profile / Contact Info Panel (glides in from right and back out on close) */}
+          {infoPresence.mounted && displayConversation && (
+            <div
+              onClick={() => setInfoPanelOpen(false)}
+              className={`fixed inset-0 z-40 flex justify-end lg:static lg:inset-auto lg:z-auto lg:h-full transition-[background-color,opacity] duration-200 ${
+                infoPresence.phase === "entered"
+                  ? "bg-black/25 dark:bg-black/45 lg:bg-transparent opacity-100"
+                  : "bg-black/0 opacity-0 pointer-events-none"
+              }`}
+            >
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className={`h-full w-full lg:w-auto transform-gpu transition-[transform,opacity] duration-220 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  infoPresence.phase === "entered"
+                    ? "translate-x-0 opacity-100"
+                    : "translate-x-full opacity-0"
+                }`}
+              >
+                <InfoPanel
+                  conversation={displayConversation}
+                  messages={displayMessages}
+                  onClose={() => setInfoPanelOpen(false)}
+                  onUnpin={handleUnpin}
+                  onLeaveGroup={() => {
+                    fetch(`/api/conversations/${displayConversation.id}`, { method: "DELETE" }).then(() => {
+                      setActiveConversationId(null);
+                      loadConversations();
+                    });
+                  }}
+                />
+              </div>
             </div>
           )}
-        </>
+        </div>
       )}
 
       {/* Forward Messages Modal */}
-      {forwardModalMessages && forwardModalMessages.length > 0 && (
+      {forwardPresence.mounted && displayedForwardMessages && displayedForwardMessages.length > 0 && (
         <div
           role="dialog"
           aria-modal="true"
           aria-label="Forward messages"
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-150"
+          className={`fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 transition-opacity duration-190 ${
+            forwardPresence.phase === "entered" ? "opacity-100" : "opacity-0 pointer-events-none"
+          }`}
           onClick={() => setForwardModalMessages(null)}
         >
           <SurfaceCard
             variant="elevated"
-            className="w-full sm:max-w-md rounded-t-3xl rounded-b-none sm:rounded-[28px] overflow-hidden flex flex-col max-h-[82dvh]"
+            className={`w-full sm:max-w-md rounded-t-3xl rounded-b-none sm:rounded-[28px] overflow-hidden flex flex-col max-h-[82dvh] transform-gpu transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              forwardPresence.phase === "entered"
+                ? "translate-y-0 sm:scale-100 opacity-100"
+                : "translate-y-6 sm:translate-y-2 sm:scale-95 opacity-0"
+            }`}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-4 py-3.5 border-b border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between">
               <div>
                 <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                  Forward {forwardModalMessages.length > 1 ? `${forwardModalMessages.length} messages` : "message"}
+                  Forward {displayedForwardMessages.length > 1 ? `${displayedForwardMessages.length} messages` : "message"}
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   Choose chats to forward to
@@ -2260,7 +2351,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
                 disabled={forwardTargetIds.size === 0}
                 onClick={() => {
                   const targets = Array.from(forwardTargetIds);
-                  const msgs = forwardModalMessages;
+                  const msgs = displayedForwardMessages;
                   setForwardModalMessages(null);
                   setSelectedMessageIds(new Set());
                   for (const convId of targets) {

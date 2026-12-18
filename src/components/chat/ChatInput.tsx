@@ -447,7 +447,7 @@ export function ChatInput({
     <div className="relative w-full min-w-0 px-2 py-1.5 sm:px-3 sm:py-2 pb-[max(0.375rem,env(safe-area-inset-bottom))] border-t border-slate-200/70 dark:border-white/10 glass-panel rounded-none shrink-0 z-20 transition-colors duration-200">
       {/* Replying Banner */}
       {replyingTo && (
-        <div className="mb-2 p-2.5 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 text-xs">
+        <div className="mb-2 p-2.5 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 text-xs cs-sheet-up">
           <div className="flex items-center gap-2 min-w-0 flex-1">
             <Reply className="w-4 h-4 text-[#9102E0] dark:text-[#BC25FA] shrink-0" />
             <div className="truncate min-w-0">
@@ -473,7 +473,7 @@ export function ChatInput({
 
       {/* Error banner for oversized/unreadable files */}
       {attachmentError && (
-        <div role="alert" className="mb-2 px-3 py-2 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 text-rose-700 dark:text-rose-300 text-xs flex items-center justify-between gap-2">
+        <div role="alert" className="mb-2 px-3 py-2 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 text-rose-700 dark:text-rose-300 text-xs flex items-center justify-between gap-2 cs-sheet-up">
           <div className="flex items-center gap-2 min-w-0">
             <AlertCircle className="w-4 h-4 text-rose-500 shrink-0" aria-hidden="true" />
             <span className="truncate">{attachmentError}</span>
@@ -502,7 +502,7 @@ export function ChatInput({
 
       {/* Voice Recording Overlay Mode */}
       {isRecordingVoice ? (
-        <div className="flex items-center justify-between gap-2 p-2 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-rose-500/40">
+        <div className="flex items-center justify-between gap-2 p-2 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-rose-500/40 cs-sheet-up">
           <div className="flex items-center gap-2.5 min-w-0 flex-1">
             <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping shrink-0" />
             <span className="text-xs font-mono font-semibold text-rose-500 dark:text-rose-400 tabular-nums shrink-0">

@@ -181,7 +181,7 @@ export function ContactsView({ onStartChat }: ContactsViewProps) {
 
       {/* Tab Content 1: Contacts */}
       {tab === "contacts" && (
-        <div className="space-y-4">
+        <div key="tab-contacts" className="space-y-4 cs-section-enter">
           <div className="relative max-w-sm">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
@@ -214,7 +214,7 @@ export function ContactsView({ onStartChat }: ContactsViewProps) {
                 return (
                   <SurfaceCard
                     key={c.contactId}
-                    className="p-3.5 flex items-center justify-between hover:brightness-[1.02] transition"
+                    className="p-3.5 flex items-center justify-between hover:brightness-[1.02] active:scale-[0.99] transition-[transform,filter] duration-150"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <div className="relative w-11 h-11 rounded-2xl overflow-hidden bg-slate-200 dark:bg-slate-800 shrink-0">
@@ -270,7 +270,7 @@ export function ContactsView({ onStartChat }: ContactsViewProps) {
 
       {/* Tab Content 2: Received Requests */}
       {tab === "received" && (
-        <div className="space-y-3">
+        <div key="tab-received" className="space-y-3 cs-section-enter">
           {receivedRequests.length === 0 ? (
             <SurfaceCard className="p-8 text-center">
               <p className="text-xs text-slate-500 dark:text-slate-400">No pending friend requests</p>
@@ -325,7 +325,7 @@ export function ContactsView({ onStartChat }: ContactsViewProps) {
 
       {/* Tab Content 3: Sent Requests */}
       {tab === "sent" && (
-        <div className="space-y-3">
+        <div key="tab-sent" className="space-y-3 cs-section-enter">
           {sentRequests.length === 0 ? (
             <SurfaceCard className="p-8 text-center">
               <p className="text-xs text-slate-500 dark:text-slate-400">No sent requests pending</p>
