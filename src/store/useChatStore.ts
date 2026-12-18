@@ -15,6 +15,8 @@ import {
 } from "@/lib/privacy";
 
 export interface ActiveCallState {
+  callId?: string;
+  autoAnswer?: boolean;
   caller: {
     id: string;
     name: string | null;

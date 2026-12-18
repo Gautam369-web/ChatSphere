@@ -13,7 +13,56 @@ public class NotificationActionReceiver extends BroadcastReceiver {
 
     @Override
     public void onReceive(Context context, Intent intent) {
-        if (intent == null || !ChatSphereNotificationHelper.ACTION_MARK_READ.equals(intent.getAction())) {
+        if (intent == null) return;
+        String action = intent.getAction();
+
+        if (ChatSphereNotificationHelper.ACTION_DECLINE_CALL.equals(action)) {
+            String callId = intent.getStringExtra(ChatSphereNotificationHelper.EXTRA_CALL_ID);
+            String callerId = intent.getStringExtra(ChatSphereNotificationHelper.EXTRA_CALLER_ID);
+            String recipientId = intent.getStringExtra(ChatSphereNotificationHelper.EXTRA_RECIPIENT_ID);
+            String conversationId = intent.getStringExtra(ChatSphereNotificationHelper.EXTRA_CONVERSATION_ID);
+            String callToken = intent.getStringExtra(ChatSphereNotificationHelper.EXTRA_CALL_TOKEN);
+            String baseOrigin = intent.getStringExtra(ChatSphereNotificationHelper.EXTRA_BASE_ORIGIN);
+            if (baseOrigin == null || !baseOrigin.startsWith("https://")) {
+                baseOrigin = ChatSphereNotificationHelper.getSavedOrigin(context);
+            }
+
+            ChatSphereNotificationHelper.cancelIncomingCall(context, callId);
+
+            if (
+                callId == null ||
+                callId.trim().isEmpty() ||
+                callerId == null ||
+                callerId.trim().isEmpty() ||
+                recipientId == null ||
+                recipientId.trim().isEmpty()
+            ) {
+                return;
+            }
+
+            final PendingResult pendingResult = goAsync();
+            final String targetUrl = baseOrigin + "/api/calls/signal";
+            ACTION_EXECUTOR.execute(() -> {
+                try {
+                    JSONObject payload = new JSONObject();
+                    payload.put("action", "decline");
+                    payload.put("callId", callId.trim());
+                    payload.put("callerId", callerId.trim());
+                    payload.put("recipientId", recipientId.trim());
+                    payload.put("conversationId", conversationId != null ? conversationId.trim() : "");
+                    if (callToken != null && !callToken.isEmpty()) {
+                        payload.put("callToken", callToken);
+                    }
+                    ChatSphereNotificationHelper.postJsonBlocking(targetUrl, payload);
+                } catch (Exception ignored) {
+                } finally {
+                    pendingResult.finish();
+                }
+            });
+            return;
+        }
+
+        if (!ChatSphereNotificationHelper.ACTION_MARK_READ.equals(action)) {
             return;
         }
 

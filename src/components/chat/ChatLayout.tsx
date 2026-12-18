@@ -196,17 +196,87 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
   const prefetchInFlightRef = React.useRef(false);
   const wasOfflineRef = React.useRef(false);
 
-  // Open deep-linked conversation (?c=...) when launched from an OS tray notification
+  // Open deep-linked conversation (?c=...) or incoming call notification when launched from OS/SW tray
   useEffect(() => {
     if (typeof window === "undefined") return;
     setSelectedMessageIds(new Set());
+
+    const hydrateIncomingCall = (raw: {
+      callId?: string;
+      callerId?: string;
+      callerName?: string;
+      callerUsername?: string;
+      callerImage?: string;
+      caller?: { id?: string; name?: string | null; username?: string; image?: string | null };
+      callType?: string;
+      conversationId?: string;
+      action?: string;
+      callAction?: string;
+      receivedAt?: number;
+    } | null | undefined) => {
+      if (!raw) return;
+      if (typeof raw.receivedAt === "number" && Date.now() - raw.receivedAt > 65000) return;
+      const callerId = raw.caller?.id || raw.callerId || "";
+      const convId = raw.conversationId || "";
+      if (!callerId || !convId) return;
+      const store = useChatStore.getState();
+      if (store.blockedUserIds.has(callerId)) return;
+
+      setActiveConversationId(convId);
+      setCurrentTab("chats");
+
+      const action = raw.action || raw.callAction || "open";
+      const existing = store.activeCall;
+      if (existing && existing.status === "connected") return;
+
+      store.setActiveCall({
+        callId: raw.callId || existing?.callId,
+        autoAnswer: action === "answer" || Boolean(existing?.autoAnswer),
+        caller: {
+          id: callerId,
+          name: raw.caller?.name || raw.callerName || raw.callerUsername || "Caller",
+          username: raw.caller?.username || raw.callerUsername || "",
+          image: raw.caller?.image || raw.callerImage || null,
+        },
+        callType: raw.callType === "video" ? "video" : "audio",
+        conversationId: convId,
+        status: "incoming",
+        offer: existing?.offer,
+      });
+    };
+
     const params = new URLSearchParams(window.location.search);
     const convParam = params.get("c");
+    const callActionParam = params.get("callAction");
     if (convParam) {
       setActiveConversationId(convParam);
       setCurrentTab("chats");
+    }
+    if (callActionParam && params.get("callerId")) {
+      hydrateIncomingCall({
+        callId: params.get("callId") || undefined,
+        callerId: params.get("callerId") || undefined,
+        callerName: params.get("callerName") || undefined,
+        callerUsername: params.get("callerUsername") || undefined,
+        callerImage: params.get("callerImage") || undefined,
+        callType: params.get("callType") || "audio",
+        conversationId: convParam || "",
+        callAction: callActionParam,
+      });
+    }
+    if (convParam || callActionParam) {
       window.history.replaceState(window.history.state, "", "/chat");
     }
+
+    const winWithCall = window as Window & {
+      __chatspherePendingCall?: Parameters<typeof hydrateIncomingCall>[0];
+    };
+    if (winWithCall.__chatspherePendingCall) {
+      const pending = winWithCall.__chatspherePendingCall;
+      winWithCall.__chatspherePendingCall = undefined;
+      hydrateIncomingCall(pending);
+    }
+
     const updatePrompt = () => {
       setShowNotifPrompt(
         getDeviceNotificationPermission() === "default" &&
@@ -220,12 +290,24 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
         setCurrentTab("chats");
       }
     };
+    const handleIncomingCallAction = (e: Event) => {
+      hydrateIncomingCall((e as CustomEvent).detail);
+    };
+    const handleNativeCallEnded = () => {
+      if (useChatStore.getState().activeCall) {
+        window.dispatchEvent(new CustomEvent("chatsphere:call_ended"));
+      }
+    };
     updatePrompt();
     window.addEventListener("chatsphere:push_status", updatePrompt);
     window.addEventListener("chatsphere:open_conversation", handleOpenConversation);
+    window.addEventListener("chatsphere:incoming_call_action", handleIncomingCallAction);
+    window.addEventListener("chatsphere:native_call_ended", handleNativeCallEnded);
     return () => {
       window.removeEventListener("chatsphere:push_status", updatePrompt);
       window.removeEventListener("chatsphere:open_conversation", handleOpenConversation);
+      window.removeEventListener("chatsphere:incoming_call_action", handleIncomingCallAction);
+      window.removeEventListener("chatsphere:native_call_ended", handleNativeCallEnded);
     };
   }, [setActiveConversationId]);
 

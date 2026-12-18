@@ -385,11 +385,86 @@ self.addEventListener("push", (event) => {
   }
 
   const convId = data.conversationId || null;
-  const tag = convId ? `conv-${convId}` : data.tag || `msg-${Date.now()}`;
+  const pushType = data.type || "message";
+  const callId = data.callId || null;
+  const tag =
+    (pushType === "incoming_call" || pushType === "call_ended") && callId
+      ? `call-${callId}`
+      : convId
+      ? `conv-${convId}`
+      : data.tag || `msg-${Date.now()}`;
 
   event.waitUntil(
     withTagLock(tag, async () => {
       const clientList = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+
+      if (pushType === "call_ended") {
+        let hadActiveRing = false;
+        if (self.registration.getNotifications && callId) {
+          try {
+            const active = await self.registration.getNotifications({ tag: `call-${callId}` });
+            hadActiveRing = active.length > 0;
+            active.forEach((n) => n.close());
+          } catch {}
+        }
+        if (hadActiveRing && data.reason === "missed") {
+          const callerTitle = data.baseTitle || "ChatSphere";
+          const isVideo = data.callType === "video";
+          await self.registration.showNotification(
+            `${callerTitle} · Missed ${isVideo ? "video" : "voice"} call`,
+            {
+              body: `${callerTitle} called you`,
+              icon: data.icon || "/icons/icon-192x192.png",
+              badge: data.badge || "/icons/badge-96x96.png",
+              tag: convId ? `conv-${convId}` : `missed-${callId}`,
+              data: { url: convId ? `/chat?c=${encodeURIComponent(convId)}` : "/chat", conversationId: convId },
+            }
+          );
+        }
+        return;
+      }
+
+      if (pushType === "incoming_call") {
+        const isForegroundFocused = clientList.some(
+          (client) => client.visibilityState === "visible" && client.focused
+        );
+        if (isForegroundFocused) return;
+
+        const isVideo = data.callType === "video";
+        const callerTitle = data.baseTitle || "ChatSphere";
+        await self.registration.showNotification(
+          data.title || `${callerTitle} · Incoming ${isVideo ? "video" : "voice"} call`,
+          {
+            body: data.body || (isVideo ? "Tap to answer video call" : "Tap to answer voice call"),
+            icon: data.icon || "/icons/icon-192x192.png",
+            badge: data.badge || "/icons/badge-96x96.png",
+            tag,
+            renotify: true,
+            requireInteraction: true,
+            vibrate: [500, 300, 500, 300, 500, 300, 500],
+            timestamp: data.timestamp || Date.now(),
+            actions: [
+              { action: "answer_call", title: "Answer" },
+              { action: "decline_call", title: "Decline" },
+            ],
+            data: {
+              type: "incoming_call",
+              url: data.url || "/chat",
+              conversationId: convId,
+              callId,
+              callerId: data.callerId || "",
+              callerName: callerTitle,
+              callerUsername: data.callerUsername || "",
+              callerImage: data.callerImage || "",
+              callType: data.callType || "audio",
+              recipientId: data.recipientId || "",
+              callToken: data.callToken || "",
+            },
+          }
+        );
+        return;
+      }
+
       // Wake any open ChatSphere tab immediately so messages/chat panel update even if Socket is offline
       for (const client of clientList) {
         try {
@@ -497,6 +572,64 @@ self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const targetUrl = event.notification.data?.url || "/chat";
   const conversationId = event.notification.data?.conversationId || null;
+  const notifData = event.notification.data || {};
+
+  if (event.action === "decline_call") {
+    if (notifData.callId && notifData.callerId && notifData.recipientId) {
+      event.waitUntil(
+        fetch("/api/calls/signal", {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "decline",
+            callId: notifData.callId,
+            callerId: notifData.callerId,
+            recipientId: notifData.recipientId,
+            conversationId: conversationId || "",
+            callToken: notifData.callToken || undefined,
+          }),
+          keepalive: true,
+        }).catch(() => {})
+      );
+    }
+    return;
+  }
+
+  if (notifData.type === "incoming_call") {
+    const callAction = event.action === "answer_call" ? "answer" : "open";
+    const callUrl = new URL(targetUrl, self.location.origin);
+    callUrl.searchParams.set("callAction", callAction);
+    event.waitUntil(
+      self.clients
+        .matchAll({ type: "window", includeUncontrolled: true })
+        .then((clientList) => {
+          for (const client of clientList) {
+            if (client.url.includes("/chat") && "focus" in client) {
+              client.postMessage({
+                type: "incoming_call_action",
+                payload: {
+                  callId: notifData.callId,
+                  callerId: notifData.callerId,
+                  callerName: notifData.callerName,
+                  callerUsername: notifData.callerUsername,
+                  callerImage: notifData.callerImage,
+                  callType: notifData.callType,
+                  conversationId,
+                  action: callAction,
+                  receivedAt: Date.now(),
+                },
+              });
+              return client.focus();
+            }
+          }
+          if (self.clients.openWindow) {
+            return self.clients.openWindow(callUrl.pathname + callUrl.search);
+          }
+        })
+    );
+    return;
+  }
 
   if (event.action === "mark_read") {
     if (conversationId) {

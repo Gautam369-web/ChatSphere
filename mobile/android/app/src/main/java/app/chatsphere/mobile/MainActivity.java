@@ -23,6 +23,7 @@ import android.provider.MediaStore;
 import android.provider.Settings;
 import android.util.Base64;
 import android.view.ViewGroup;
+import android.view.WindowManager;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.URLUtil;
@@ -61,10 +62,13 @@ public class MainActivity extends BridgeActivity {
 
     private final ExecutorService ioExecutor = Executors.newSingleThreadExecutor();
     private String pendingConversationId = null;
+    private String pendingCallPayloadJson = null;
     private String pendingAuthCode = null;
     private ConnectivityManager.NetworkCallback networkCallback = null;
     private BroadcastReceiver fcmTokenReceiver = null;
     private BroadcastReceiver fcmMessageReceiver = null;
+    private BroadcastReceiver fcmCallReceiver = null;
+    private BroadcastReceiver fcmCallEndedReceiver = null;
     private BroadcastReceiver apkDownloadReceiver = null;
     private volatile boolean isAppInForeground = true;
     private boolean jsInterfacesAttached = false;
@@ -332,6 +336,18 @@ public class MainActivity extends BridgeActivity {
             } catch (Exception ignored) {}
             fcmMessageReceiver = null;
         }
+        if (fcmCallReceiver != null) {
+            try {
+                unregisterReceiver(fcmCallReceiver);
+            } catch (Exception ignored) {}
+            fcmCallReceiver = null;
+        }
+        if (fcmCallEndedReceiver != null) {
+            try {
+                unregisterReceiver(fcmCallEndedReceiver);
+            } catch (Exception ignored) {}
+            fcmCallEndedReceiver = null;
+        }
         if (apkDownloadReceiver != null) {
             try {
                 unregisterReceiver(apkDownloadReceiver);
@@ -351,11 +367,53 @@ public class MainActivity extends BridgeActivity {
         super.onDestroy();
     }
 
+    private void setLockScreenCallUi(boolean enabled) {
+        runOnUiThread(() -> {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                setShowWhenLocked(enabled);
+                setTurnScreenOn(enabled);
+            }
+            if (enabled) {
+                getWindow().addFlags(
+                    WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED |
+                    WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON |
+                    WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+                );
+            } else {
+                getWindow().clearFlags(
+                    WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED |
+                    WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON |
+                    WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+                );
+            }
+        });
+    }
+
     private void captureIntentExtras(Intent intent) {
         if (intent == null) return;
         String convId = intent.getStringExtra(EXTRA_CONVERSATION_ID);
         if (convId != null && !convId.trim().isEmpty()) {
             pendingConversationId = convId.trim();
+        }
+        String callerId = intent.getStringExtra(ChatSphereNotificationHelper.EXTRA_CALLER_ID);
+        String callAction = intent.getStringExtra(ChatSphereNotificationHelper.EXTRA_CALL_ACTION);
+        if (callerId != null && !callerId.trim().isEmpty() && callAction != null && !callAction.trim().isEmpty()) {
+            String callId = intent.getStringExtra(ChatSphereNotificationHelper.EXTRA_CALL_ID);
+            ChatSphereNotificationHelper.cancelIncomingCall(this, callId);
+            setLockScreenCallUi(true);
+            try {
+                JSONObject callPayload = new JSONObject();
+                callPayload.put("callId", callId != null ? callId.trim() : "");
+                callPayload.put("callerId", callerId.trim());
+                callPayload.put("callerName", intent.getStringExtra(ChatSphereNotificationHelper.EXTRA_CALLER_NAME));
+                callPayload.put("callerUsername", intent.getStringExtra(ChatSphereNotificationHelper.EXTRA_CALLER_USERNAME));
+                callPayload.put("callerImage", intent.getStringExtra(ChatSphereNotificationHelper.EXTRA_CALLER_IMAGE));
+                callPayload.put("callType", intent.getStringExtra(ChatSphereNotificationHelper.EXTRA_CALL_TYPE));
+                callPayload.put("conversationId", convId != null ? convId.trim() : "");
+                callPayload.put("action", callAction.trim());
+                callPayload.put("receivedAt", System.currentTimeMillis());
+                pendingCallPayloadJson = callPayload.toString();
+            } catch (Exception ignored) {}
         }
         Uri data = intent.getData();
         if (
@@ -451,6 +509,20 @@ public class MainActivity extends BridgeActivity {
     }
 
     private void flushPendingConversationOpen(WebView webView) {
+        if (pendingCallPayloadJson != null && !pendingCallPayloadJson.isEmpty()) {
+            String payloadJson = pendingCallPayloadJson;
+            pendingCallPayloadJson = null;
+            webView.post(() ->
+                webView.evaluateJavascript(
+                    "window.__chatspherePendingCall=" +
+                        payloadJson +
+                        ";window.dispatchEvent(new CustomEvent('chatsphere:incoming_call_action',{detail:" +
+                        payloadJson +
+                        "}));",
+                    null
+                )
+            );
+        }
         if (pendingConversationId == null || pendingConversationId.isEmpty()) return;
         String convId = pendingConversationId;
         pendingConversationId = null;
@@ -502,6 +574,63 @@ public class MainActivity extends BridgeActivity {
             this,
             fcmMessageReceiver,
             new IntentFilter(ChatSphereNotificationHelper.ACTION_FCM_MESSAGE),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        );
+
+        fcmCallReceiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                WebView activeView = getBridge() != null ? getBridge().getWebView() : null;
+                if (activeView == null) return;
+                try {
+                    JSONObject callPayload = new JSONObject();
+                    callPayload.put("callId", intent.getStringExtra(ChatSphereNotificationHelper.EXTRA_CALL_ID));
+                    callPayload.put("callerId", intent.getStringExtra(ChatSphereNotificationHelper.EXTRA_CALLER_ID));
+                    callPayload.put("callerName", intent.getStringExtra(ChatSphereNotificationHelper.EXTRA_CALLER_NAME));
+                    callPayload.put("callerUsername", intent.getStringExtra(ChatSphereNotificationHelper.EXTRA_CALLER_USERNAME));
+                    callPayload.put("callerImage", intent.getStringExtra(ChatSphereNotificationHelper.EXTRA_CALLER_IMAGE));
+                    callPayload.put("callType", intent.getStringExtra(ChatSphereNotificationHelper.EXTRA_CALL_TYPE));
+                    callPayload.put("conversationId", intent.getStringExtra(ChatSphereNotificationHelper.EXTRA_CONVERSATION_ID));
+                    callPayload.put("action", "open");
+                    callPayload.put("receivedAt", System.currentTimeMillis());
+                    String payloadJson = callPayload.toString();
+                    activeView.post(() ->
+                        activeView.evaluateJavascript(
+                            "window.__chatspherePendingCall=" +
+                                payloadJson +
+                                ";window.dispatchEvent(new CustomEvent('chatsphere:incoming_call_action',{detail:" +
+                                payloadJson +
+                                "}));",
+                            null
+                        )
+                    );
+                } catch (Exception ignored) {}
+            }
+        };
+        ContextCompat.registerReceiver(
+            this,
+            fcmCallReceiver,
+            new IntentFilter(ChatSphereNotificationHelper.ACTION_FCM_CALL),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        );
+
+        fcmCallEndedReceiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                WebView activeView = getBridge() != null ? getBridge().getWebView() : null;
+                if (activeView == null) return;
+                activeView.post(() ->
+                    activeView.evaluateJavascript(
+                        "window.__chatspherePendingCall=undefined;window.dispatchEvent(new CustomEvent('chatsphere:native_call_ended'));",
+                        null
+                    )
+                );
+            }
+        };
+        ContextCompat.registerReceiver(
+            this,
+            fcmCallEndedReceiver,
+            new IntentFilter(ChatSphereNotificationHelper.ACTION_FCM_CALL_ENDED),
             ContextCompat.RECEIVER_NOT_EXPORTED
         );
 
@@ -871,6 +1000,16 @@ public class MainActivity extends BridgeActivity {
         @JavascriptInterface
         public void setActiveConversation(String conversationId) {
             ChatSphereNotificationHelper.setActiveConversationId(conversationId);
+        }
+
+        @JavascriptInterface
+        public void cancelIncomingCall(String callId) {
+            ChatSphereNotificationHelper.cancelIncomingCall(MainActivity.this, callId);
+        }
+
+        @JavascriptInterface
+        public void setLockScreenCallMode(boolean enabled) {
+            setLockScreenCallUi(enabled);
         }
     }
 

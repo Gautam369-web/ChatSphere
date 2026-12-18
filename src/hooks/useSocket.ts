@@ -6,7 +6,7 @@ import { io, Socket } from "socket.io-client";
 import { useChatStore } from "@/store/useChatStore";
 import { MessageItem } from "@/types";
 import { sounds } from "@/lib/sound";
-import { formatPushPreview, createKeyedDebouncer, isMutedUntilActive, buildSlimSocketMessage } from "@/lib/utils";
+import { formatPushPreview, createKeyedDebouncer, isMutedUntilActive, buildSlimSocketMessage, createMessageId } from "@/lib/utils";
 import { shouldEmitReadReceipt } from "@/lib/privacy";
 import {
   showDeviceNotification,
@@ -157,9 +157,12 @@ export function useSocket(fallbackUser?: SocketFallbackUser | null) {
       lastSocketError = null;
       notifySocketStateListeners();
       // Re-join currently active conversation after reconnect (e.g. mobile network switch)
-      const activeConvId = useChatStore.getState().activeConversationId;
-      if (activeConvId) {
-        socket.emit("join_conversation", activeConvId);
+      const store = useChatStore.getState();
+      if (store.activeConversationId) {
+        socket.emit("join_conversation", store.activeConversationId);
+      }
+      if (store.activeCall?.status === "incoming" && !store.activeCall.offer && store.activeCall.caller?.id) {
+        socket.emit("call_request_pending", { callerId: store.activeCall.caller.id });
       }
     });
 
@@ -521,14 +524,22 @@ export function useSocket(fallbackUser?: SocketFallbackUser | null) {
     });
 
     // Call signaling events
-    socket.on("incoming_call", ({ caller, callType, conversationId, offer }: any) => {
-      if (caller?.id && useChatStore.getState().blockedUserIds.has(caller.id)) return;
+    socket.on("incoming_call", ({ callId, caller, callType, conversationId, offer }: any) => {
+      const store = useChatStore.getState();
+      if (caller?.id && store.blockedUserIds.has(caller.id)) return;
+      const existing = store.activeCall;
+      const sameCall =
+        Boolean(existing) &&
+        ((callId && existing?.callId && existing.callId === callId) ||
+          (!callId && caller?.id && existing?.caller?.id === caller.id));
       setActiveCall({
+        callId: callId || existing?.callId,
+        autoAnswer: sameCall ? Boolean(existing?.autoAnswer) : false,
         caller,
-        callType,
-        conversationId,
-        status: "incoming",
-        offer,
+        callType: callType || existing?.callType || "audio",
+        conversationId: conversationId || existing?.conversationId || "",
+        status: existing?.status === "connected" && sameCall ? "connected" : "incoming",
+        offer: offer || (sameCall ? existing?.offer : undefined),
       });
     });
 
@@ -614,6 +625,14 @@ export function useSocket(fallbackUser?: SocketFallbackUser | null) {
     const handleSwMessage = (event: MessageEvent) => {
       if (event.data?.type === "open_conversation" && event.data.conversationId) {
         useChatStore.getState().setActiveConversationId(event.data.conversationId);
+        return;
+      }
+      if (event.data?.type === "incoming_call_action" && typeof window !== "undefined") {
+        window.dispatchEvent(
+          new CustomEvent("chatsphere:incoming_call_action", {
+            detail: event.data.payload || {},
+          })
+        );
         return;
       }
       if (event.data?.type === "push_message_sync" && typeof window !== "undefined") {
@@ -743,7 +762,9 @@ export function useSocket(fallbackUser?: SocketFallbackUser | null) {
       }
 
       const emitInitiate = () => {
+        const callId = `call_${createMessageId()}`;
         activeSock?.emit("call_initiate", {
+          callId,
           recipientId,
           callType,
           conversationId,
@@ -754,6 +775,10 @@ export function useSocket(fallbackUser?: SocketFallbackUser | null) {
             image: activeUserImage,
           },
         });
+        const curr = useChatStore.getState().activeCall;
+        if (curr && !curr.callId && curr.status === "outgoing" && curr.caller?.id === recipientId) {
+          setActiveCall({ ...curr, callId });
+        }
       };
 
       if (activeSock?.connected) {

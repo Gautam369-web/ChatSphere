@@ -85,7 +85,7 @@ export function CallModal({
   onCallLog?: (conversationId: string, payload: { type: "CALL"; content: string }) => void;
 }) {
   const { activeCall, setActiveCall } = useChatStore();
-  const { acceptCall, rejectCall, endCall, sendCallSignal, requestPendingCallSignals, sendCallMediaRelay } = useSocket();
+  const { acceptCall, rejectCall, endCall, sendCallSignal, requestPendingCallSignals, sendCallMediaRelay, isConnected } = useSocket();
 
   const [callDuration, setCallDuration] = useState(0);
   const callDurationRef = useRef(0);
@@ -133,6 +133,7 @@ export function CallModal({
   const endedByBackRef = useRef(false);
   const hasStartedOutgoingRef = useRef(false);
   const hasCreatedOfferRef = useRef(false);
+  const autoAnsweredCallKeyRef = useRef<string | null>(null);
   const signalChainRef = useRef<Promise<void>>(Promise.resolve());
   const activeCallRef = useRef(activeCall);
   activeCallRef.current = activeCall;
@@ -186,6 +187,7 @@ export function CallModal({
     isCallerRef.current = false;
     hasStartedOutgoingRef.current = false;
     hasCreatedOfferRef.current = false;
+    autoAnsweredCallKeyRef.current = null;
     signalChainRef.current = Promise.resolve();
 
     setLocalStream(null);
@@ -334,7 +336,7 @@ export function CallModal({
             setActiveCall(null);
           }, 1200);
         }
-      }, 45000);
+      }, 55000);
       return () => {
         clearTimeout(timeoutId);
         callSounds.stop();
@@ -344,7 +346,9 @@ export function CallModal({
     if (activeCall.status === "incoming") {
       isCallerRef.current = false;
       requestPendingCallSignals(activeCall.caller.id);
-      callSounds.startIncomingRingtone();
+      if (!activeCall.autoAnswer) {
+        callSounds.startIncomingRingtone();
+      }
     } else if (activeCall.status === "connected") {
       callSounds.playConnectedTone();
     }
@@ -894,7 +898,9 @@ export function CallModal({
           }
         }
 
-        const pendingOffer = pendingIncomingOfferRef.current;
+        const pendingOffer =
+          pendingIncomingOfferRef.current ||
+          (current.offer ? { from: current.caller.id, offer: current.offer } : null);
         if (pendingOffer) {
           pendingIncomingOfferRef.current = null;
           const peerId = pendingOffer.from || current.caller.id;
@@ -922,6 +928,62 @@ export function CallModal({
       }
     });
   };
+
+  // Toggle Android lock-screen call visibility & cancel native ringing notification once in-app modal handles call
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const bridge = (window as unknown as {
+      AndroidNotifications?: {
+        cancelIncomingCall?: (callId: string) => void;
+        setLockScreenCallMode?: (enabled: boolean) => void;
+      };
+    }).AndroidNotifications;
+    if (!bridge) return;
+
+    if (activeCall) {
+      bridge.cancelIncomingCall?.(activeCall.callId || "");
+      bridge.setLockScreenCallMode?.(true);
+    } else {
+      bridge.setLockScreenCallMode?.(false);
+    }
+  }, [activeCall]);
+
+  // Auto-answer when user tapped Answer on OS/PWA call notification while app was closed
+  const handleAcceptRef = useRef<() => Promise<void>>(handleAcceptIncomingCall);
+  handleAcceptRef.current = handleAcceptIncomingCall;
+  useEffect(() => {
+    if (!activeCall || activeCall.status !== "incoming" || !activeCall.autoAnswer || !isConnected) {
+      return;
+    }
+    const callKey = activeCall.callId || `${activeCall.caller.id}:${activeCall.conversationId}`;
+    if (autoAnsweredCallKeyRef.current === callKey) return;
+    autoAnsweredCallKeyRef.current = callKey;
+    void handleAcceptRef.current();
+  }, [activeCall, isConnected]);
+
+  // Complete SDP answer if a late replayed offer arrives via activeCall.offer right after auto-accept
+  useEffect(() => {
+    if (!activeCall || activeCall.status !== "connected" || !activeCall.offer || isCallerRef.current) {
+      return;
+    }
+    if (pcRef.current?.remoteDescription) return;
+    const peerId = activeCall.caller.id;
+    const offer = activeCall.offer;
+    const wantVideo = activeCall.callType === "video";
+    signalChainRef.current = signalChainRef.current.then(async () => {
+      if (pcRef.current?.remoteDescription) return;
+      try {
+        const stream = await acquireLocalMedia(wantVideo);
+        const answer = await answerRemoteOffer(peerId, offer, stream, wantVideo);
+        if (answer) {
+          acceptCall(peerId, answer);
+          sendCallSignal(peerId, { type: "answer", answer });
+        }
+      } catch (err) {
+        console.warn("Deferred incoming offer answer error:", err);
+      }
+    });
+  }, [activeCall, acquireLocalMedia, answerRemoteOffer, acceptCall, sendCallSignal]);
 
   // Signaling event handlers
   useEffect(() => {

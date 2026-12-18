@@ -3,15 +3,22 @@ import { randomUUID } from "node:crypto";
 const secret = randomUUID();
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createServer } from "node:http";
 import { spawn } from "node:child_process";
 import { io } from "socket.io-client";
 
 const TEST_PORT = 33991;
-const SERVER_URL = `http://127.0.0.1:${TEST_PORT}`;
 
-async function startSocketServer() {
+async function startSocketServer(extraEnv = {}, port = TEST_PORT) {
   const proc = spawn(process.execPath, ["server/socket.mjs"], {
-    env: { ...process.env, SOCKET_INTERNAL_SECRET: secret, PORT: String(TEST_PORT), RENDER_EXTERNAL_URL: "" },
+    env: {
+      ...process.env,
+      SOCKET_INTERNAL_SECRET: secret,
+      PORT: String(port),
+      RENDER_EXTERNAL_URL: "",
+      NEXTAUTH_URL: "",
+      ...extraEnv,
+    },
     stdio: ["ignore", "pipe", "pipe"],
   });
 
@@ -27,7 +34,7 @@ async function startSocketServer() {
       const text = chunk.toString();
       if (text.includes("EADDRINUSE")) {
         clearTimeout(timeout);
-        reject(new Error(`Port ${TEST_PORT} already in use: ${text}`));
+        reject(new Error(`Port ${port} already in use: ${text}`));
       }
     });
     proc.once("exit", (code) => {
@@ -39,9 +46,9 @@ async function startSocketServer() {
   return proc;
 }
 
-function connectClient(userId, username, guest = false) {
+function connectClient(userId, username, guest = false, serverUrl = `http://127.0.0.1:${TEST_PORT}`) {
   return new Promise((resolve, reject) => {
-    const client = io(SERVER_URL, {
+    const client = io(serverUrl, {
       auth: guest ? { guest, guestKey: randomUUID(), username } : { token: jwt.sign({ username, rooms: ["conv-123"] }, secret, { subject: userId, audience: "chat-socket", expiresIn: "60s" }) },
       transports: ["websocket", "polling"],
       tryAllTransports: true,
@@ -54,7 +61,8 @@ function connectClient(userId, username, guest = false) {
 }
 
 test("Socket.IO ticks: no fake DELIVERED/SEEN, real ACKs, .except dedupe, batch ACKs, and sidebar SEEN", async (t) => {
-  const serverProc = await startSocketServer();
+  const SERVER_URL = `http://127.0.0.1:${TEST_PORT}`;
+  const serverProc = await startSocketServer({}, TEST_PORT);
   const clients = [];
 
   t.after(() => {
@@ -264,4 +272,123 @@ test("Socket.IO ticks: no fake DELIVERED/SEEN, real ACKs, .except dedupe, batch 
   const pushSeenPayload = await pushSeenPromise;
   assert.equal(pushSeenPayload.readerId, "user-bob");
   assert.deepEqual(pushSeenPayload.messageIds, ["msg_push_notif_1"]);
+});
+
+test("Socket.IO call wake push: offline call triggers push, buffers offer/signals for cold wake, and /internal/call-action rejects cleanly", { timeout: 10000 }, async (t) => {
+  const CALL_TEST_PORT = 33993;
+  const CALL_SERVER_URL = `http://127.0.0.1:${CALL_TEST_PORT}`;
+  const receivedPushEvents = [];
+  let mockSentCount = 1;
+  const pushServer = createServer((req, res) => {
+    const chunks = [];
+    req.on("data", (c) => chunks.push(c));
+    req.on("end", () => {
+      if (req.url === "/api/push/call" && req.headers["x-socket-secret"] === secret) {
+        const body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+        receivedPushEvents.push(body);
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: true, sent: mockSentCount, failed: 0 }));
+        return;
+      }
+      res.writeHead(404);
+      res.end();
+    });
+  });
+  await new Promise((resolve) => pushServer.listen(33994, "127.0.0.1", resolve));
+
+  const serverProc = await startSocketServer({ NEXTAUTH_URL: "http://127.0.0.1:33994" }, CALL_TEST_PORT);
+  const clients = [];
+  t.after(() => {
+    for (const c of clients) c.disconnect();
+    serverProc.kill("SIGTERM");
+    pushServer.closeAllConnections?.();
+    pushServer.close();
+  });
+
+  const alice = await connectClient("user-alice", "Alice", false, CALL_SERVER_URL);
+  clients.push(alice);
+
+  let unavailableCalls = 0;
+  alice.on("call_unavailable", () => {
+    unavailableCalls += 1;
+  });
+
+  // 1. Alice calls offline Bob while Bob has a registered push device (sent: 1) -> no premature unavailable
+  alice.emit("call_initiate", {
+    callId: "call_wake_1",
+    recipientId: "user-bob",
+    callType: "video",
+    conversationId: "conv-123",
+    caller: { id: "user-alice", name: "Alice", username: "alice", image: null },
+  });
+  await new Promise((r) => setTimeout(r, 120));
+  assert.equal(unavailableCalls, 0);
+  assert.equal(receivedPushEvents.length, 1);
+  assert.equal(receivedPushEvents[0].event, "incoming_call");
+  assert.equal(receivedPushEvents[0].callId, "call_wake_1");
+
+  // 2. Alice emits WebRTC offer + ICE candidate while Bob's app is booting from push
+  alice.emit("call_signal", { to: "user-bob", signal: { type: "offer", offer: { type: "offer", sdp: "v=0-test" } } });
+  alice.emit("call_signal", { to: "user-bob", signal: { type: "candidate", candidate: { candidate: "cand-1" } } });
+  await new Promise((r) => setTimeout(r, 80));
+
+  // 3. Bob wakes up and connects: receives incoming_call WITH caller & offer + queued ICE candidate immediately
+  const bobIncomingEvents = [];
+  const bobSignals = [];
+  const bobClient = io(CALL_SERVER_URL, {
+    auth: {
+      token: jwt.sign({ username: "Bob", rooms: ["conv-123"] }, secret, {
+        subject: "user-bob",
+        audience: "chat-socket",
+        expiresIn: "60s",
+      }),
+    },
+    transports: ["websocket", "polling"],
+    reconnection: false,
+    timeout: 5000,
+  });
+  bobClient.on("incoming_call", (p) => bobIncomingEvents.push(p));
+  bobClient.on("call_signal", (s) => bobSignals.push(s));
+  await new Promise((resolve, reject) => {
+    bobClient.once("connect", resolve);
+    bobClient.once("connect_error", reject);
+  });
+  clients.push(bobClient);
+  await new Promise((r) => setTimeout(r, 100));
+
+  assert.equal(bobIncomingEvents.length, 1);
+  assert.equal(bobIncomingEvents[0].callId, "call_wake_1");
+  assert.equal(bobIncomingEvents[0].caller.name, "Alice");
+  assert.equal(bobIncomingEvents[0].offer?.sdp, "v=0-test");
+  assert.equal(bobSignals.some((s) => s.signal?.type === "candidate"), true);
+
+  // 4. Remote decline action via /internal/call-action notifies Alice and clears call
+  const aliceRejected = new Promise((resolve) => alice.once("call_rejected", resolve));
+  const actionRes = await fetch(`${CALL_SERVER_URL}/internal/call-action`, {
+    method: "POST",
+    headers: { "x-socket-secret": secret, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      action: "reject",
+      callId: "call_wake_1",
+      callerId: "user-alice",
+      recipientId: "user-bob",
+      conversationId: "conv-123",
+    }),
+  });
+  assert.equal(actionRes.status, 200);
+  const rej = await aliceRejected;
+  assert.equal(rej.from, "user-bob");
+
+  // 5. Offline recipient with 0 push subscriptions immediately returns call_unavailable
+  mockSentCount = 0;
+  const unavailable = new Promise((resolve) => alice.once("call_unavailable", resolve));
+  alice.emit("call_initiate", {
+    callId: "call_wake_2",
+    recipientId: "user-charlie",
+    callType: "audio",
+    conversationId: "conv-123",
+    caller: { id: "user-alice", name: "Alice", username: "alice", image: null },
+  });
+  const unavailPayload = await unavailable;
+  assert.equal(unavailPayload.recipientId, "user-charlie");
 });

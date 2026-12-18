@@ -114,7 +114,8 @@ async function getFcmAccessToken(sa: FirebaseServiceAccount): Promise<string> {
 
 export async function sendFcmDataMessage(
   fcmToken: string,
-  payloadObj: Record<string, unknown>
+  payloadObj: Record<string, unknown>,
+  options?: { ttlSeconds?: number; collapseKey?: string }
 ): Promise<{ ok: boolean; removeToken?: boolean; error?: string }> {
   const sa = readServiceAccountFromEnv();
   if (!sa) {
@@ -128,6 +129,11 @@ export async function sendFcmDataMessage(
       stringData[k] = typeof v === "string" ? v : String(v);
     }
   }
+
+  const ttlSeconds =
+    typeof options?.ttlSeconds === "number" && options.ttlSeconds >= 0
+      ? Math.round(options.ttlSeconds)
+      : 86400;
 
   const accessToken = await getFcmAccessToken(sa);
   const res = await fetch(
@@ -143,7 +149,8 @@ export async function sendFcmDataMessage(
           token: fcmToken,
           android: {
             priority: "HIGH",
-            ttl: "86400s",
+            ttl: `${ttlSeconds}s`,
+            ...(options?.collapseKey ? { collapse_key: options.collapseKey.slice(0, 64) } : {}),
           },
           data: stringData,
         },

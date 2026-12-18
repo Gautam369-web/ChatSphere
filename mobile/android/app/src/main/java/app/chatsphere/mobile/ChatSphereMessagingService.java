@@ -24,6 +24,7 @@ public class ChatSphereMessagingService extends FirebaseMessagingService {
         Map<String, String> data = remoteMessage.getData();
         if (data.isEmpty()) return;
 
+        String pushType = data.get("type");
         String title = data.get("title");
         String baseTitle = data.get("baseTitle");
         String lineText = data.get("lineText");
@@ -41,6 +42,63 @@ public class ChatSphereMessagingService extends FirebaseMessagingService {
         }
 
         boolean appInForeground = ChatSphereNotificationHelper.isAppInForeground();
+
+        if ("incoming_call".equals(pushType)) {
+            String callId = data.get("callId");
+            String callerId = data.get("callerId");
+            String callerName = data.get("callerName");
+            String callerUsername = data.get("callerUsername");
+            String callerImage = data.get("callerImage");
+            String callType = data.get("callType");
+            String callToken = data.get("callToken");
+
+            if (appInForeground) {
+                Intent callIntent = new Intent(ChatSphereNotificationHelper.ACTION_FCM_CALL);
+                callIntent.setPackage(getPackageName());
+                callIntent.putExtra(ChatSphereNotificationHelper.EXTRA_CALL_ID, callId != null ? callId : "");
+                callIntent.putExtra(ChatSphereNotificationHelper.EXTRA_CALLER_ID, callerId != null ? callerId : "");
+                callIntent.putExtra(ChatSphereNotificationHelper.EXTRA_CALLER_NAME, callerName != null ? callerName : "");
+                callIntent.putExtra(ChatSphereNotificationHelper.EXTRA_CALLER_USERNAME, callerUsername != null ? callerUsername : "");
+                callIntent.putExtra(ChatSphereNotificationHelper.EXTRA_CALLER_IMAGE, callerImage != null ? callerImage : "");
+                callIntent.putExtra(ChatSphereNotificationHelper.EXTRA_CALL_TYPE, callType != null ? callType : "audio");
+                callIntent.putExtra(ChatSphereNotificationHelper.EXTRA_CONVERSATION_ID, conversationId != null ? conversationId : "");
+                sendBroadcast(callIntent);
+            } else {
+                ChatSphereNotificationHelper.showIncomingCallNotification(
+                    this,
+                    callId,
+                    callerId,
+                    callerName != null ? callerName : baseTitle,
+                    callerUsername,
+                    callerImage,
+                    callType,
+                    conversationId,
+                    recipientId,
+                    callToken,
+                    baseOrigin
+                );
+            }
+            return;
+        }
+
+        if ("call_ended".equals(pushType)) {
+            String callId = data.get("callId");
+            String reason = data.get("reason");
+            boolean wasRinging = ChatSphereNotificationHelper.cancelIncomingCall(this, callId);
+            if (appInForeground) {
+                Intent endedIntent = new Intent(ChatSphereNotificationHelper.ACTION_FCM_CALL_ENDED);
+                endedIntent.setPackage(getPackageName());
+                sendBroadcast(endedIntent);
+            } else if (wasRinging && "missed".equals(reason)) {
+                ChatSphereNotificationHelper.showMissedCallNotification(
+                    this,
+                    data.get("callerName") != null ? data.get("callerName") : baseTitle,
+                    data.get("callType"),
+                    conversationId
+                );
+            }
+            return;
+        }
         if (appInForeground) {
             // App is open on screen: wake WebView to pull immediately without popping an OS notification banner
             Intent syncIntent = new Intent(ChatSphereNotificationHelper.ACTION_FCM_MESSAGE);

@@ -1,7 +1,7 @@
 import { generateVAPIDKeys, sendNotification, setVapidDetails } from "web-push";
 import { prisma } from "@/lib/prisma";
 import { formatPushPreview, isMutedUntilActive } from "@/lib/utils";
-import { signPushAckToken, signPushReadToken } from "@/lib/pushAck";
+import { signPushAckToken, signPushReadToken, signPushCallToken } from "@/lib/pushAck";
 import { extractFcmToken, isFcmEndpoint, sendFcmDataMessage } from "@/lib/fcm";
 
 export {
@@ -9,6 +9,8 @@ export {
   verifyPushAckToken,
   signPushReadToken,
   verifyPushReadToken,
+  signPushCallToken,
+  verifyPushCallToken,
 } from "@/lib/pushAck";
 
 interface VapidConfig {
@@ -70,7 +72,8 @@ export async function getVapidConfig(): Promise<VapidConfig> {
 async function dispatchPushToSubscriptions(
   subscriptions: StoredSubscription[],
   payloadObj: Record<string, unknown>,
-  vapid: VapidConfig
+  vapid: VapidConfig,
+  options?: { ttlSeconds?: number; collapseKey?: string }
 ): Promise<{ sent: number; failed: number }> {
   if (subscriptions.length === 0) return { sent: 0, failed: 0 };
 
@@ -89,7 +92,7 @@ async function dispatchPushToSubscriptions(
           return;
         }
         try {
-          const res = await sendFcmDataMessage(fcmToken, payloadObj);
+          const res = await sendFcmDataMessage(fcmToken, payloadObj, options);
           if (res.ok) {
             sent += 1;
           } else {
@@ -111,7 +114,7 @@ async function dispatchPushToSubscriptions(
             keys: { p256dh: sub.p256dh, auth: sub.auth },
           },
           payload,
-          { TTL: 86400, urgency: "high" }
+          { TTL: options?.ttlSeconds ?? 86400, urgency: "high" }
         );
         sent += 1;
       } catch (err: any) {
@@ -276,4 +279,142 @@ export async function sendTestPushToUser(userId: string) {
   );
 
   return { ...res, noSubscription: false };
+}
+
+export async function sendCallPushToUser(params: {
+  event: "incoming_call" | "call_ended";
+  reason?: "missed" | "answered_elsewhere" | "declined" | "cancelled";
+  callId: string;
+  callerId: string;
+  callerName?: string | null;
+  callerUsername?: string | null;
+  callerImage?: string | null;
+  recipientId: string;
+  conversationId: string;
+  callType: "audio" | "video";
+}): Promise<{ sent: number; failed: number; blockedOrMuted?: boolean }> {
+  const [membershipCount, blockRecord, callerUser, recipientUser] = await Promise.all([
+    prisma.conversationMember.count({
+      where: {
+        conversationId: params.conversationId,
+        userId: { in: [params.callerId, params.recipientId] },
+      },
+    }),
+    prisma.block.findFirst({
+      where: {
+        OR: [
+          { blockerId: params.recipientId, blockedId: params.callerId },
+          { blockerId: params.callerId, blockedId: params.recipientId },
+        ],
+      },
+      select: { id: true },
+    }),
+    prisma.user.findUnique({
+      where: { id: params.callerId },
+      select: { name: true, username: true, image: true },
+    }),
+    prisma.user.findUnique({
+      where: { id: params.recipientId },
+      select: {
+        id: true,
+        profile: { select: { notificationsEnabled: true } },
+        pushSubscriptions: {
+          select: { id: true, endpoint: true, p256dh: true, auth: true },
+        },
+      },
+    }),
+  ]);
+
+  if (membershipCount < 2 || blockRecord || !recipientUser) {
+    return { sent: 0, failed: 0, blockedOrMuted: true };
+  }
+
+  if (recipientUser.profile?.notificationsEnabled === false) {
+    return { sent: 0, failed: 0, blockedOrMuted: true };
+  }
+
+  const seenEndpoints = new Set<string>();
+  const subs = recipientUser.pushSubscriptions.filter((sub) => {
+    if (seenEndpoints.has(sub.endpoint)) return false;
+    seenEndpoints.add(sub.endpoint);
+    return true;
+  });
+  if (subs.length === 0) {
+    return { sent: 0, failed: 0 };
+  }
+
+  const vapid = await getVapidConfig();
+  const resolvedName =
+    (callerUser?.name || params.callerName || callerUser?.username || params.callerUsername || "Contact").trim() ||
+    "Contact";
+  const resolvedUsername = (callerUser?.username || params.callerUsername || "").trim();
+  const resolvedImage = callerUser?.image || params.callerImage || "";
+  const isVideo = params.callType === "video";
+  const baseOrigin =
+    process.env.NEXTAUTH_URL && !process.env.NEXTAUTH_URL.includes("localhost")
+      ? process.env.NEXTAUTH_URL.replace(/\/$/, "")
+      : "https://dosox.vercel.app";
+
+  const callToken = signPushCallToken(
+    params.callId,
+    params.callerId,
+    params.recipientId,
+    vapid.privateKey
+  );
+
+  const openParams = new URLSearchParams({
+    c: params.conversationId,
+    callId: params.callId,
+    callerId: params.callerId,
+    callerName: resolvedName,
+    callType: params.callType,
+    callAction: "open",
+  });
+  if (resolvedUsername) openParams.set("callerUsername", resolvedUsername);
+  if (resolvedImage && !resolvedImage.startsWith("data:")) {
+    openParams.set("callerImage", resolvedImage);
+  }
+
+  const title =
+    params.event === "incoming_call"
+      ? `${resolvedName} · Incoming ${isVideo ? "video" : "voice"} call`
+      : `Missed ${isVideo ? "video" : "voice"} call`;
+  const body =
+    params.event === "incoming_call"
+      ? isVideo
+        ? "Tap to answer video call"
+        : "Tap to answer voice call"
+      : `${resolvedName} called you`;
+
+  return dispatchPushToSubscriptions(
+    subs,
+    {
+      type: params.event,
+      reason: params.reason || (params.event === "call_ended" ? "missed" : "ringing"),
+      callId: params.callId,
+      callerId: params.callerId,
+      callerName: resolvedName,
+      callerUsername: resolvedUsername,
+      callerImage: resolvedImage && !resolvedImage.startsWith("data:") ? resolvedImage : "",
+      recipientId: params.recipientId,
+      conversationId: params.conversationId,
+      callType: params.callType,
+      title,
+      baseTitle: resolvedName,
+      body,
+      lineText: body,
+      icon: resolvedImage || "/icons/icon-192x192.png",
+      badge: "/icons/badge-96x96.png",
+      tag: `call-${params.callId}`,
+      url: `/chat?${openParams.toString()}`,
+      callToken,
+      baseOrigin,
+      timestamp: Date.now(),
+    },
+    vapid,
+    {
+      ttlSeconds: 60,
+      collapseKey: `call-${params.callId}`,
+    }
+  );
 }

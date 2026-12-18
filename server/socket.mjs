@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import jwt from "jsonwebtoken";
 import { PrismaClient } from "@prisma/client";
 import { createServer } from "http";
@@ -82,9 +82,99 @@ function dispatchMessagesSeen({ conversationId, readerId, memberIds, messageIds,
   });
 }
 
+const CALL_RING_TTL_MS = 60_000;
+// Map of recipientId -> Map<callId, ringing call snapshot> for cold-wake push + connect replay
+const pendingIncomingCalls = new Map();
+
+function resolvePushWebhookBaseUrl() {
+  const raw = (process.env.NEXTAUTH_URL || "").trim();
+  if (!raw) return "";
+  return raw.replace(/\/$/, "");
+}
+
+async function dispatchCallPushNotification(payload) {
+  const baseUrl = resolvePushWebhookBaseUrl();
+  const secret = process.env.SOCKET_INTERNAL_SECRET;
+  if (!baseUrl || !secret) return { sent: 0, failed: 0 };
+  try {
+    const res = await fetch(`${baseUrl}/api/push/call`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-socket-secret": secret,
+      },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(4000),
+    });
+    if (!res.ok) return { sent: 0, failed: 1 };
+    const json = await res.json().catch(() => ({}));
+    return {
+      sent: typeof json.sent === "number" ? json.sent : 0,
+      failed: typeof json.failed === "number" ? json.failed : 0,
+      blockedOrMuted: Boolean(json.blockedOrMuted),
+    };
+  } catch {
+    return { sent: 0, failed: 1 };
+  }
+}
+
+function pruneExpiredIncomingCalls(now = Date.now()) {
+  for (const [uid, callMap] of pendingIncomingCalls.entries()) {
+    for (const [cid, entry] of callMap.entries()) {
+      if (now - entry.createdAt > CALL_RING_TTL_MS) {
+        callMap.delete(cid);
+      }
+    }
+    if (callMap.size === 0) pendingIncomingCalls.delete(uid);
+  }
+  for (const [k, v] of pendingCallSignals.entries()) {
+    if (now - v.createdAt > 120000) pendingCallSignals.delete(k);
+  }
+}
+
+function popPendingIncomingCallsBetween(callerId, recipientId) {
+  const callMap = pendingIncomingCalls.get(recipientId);
+  if (!callMap) return [];
+  const popped = [];
+  for (const [cid, entry] of callMap.entries()) {
+    if (entry.caller?.id === callerId) {
+      popped.push(entry);
+      callMap.delete(cid);
+    }
+  }
+  if (callMap.size === 0) pendingIncomingCalls.delete(recipientId);
+  return popped;
+}
+
+function handleInternalCallAction(body) {
+  const action = body?.action;
+  const callerId = typeof body?.callerId === "string" ? body.callerId : "";
+  const recipientId = typeof body?.recipientId === "string" ? body.recipientId : "";
+  const conversationId = typeof body?.conversationId === "string" ? body.conversationId : "";
+  if (!callerId || !recipientId || action !== "reject") return false;
+
+  popPendingIncomingCallsBetween(callerId, recipientId);
+  pendingCallSignals.delete(`${callerId}->${recipientId}`);
+  pendingCallSignals.delete(`${recipientId}->${callerId}`);
+
+  if (io) {
+    io.to(`user:${callerId}`).emit("call_rejected", { from: recipientId });
+    io.to(`user:${recipientId}`).emit("call_ended", {
+      from: callerId,
+      conversationId,
+    });
+  }
+  return true;
+}
+
 const httpServer = createServer(async (req, res) => {
   const urlPath = (req.url || "/").split("?")[0];
-  if (req.method === "POST" && (urlPath === "/internal/delivered" || urlPath === "/internal/seen")) {
+  if (
+    req.method === "POST" &&
+    (urlPath === "/internal/delivered" ||
+      urlPath === "/internal/seen" ||
+      urlPath === "/internal/call-action")
+  ) {
     const expectedSecret = process.env.SOCKET_INTERNAL_SECRET;
     if (!expectedSecret || req.headers["x-socket-secret"] !== expectedSecret) {
       res.writeHead(401, { "Content-Type": "application/json" });
@@ -95,7 +185,7 @@ const httpServer = createServer(async (req, res) => {
       const body = await readJsonBody(req);
       if (urlPath === "/internal/delivered") {
         dispatchDeliveredBatch(body?.updates, undefined);
-      } else {
+      } else if (urlPath === "/internal/seen") {
         dispatchMessagesSeen({
           conversationId: body?.conversationId,
           readerId: body?.readerId,
@@ -103,6 +193,8 @@ const httpServer = createServer(async (req, res) => {
           messageIds: body?.messageIds,
           upToMessageId: body?.upToMessageId,
         });
+      } else {
+        handleInternalCallAction(body);
       }
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ ok: true }));
@@ -298,6 +390,28 @@ io.on("connection", (socket) => {
     // Return currently online users & recent lastSeen timestamps to freshly connected socket
     socket.emit("online_users_list", Array.from(userSockets.keys()));
     socket.emit("user_last_seen_map", Object.fromEntries(userLastSeen));
+
+    // Replay any active ringing call so an app waking from push sees who is calling immediately
+    pruneExpiredIncomingCalls();
+    const pendingForUser = pendingIncomingCalls.get(userId);
+    if (pendingForUser && pendingForUser.size > 0) {
+      for (const entry of pendingForUser.values()) {
+        const queuedSignals = pendingCallSignals.get(`${entry.caller.id}->${userId}`)?.signals || [];
+        const offerItem = queuedSignals.find((item) => item?.signal?.type === "offer");
+        socket.emit("incoming_call", {
+          callId: entry.callId,
+          caller: entry.caller,
+          callType: entry.callType,
+          conversationId: entry.conversationId,
+          ...(offerItem?.signal?.offer ? { offer: offerItem.signal.offer } : {}),
+        });
+        queuedSignals.forEach((item) => {
+          if (item?.signal && item.signal.type !== "offer") {
+            socket.emit("call_signal", item);
+          }
+        });
+      }
+    }
   }
 
   // 1. Join Conversation Room
@@ -456,7 +570,7 @@ io.on("connection", (socket) => {
   });
 
   // 9. WebRTC 1-to-1 Audio/Video Call Signaling
-  socket.on("call_initiate", ({ recipientId, callType, caller, conversationId, offer }) => {
+  socket.on("call_initiate", async ({ callId: rawCallId, recipientId, callType, caller, conversationId, offer }) => {
     console.log(`[Socket Call] Initiate ${callType} from ${caller?.name || userId} to ${recipientId}`);
     if (!recipientId || recipientId === userId) {
       socket.emit("call_unavailable", {
@@ -466,31 +580,83 @@ io.on("connection", (socket) => {
       return;
     }
 
-    const targetSockets = userSockets.get(recipientId);
-    if (!targetSockets || targetSockets.size === 0) {
-      socket.emit("call_unavailable", {
-        recipientId,
-        reason: "Recipient is currently offline or not connected.",
-      });
-      return;
-    }
-
     const now = Date.now();
-    for (const [k, v] of pendingCallSignals.entries()) {
-      if (now - v.createdAt > 120000) pendingCallSignals.delete(k);
-    }
+    pruneExpiredIncomingCalls(now);
+
+    const resolvedCallId =
+      typeof rawCallId === "string" && rawCallId.trim().length >= 4
+        ? rawCallId.trim().slice(0, 120)
+        : `call_${randomUUID()}`;
+    const resolvedCallType = callType === "video" ? "video" : "audio";
+    const resolvedCaller = { ...caller, id: userId };
+
     const callKey = `${userId}->${recipientId}`;
     pendingCallSignals.set(callKey, {
+      callId: resolvedCallId,
       signals: offer ? [{ from: userId, signal: { type: "offer", offer } }] : [],
       createdAt: now,
     });
 
-    io.to(`user:${recipientId}`).emit("incoming_call", {
-      caller: { ...caller, id: userId },
-      callType,
+    if (!pendingIncomingCalls.has(recipientId)) {
+      pendingIncomingCalls.set(recipientId, new Map());
+    }
+    pendingIncomingCalls.get(recipientId).set(resolvedCallId, {
+      callId: resolvedCallId,
+      caller: resolvedCaller,
+      callerName: resolvedCaller.name || resolvedCaller.username || username,
+      callType: resolvedCallType,
       conversationId,
-      offer,
+      createdAt: now,
     });
+
+    const targetSockets = userSockets.get(recipientId);
+    if (targetSockets && targetSockets.size > 0) {
+      io.to(`user:${recipientId}`).emit("incoming_call", {
+        callId: resolvedCallId,
+        caller: resolvedCaller,
+        callType: resolvedCallType,
+        conversationId,
+        offer,
+      });
+    }
+
+    const pushResult = await dispatchCallPushNotification({
+      event: "incoming_call",
+      callId: resolvedCallId,
+      callerId: userId,
+      callerName: resolvedCaller.name || username,
+      callerUsername: resolvedCaller.username || username,
+      callerImage:
+        typeof resolvedCaller.image === "string" && !resolvedCaller.image.startsWith("data:")
+          ? resolvedCaller.image
+          : null,
+      recipientId,
+      conversationId,
+      callType: resolvedCallType,
+    });
+
+    if (pushResult.blockedOrMuted) {
+      const latestSockets = userSockets.get(recipientId);
+      if (!latestSockets || latestSockets.size === 0) {
+        popPendingIncomingCallsBetween(userId, recipientId);
+        pendingCallSignals.delete(callKey);
+        socket.emit("call_unavailable", {
+          recipientId,
+          reason: "Recipient is currently unavailable.",
+        });
+      }
+      return;
+    }
+
+    const latestSockets = userSockets.get(recipientId);
+    if ((!latestSockets || latestSockets.size === 0) && pushResult.sent === 0) {
+      popPendingIncomingCallsBetween(userId, recipientId);
+      pendingCallSignals.delete(callKey);
+      socket.emit("call_unavailable", {
+        recipientId,
+        reason: "Recipient is currently offline or has alerts disabled.",
+      });
+    }
   });
 
   socket.on("call_signal", ({ to, signal }) => {
@@ -519,12 +685,30 @@ io.on("connection", (socket) => {
 
   socket.on("call_accept", ({ to, answer }) => {
     if (!to) return;
+    const popped = popPendingIncomingCallsBetween(to, userId);
     pendingCallSignals.delete(`${to}->${userId}`);
     io.to(`user:${to}`).emit("call_accept_ack", { from: userId });
     io.to(`user:${to}`).emit("call_accepted", {
       from: userId,
       answer,
     });
+    // Dismiss ringing notification on recipient's other devices cleanly
+    socket.to(`user:${userId}`).emit("call_ended", {
+      from: to,
+      conversationId: popped[0]?.conversationId || "",
+    });
+    for (const entry of popped) {
+      void dispatchCallPushNotification({
+        event: "call_ended",
+        reason: "answered_elsewhere",
+        callId: entry.callId,
+        callerId: to,
+        callerName: entry.callerName || entry.caller?.name || "Contact",
+        recipientId: userId,
+        conversationId: entry.conversationId,
+        callType: entry.callType || "audio",
+      });
+    }
   });
 
   socket.on("call_request_pending", ({ callerId }) => {
@@ -539,21 +723,52 @@ io.on("connection", (socket) => {
 
   socket.on("call_reject", ({ to }) => {
     if (!to) return;
+    const popped = popPendingIncomingCallsBetween(to, userId);
     pendingCallSignals.delete(`${to}->${userId}`);
     pendingCallSignals.delete(`${userId}->${to}`);
     io.to(`user:${to}`).emit("call_rejected", {
       from: userId,
     });
+    socket.to(`user:${userId}`).emit("call_ended", {
+      from: to,
+      conversationId: popped[0]?.conversationId || "",
+    });
+    for (const entry of popped) {
+      void dispatchCallPushNotification({
+        event: "call_ended",
+        reason: "declined",
+        callId: entry.callId,
+        callerId: to,
+        callerName: entry.callerName || entry.caller?.name || "Contact",
+        recipientId: userId,
+        conversationId: entry.conversationId,
+        callType: entry.callType || "audio",
+      });
+    }
   });
 
   socket.on("call_end", ({ to, conversationId }) => {
     if (!to) return;
+    const poppedForRecipient = popPendingIncomingCallsBetween(userId, to);
+    popPendingIncomingCallsBetween(to, userId);
     pendingCallSignals.delete(`${to}->${userId}`);
     pendingCallSignals.delete(`${userId}->${to}`);
     io.to(`user:${to}`).emit("call_ended", {
       from: userId,
       conversationId,
     });
+    for (const entry of poppedForRecipient) {
+      void dispatchCallPushNotification({
+        event: "call_ended",
+        reason: "missed",
+        callId: entry.callId,
+        callerId: userId,
+        callerName: entry.callerName || entry.caller?.name || username,
+        recipientId: to,
+        conversationId: entry.conversationId || conversationId,
+        callType: entry.callType || "audio",
+      });
+    }
   });
 
   // 10. Instant Guest Chat Rooms (No Login Required, Room ID Based)

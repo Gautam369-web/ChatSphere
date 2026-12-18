@@ -51,3 +51,25 @@ export function verifyPushReadToken(
   if (!conversationId || !recipientId) return false;
   return verifyScopedToken(`read:${conversationId}:${recipientId}`, token, secret);
 }
+
+/** Signs a per-call token so notification Answer/Decline actions work cleanly when the app is closed. */
+export function signPushCallToken(
+  callId: string,
+  callerId: string,
+  recipientId: string,
+  secret: string
+): string {
+  return signScopedToken(`call:${callId}:${callerId}:${recipientId}`, secret);
+}
+
+/** Verifies a push call token in constant time. */
+export function verifyPushCallToken(
+  callId: string,
+  callerId: string,
+  recipientId: string,
+  token: string,
+  secret: string
+): boolean {
+  if (!callId || !callerId || !recipientId) return false;
+  return verifyScopedToken(`call:${callId}:${callerId}:${recipientId}`, token, secret);
+}

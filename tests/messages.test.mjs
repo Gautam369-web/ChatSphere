@@ -9,6 +9,8 @@ import {
   verifyPushAckToken,
   signPushReadToken,
   verifyPushReadToken,
+  signPushCallToken,
+  verifyPushCallToken,
 } from "../src/lib/pushAck.ts";
 import { buildFcmEndpoint, extractFcmToken, isFcmEndpoint } from "../src/lib/fcm.ts";
 
@@ -125,4 +127,13 @@ test("Messages - Read receipt HMAC token and FCM endpoint helpers isolate scopes
   assert.equal(extractFcmToken(ep), "token_xyz_123");
   assert.equal(isFcmEndpoint("https://fcm.googleapis.com/fcm/send/abc"), false);
   assert.equal(extractFcmToken("https://fcm.googleapis.com/fcm/send/abc"), null);
+});
+
+test("Messages - Call push HMAC token isolates call scope and verifies recipient", () => {
+  const tok = signPushCallToken("call_123", "user_alice", "user_bob", "vapid-secret-xyz");
+  assert.equal(verifyPushCallToken("call_123", "user_alice", "user_bob", tok, "vapid-secret-xyz"), true);
+  assert.equal(verifyPushCallToken("call_123", "user_alice", "user_mallory", tok, "vapid-secret-xyz"), false);
+  assert.equal(verifyPushCallToken("call_other", "user_alice", "user_bob", tok, "vapid-secret-xyz"), false);
+  const ackTok = signPushAckToken("call_123", "user_bob", "vapid-secret-xyz");
+  assert.equal(verifyPushCallToken("call_123", "user_alice", "user_bob", ackTok, "vapid-secret-xyz"), false);
 });
