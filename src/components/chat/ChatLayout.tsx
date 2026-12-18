@@ -33,6 +33,7 @@ import {
   requestAndEnableDeviceNotifications,
   clearConversationNotifications,
   markConversationReadOnServer,
+  syncActiveAndroidConversation,
   warmOfflineAppShell,
   isDeviceAppInForeground,
 } from "@/lib/notifications";
@@ -884,7 +885,8 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
 
     window.addEventListener("focus", handleWake);
     document.addEventListener("visibilitychange", handleWake);
-    const fallbackTimer = window.setInterval(runFallbackSync, 3000);
+    const pollMs = activeConversationId ? 1500 : 3500;
+    const fallbackTimer = window.setInterval(runFallbackSync, pollMs);
 
     return () => {
       window.removeEventListener("chatsphere:push_message_sync", handlePushSync);
@@ -892,7 +894,13 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
       document.removeEventListener("visibilitychange", handleWake);
       window.clearInterval(fallbackTimer);
     };
-  }, [currentUser?.id, isSocketConnected, loadConversations, syncConversationMessages]);
+  }, [currentUser?.id, isSocketConnected, activeConversationId, loadConversations, syncConversationMessages]);
+
+  useEffect(() => {
+    syncActiveAndroidConversation(
+      activeConversationId && isChatTabVisible ? activeConversationId : ""
+    );
+  }, [activeConversationId, isChatTabVisible]);
 
   // 2. Fetch messages strictly when active conversation ID changes (merges safely without dropping optimistic/socket msgs)
   useEffect(() => {

@@ -20,6 +20,7 @@ interface AndroidNotificationBridge {
   show?: (title: string, body: string, conversationId: string) => boolean | void;
   showRich?: (payloadJson: string) => boolean | void;
   clear?: (conversationId: string) => void;
+  setActiveConversation?: (conversationId: string) => void;
   getFcmToken?: () => string;
 }
 
@@ -36,6 +37,12 @@ export function isNativeAndroidApp(): boolean {
 export function isAndroidFcmReady(): boolean {
   const token = getAndroidNotificationBridge()?.getFcmToken?.()?.trim();
   return Boolean(token);
+}
+
+export function syncActiveAndroidConversation(conversationId?: string | null): void {
+  try {
+    getAndroidNotificationBridge()?.setActiveConversation?.(conversationId || "");
+  } catch {}
 }
 
 export function isDeviceAppInForeground(): boolean {

@@ -25,6 +25,7 @@ final class ChatSphereNotificationHelper {
     static final String EXTRA_CONVERSATION_ID = "conversationId";
     static final String ACTION_FCM_TOKEN = "app.chatsphere.mobile.FCM_TOKEN";
     static final String EXTRA_FCM_TOKEN = "token";
+    static final String ACTION_FCM_MESSAGE = "app.chatsphere.mobile.FCM_MESSAGE";
     static final String ACTION_MARK_READ = "app.chatsphere.mobile.ACTION_MARK_READ";
     static final String EXTRA_RECIPIENT_ID = "recipientId";
     static final String EXTRA_READ_TOKEN = "readToken";
@@ -41,8 +42,26 @@ final class ChatSphereNotificationHelper {
     private static final int MAX_STACK_LINES = 6;
     private static final int MAX_SEEN_IDS = 50;
     private static final Object STACK_LOCK = new Object();
+    private static volatile boolean appInForeground = false;
+    private static volatile String activeConversationId = "";
 
     private ChatSphereNotificationHelper() {}
+
+    static void setAppForeground(boolean foreground) {
+        appInForeground = foreground;
+    }
+
+    static boolean isAppInForeground() {
+        return appInForeground;
+    }
+
+    static void setActiveConversationId(String conversationId) {
+        activeConversationId = conversationId != null ? conversationId.trim() : "";
+    }
+
+    static String getActiveConversationId() {
+        return activeConversationId;
+    }
 
     static void createChannel(Context context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;

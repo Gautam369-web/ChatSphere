@@ -40,21 +40,39 @@ public class ChatSphereMessagingService extends FirebaseMessagingService {
             ChatSphereNotificationHelper.saveOrigin(this, baseOrigin);
         }
 
-        ChatSphereNotificationHelper.showStackedNotification(
-            this,
-            title,
-            baseTitle,
-            lineText,
-            body,
-            conversationId,
-            messageId,
-            recipientId,
-            readToken,
-            baseOrigin
-        );
+        boolean appInForeground = ChatSphereNotificationHelper.isAppInForeground();
+        if (appInForeground) {
+            // App is open on screen: wake WebView to pull immediately without popping an OS notification banner
+            Intent syncIntent = new Intent(ChatSphereNotificationHelper.ACTION_FCM_MESSAGE);
+            syncIntent.setPackage(getPackageName());
+            if (conversationId != null) {
+                syncIntent.putExtra(ChatSphereNotificationHelper.EXTRA_CONVERSATION_ID, conversationId);
+            }
+            sendBroadcast(syncIntent);
+        } else {
+            ChatSphereNotificationHelper.showStackedNotification(
+                this,
+                title,
+                baseTitle,
+                lineText,
+                body,
+                conversationId,
+                messageId,
+                recipientId,
+                readToken,
+                baseOrigin
+            );
+        }
 
-        // Fire DELIVERED receipt synchronously on FCM worker thread while Doze wake lock is active
+        boolean viewingThisChat =
+            appInForeground &&
+            conversationId != null &&
+            !conversationId.trim().isEmpty() &&
+            conversationId.trim().equals(ChatSphereNotificationHelper.getActiveConversationId());
+
+        // Fire DELIVERED receipt synchronously unless the user is actively viewing this exact chat (WebView marks SEEN)
         if (
+            !viewingThisChat &&
             messageId != null &&
             !messageId.isEmpty() &&
             recipientId != null &&

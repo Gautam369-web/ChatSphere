@@ -62,6 +62,7 @@ public class MainActivity extends BridgeActivity {
     private String pendingAuthCode = null;
     private ConnectivityManager.NetworkCallback networkCallback = null;
     private BroadcastReceiver fcmTokenReceiver = null;
+    private BroadcastReceiver fcmMessageReceiver = null;
     private volatile boolean isAppInForeground = true;
     private boolean jsInterfacesAttached = false;
 
@@ -92,6 +93,7 @@ public class MainActivity extends BridgeActivity {
         bars.setAppearanceLightStatusBars(false);
         bars.setAppearanceLightNavigationBars(false);
 
+        ChatSphereNotificationHelper.setAppForeground(true);
         ChatSphereNotificationHelper.createChannel(this);
         ChatSphereNotificationHelper.saveOrigin(this, getBaseOrigin());
         captureIntentExtras(getIntent());
@@ -238,6 +240,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onResume() {
         isAppInForeground = true;
+        ChatSphereNotificationHelper.setAppForeground(true);
         super.onResume();
         WebView webView = getBridge() != null ? getBridge().getWebView() : null;
         if (webView != null) {
@@ -255,6 +258,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onPause() {
         isAppInForeground = false;
+        ChatSphereNotificationHelper.setAppForeground(false);
         CookieManager.getInstance().flush();
         super.onPause();
     }
@@ -262,6 +266,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onStop() {
         isAppInForeground = false;
+        ChatSphereNotificationHelper.setAppForeground(false);
         CookieManager.getInstance().flush();
         WebView webView = getBridge() != null ? getBridge().getWebView() : null;
         if (webView != null) {
@@ -297,11 +302,19 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onDestroy() {
+        ChatSphereNotificationHelper.setAppForeground(false);
+        ChatSphereNotificationHelper.setActiveConversationId("");
         if (fcmTokenReceiver != null) {
             try {
                 unregisterReceiver(fcmTokenReceiver);
             } catch (Exception ignored) {}
             fcmTokenReceiver = null;
+        }
+        if (fcmMessageReceiver != null) {
+            try {
+                unregisterReceiver(fcmMessageReceiver);
+            } catch (Exception ignored) {}
+            fcmMessageReceiver = null;
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && networkCallback != null) {
             ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
@@ -443,6 +456,30 @@ public class MainActivity extends BridgeActivity {
             this,
             fcmTokenReceiver,
             new IntentFilter(ChatSphereNotificationHelper.ACTION_FCM_TOKEN),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        );
+
+        fcmMessageReceiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                String convId = intent.getStringExtra(ChatSphereNotificationHelper.EXTRA_CONVERSATION_ID);
+                WebView activeView = getBridge() != null ? getBridge().getWebView() : null;
+                if (activeView == null) return;
+                String convJson = convId != null && !convId.isEmpty() ? JSONObject.quote(convId) : "null";
+                activeView.post(() ->
+                    activeView.evaluateJavascript(
+                        "window.dispatchEvent(new CustomEvent('chatsphere:push_message_sync',{detail:{conversationId:" +
+                            convJson +
+                            "}}));",
+                        null
+                    )
+                );
+            }
+        };
+        ContextCompat.registerReceiver(
+            this,
+            fcmMessageReceiver,
+            new IntentFilter(ChatSphereNotificationHelper.ACTION_FCM_MESSAGE),
             ContextCompat.RECEIVER_NOT_EXPORTED
         );
 
@@ -715,6 +752,11 @@ public class MainActivity extends BridgeActivity {
         @JavascriptInterface
         public void clear(String conversationId) {
             ChatSphereNotificationHelper.clearConversation(MainActivity.this, conversationId);
+        }
+
+        @JavascriptInterface
+        public void setActiveConversation(String conversationId) {
+            ChatSphereNotificationHelper.setActiveConversationId(conversationId);
         }
     }
 

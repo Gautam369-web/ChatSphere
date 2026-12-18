@@ -263,7 +263,7 @@ export function useSocket(fallbackUser?: SocketFallbackUser | null) {
     const maybeShowSocketDeviceNotification = async (message: MessageItem) => {
       if (!message?.id || typeof document === "undefined") return;
       if (!useChatStore.getState().privacySettings.notificationsEnabled) return;
-      if (!isNativeAndroidApp() && isDeviceAppInForeground()) return;
+      if (isDeviceAppInForeground()) return;
       if (isConversationMuted(message.conversationId)) return;
       if (notifiedSocketIds.has(message.id)) return;
       if (notifiedSocketIds.size > 500) notifiedSocketIds.clear();
