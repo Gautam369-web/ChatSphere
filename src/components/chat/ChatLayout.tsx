@@ -16,6 +16,7 @@ import { ChatInput } from "./ChatInput";
 import { MessageItem, UserSummary } from "@/types";
 import { MessageSquare, Sparkles, X, Bell, Forward, Copy, Trash2, Check, Search, Send, Users, WifiOff, RefreshCw } from "lucide-react";
 import { AdaptiveGlassButton, AdaptiveGlassCard } from "@/components/ui/AdaptiveGlass";
+import { useAdaptiveGlass } from "@/lib/useDesktopGlass";
 import { AvatarImage } from "@/components/ui/AvatarImage";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
 import {
@@ -374,7 +375,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
     if (isPopStateRef.current) return;
 
     const isMobile = window.innerWidth < 768;
-    if (isMobile) {
+    if (isMobile && (window.scrollY !== 0 || window.scrollX !== 0)) {
       window.scrollTo(0, 0);
     }
     if (!isMobile) return;
@@ -1753,6 +1754,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
     }
   };
 
+  const { isMobileViewport } = useAdaptiveGlass();
   const mobileViewport = useMobileViewport();
   const activeConversation = conversations.find((c) => c.id === activeConversationId);
   const [closingConversation, setClosingConversation] = useState<typeof activeConversation | null>(null);
@@ -1771,13 +1773,16 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
     ) {
       const timer = window.setTimeout(() => {
         setClosingConversation(null);
-      }, 260);
+      }, 280);
       return () => window.clearTimeout(timer);
     }
     setClosingConversation(null);
   }, [activeConversation, closingConversation]);
 
   const displayConversation = activeConversation || closingConversation;
+  const hasLoadedDisplayMessages = Boolean(
+    displayConversation?.id && messages[displayConversation.id] !== undefined
+  );
   const displayMessages =
     (displayConversation?.id && messages[displayConversation.id]) || [];
   const infoPresence = useAnimatedPresence(
@@ -1963,12 +1968,14 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
           key="tab-conversations"
           className="relative flex-1 flex h-full min-h-0 min-w-0 overflow-hidden cs-view-enter"
         >
-          {/* Conversation List (native iOS/Android parallax push-left on open & smooth pop-right on back) */}
+          {/* Conversation List (keep GPU layer intact without visibility teardown; single transform fast-path for flicker-free Android slides) */}
           <div
-            className={`max-md:absolute max-md:inset-0 max-md:z-10 max-md:w-full max-md:transform-gpu max-md:will-change-[translate] max-md:transition-[translate,visibility] max-md:[transition-duration:220ms,0ms] max-md:ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            inert={isMobileViewport && Boolean(activeConversationId)}
+            aria-hidden={isMobileViewport && Boolean(activeConversationId)}
+            className={`max-md:absolute max-md:inset-0 max-md:z-10 max-md:w-full max-md:will-change-transform max-md:[backface-visibility:hidden] max-md:transition-transform max-md:duration-[220ms] max-md:ease-[cubic-bezier(0.22,1,0.36,1)] md:transition-none md:[transform:none] ${
               activeConversationId
-                ? "max-md:-translate-x-[26%] max-md:pointer-events-none max-md:invisible max-md:[transition-delay:0ms,220ms]"
-                : "max-md:translate-x-0 max-md:pointer-events-auto max-md:visible max-md:[transition-delay:0ms,0ms]"
+                ? "max-md:[transform:translate3d(-24%,0,0)] max-md:pointer-events-none"
+                : "max-md:[transform:translate3d(0,0,0)] max-md:pointer-events-auto"
             } flex md:static md:w-auto h-full shrink-0`}
           >
             <ConversationList hiddenIds={gate.ids} hideChat={gate.ask}
@@ -1993,17 +2000,19 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
             />
           </div>
 
-          {/* Chat Window Panel (native full-opacity GPU slide in from right on open, slide out right on back) */}
+          {/* Chat Window Panel (single transform hardware slide without visibility teardown or toggled shadow bounds) */}
           <main
+            inert={isMobileViewport && !activeConversationId && !closingConversation}
+            aria-hidden={isMobileViewport && !activeConversationId && !closingConversation}
             onDragEnter={handleChatDragEnter}
             onDragOver={handleChatDragOver}
             onDragLeave={handleChatDragLeave}
             onDrop={handleChatDrop}
-            className={`max-md:absolute max-md:inset-0 max-md:z-20 max-md:w-full max-md:transform-gpu max-md:will-change-[translate] max-md:transition-[translate,visibility] max-md:[transition-duration:220ms,0ms] max-md:ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            className={`max-md:absolute max-md:inset-0 max-md:z-20 max-md:w-full max-md:will-change-transform max-md:[backface-visibility:hidden] max-md:transition-transform max-md:duration-[220ms] max-md:ease-[cubic-bezier(0.22,1,0.36,1)] md:transition-none md:[transform:none] ${
               activeConversationId
-                ? "max-md:translate-x-0 max-md:pointer-events-auto max-md:visible max-md:shadow-[-18px_0_40px_rgba(14,9,22,0.18)] max-md:[transition-delay:0ms,0ms]"
-                : "max-md:translate-x-full max-md:pointer-events-none max-md:invisible max-md:[transition-delay:0ms,220ms]"
-            } flex flex-1 flex-col h-full min-h-0 overflow-clip bg-[#F5F6F9] dark:bg-[#0E0916] md:bg-transparent md:dark:bg-transparent md:static md:shadow-none min-w-0 relative`}
+                ? "max-md:[transform:translate3d(0,0,0)] max-md:pointer-events-auto"
+                : "max-md:[transform:translate3d(100%,0,0)] max-md:pointer-events-none"
+            } flex flex-1 flex-col h-full min-h-0 overflow-clip bg-[#F5F6F9] dark:bg-[#0E0916] md:bg-transparent md:dark:bg-transparent md:static max-md:border-l max-md:border-black/[0.06] dark:max-md:border-white/[0.08] md:border-l-0 min-w-0 relative`}
           >
             <DropzoneOverlay visible={isDragOver} accent="indigo" />
             {displayConversation ? (
@@ -2071,7 +2080,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
                 <MessageList
                   conversationId={displayConversation.id}
                   messages={searchResults !== null ? searchResults : displayMessages}
-                  isLoading={isLoadingActiveMessages}
+                  isLoading={isLoadingActiveMessages || (Boolean(activeConversation) && !hasLoadedDisplayMessages)}
                   isLoadingMore={isLoadingMoreMessages}
                   hasMore={Boolean(searchResults === null && hasMoreMessages[displayConversation.id])}
                   onLoadMore={handleLoadMoreMessages}
@@ -2233,7 +2242,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
                 )}
               </div>
             ) : (
-              <div key="empty-chat" className="relative isolate flex-1 flex flex-col items-center justify-center text-center p-6 overflow-hidden cs-view-enter">
+              <div key="empty-chat" className="hidden md:flex relative isolate flex-1 flex-col items-center justify-center text-center p-6 overflow-hidden cs-view-enter">
                 <div className="liquid-backdrop" aria-hidden="true" />
                 <AdaptiveGlassCard
                   live

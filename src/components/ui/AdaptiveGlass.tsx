@@ -244,7 +244,7 @@ export function AdaptiveGlassButton({
       ? `${TINTED_NEUTRAL_BG} ${className}`
       : className;
 
-  if (enableWebGLControls) {
+  if (enableWebGL && enableWebGLControls) {
     return (
       <GlassButton
         size={size}
@@ -412,7 +412,7 @@ export function AdaptiveGlassButtonGroup({
       ? `${TINTED_CLEAR_MOBILE_BG} ${className}`
       : className;
 
-  if (enableWebGLControls) {
+  if (enableWebGL && enableWebGLControls) {
     return (
       <GroupWebGLCtx.Provider value>
         <GlassButtonGroup
@@ -435,7 +435,9 @@ export function AdaptiveGlassButtonGroup({
       ? hasExplicitBg
         ? "shadow-sm"
         : `${TINTED_NEUTRAL_BG} shadow-sm`
-      : PILL_SURFACE;
+      : enableWebGL
+      ? PILL_SURFACE
+      : `${TINTED_CLEAR_MOBILE_BG} shadow-[inset_0_1px_0_rgba(255,255,255,0.65)] dark:shadow-[inset_0_1px_0_rgba(250,250,251,0.12)]`;
   return (
     <GroupWebGLCtx.Provider value={false}>
       <div
@@ -500,7 +502,7 @@ export function AdaptiveGlassButtonGroupItem({
       </GlassButtonGroupItem>
     );
   }
-  const cls = `inline-flex h-full items-center justify-center gap-1.5 px-2.5 sm:px-3 text-xs font-medium hover:bg-black/[0.06] dark:hover:bg-white/[0.08] transition-colors cursor-pointer disabled:opacity-45 disabled:pointer-events-none ${className}`;
+  const cls = `inline-flex h-full min-w-8 items-center justify-center gap-1.5 px-2.5 sm:px-3 text-xs font-medium hover:bg-black/[0.06] dark:hover:bg-white/[0.08] transition-colors cursor-pointer disabled:opacity-45 disabled:pointer-events-none ${className}`;
   if (
     asChild &&
     React.isValidElement<{
@@ -551,12 +553,13 @@ export function AdaptiveGlassActionButton({
   const { enableWebGL, enableWebGLControls } = useAdaptiveGlass();
   const [fallbackState, setFallbackState] = useState<"idle" | "pending" | "success">("idle");
   const effectiveMaterial = enableWebGL ? material : "tinted";
+  const hasExplicitBg = /\bbg-/.test(className);
   const resolvedClass =
-    effectiveMaterial === "tinted" && !/\bbg-/.test(className)
+    effectiveMaterial === "tinted" && !hasExplicitBg
       ? `${TINTED_NEUTRAL_BG} ${className}`
       : className;
 
-  if (enableWebGLControls) {
+  if (enableWebGL && enableWebGLControls) {
     return (
       <GlassActionButton
         onAction={onAction}

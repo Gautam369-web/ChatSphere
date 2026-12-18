@@ -459,7 +459,7 @@ export function ConversationList({
   }, [rawHero]);
 
   return (
-    <div className="w-full md:w-80 lg:w-96 h-full bg-[#F5F6F9]/80 dark:bg-[#0E0916]/82 md:bg-white/60 md:dark:bg-[#0E0916]/65 md:backdrop-blur-xl border-r border-black/[0.06] dark:border-white/[0.08] flex flex-col shrink-0 md:transition-colors md:duration-200">
+    <div className="w-full md:w-80 lg:w-96 h-full bg-[#F5F6F9] dark:bg-[#0E0916] md:bg-white/60 md:dark:bg-[#0E0916]/65 md:backdrop-blur-xl border-r border-black/[0.06] dark:border-white/[0.08] flex flex-col shrink-0 md:transition-colors md:duration-200">
       {listsOpen && currentUserId && <ChatLists key={currentUserId} user={currentUserId} send={onBroadcast} open={onSelectConversation} close={()=>showLists(false)} chats={conversations.filter(c=>!c.isChannel && (c.isGroup || c.members.length===2)).map(c=>({id:c.id,title:getConversationDetails(c).title,group:c.isGroup}))}/>}
       {section ? (
         <div key={section} className="h-full min-h-0 flex flex-col cs-push-in">
@@ -494,7 +494,7 @@ export function ConversationList({
           )}
           <div
             aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-b from-white/30 via-white/55 to-transparent dark:from-black/30 dark:via-[#0E0916]/55 dark:to-transparent backdrop-blur-[2px] pointer-events-none"
+            className="absolute inset-0 bg-gradient-to-b from-white/30 via-white/55 to-transparent dark:from-black/30 dark:via-[#0E0916]/55 dark:to-transparent md:backdrop-blur-[2px] pointer-events-none"
           />
         </div>
 

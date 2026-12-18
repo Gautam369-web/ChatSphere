@@ -175,10 +175,10 @@ export function SidebarNav({
       <nav
         aria-label="Mobile navigation"
         aria-hidden={Boolean(isChatOpen)}
-        className={`md:hidden fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 w-[calc(100%-1.5rem)] max-w-md rounded-full macos-glass-dock flex items-center gap-1 z-50 p-1.5 transform-gpu will-change-[translate,opacity] transition-[translate,opacity,visibility,background-color] [transition-duration:220ms,220ms,0ms,220ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`md:hidden fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-1/2 w-[calc(100%-1.5rem)] max-w-md rounded-full macos-glass-dock flex items-center gap-1 z-50 p-1.5 will-change-transform [backface-visibility:hidden] transition-transform duration-[220ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
           isChatOpen
-            ? "translate-y-[calc(100%+2.5rem)] opacity-0 pointer-events-none invisible [transition-delay:0ms,0ms,220ms,0ms]"
-            : "translate-y-0 opacity-100 pointer-events-auto visible [transition-delay:0ms,0ms,0ms,0ms]"
+            ? "[transform:translate3d(-50%,calc(100%+3rem),0)] pointer-events-none"
+            : "[transform:translate3d(-50%,0,0)] pointer-events-auto"
         }`}
       >
         <div
