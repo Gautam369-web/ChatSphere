@@ -8,6 +8,7 @@ import { resolveMessageStatus } from "@/lib/utils";
 import { capStatusForReadReceiptPrivacy } from "@/lib/privacy";
 import { findBlockBetween } from "@/lib/privacyServer";
 import { sanitizeMessageText } from "@/lib/sanitize";
+import { notifySocketServer } from "@/lib/socketNotify";
 import { getVapidConfig, sendPushToConversationRecipients, verifyPushReplyToken } from "@/lib/webpush";
 
 const MESSAGE_SENDER_SELECT = {
@@ -323,10 +324,11 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
         }),
       ]);
 
-      // Run Web Push after returning 201 so serverless responds immediately without dropping pushes
+      // Run real-time socket relay (for cookie-less notification replies) and push after returning 201
+      const conversationMembers = conversationMeta.members.map((m) => m.userId);
       after(async () => {
-        try {
-          await sendPushToConversationRecipients({
+        const tasks: Promise<unknown>[] = [
+          sendPushToConversationRecipients({
             conversationId,
             senderId: userId,
             senderName: message.sender?.name || message.sender?.username || "ChatSphere",
@@ -335,10 +337,19 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
             content: sanitizedContent,
             fileName: fileName || null,
             messageId: message.id,
-          });
-        } catch (pushErr) {
-          console.error("Web Push send error:", pushErr);
+          }).catch((pushErr) => {
+            console.error("Web Push send error:", pushErr);
+          }),
+        ];
+        if (viaPushReplyToken) {
+          tasks.push(
+            notifySocketServer("/internal/message", {
+              ...message,
+              conversationMembers,
+            })
+          );
         }
+        await Promise.all(tasks);
       });
     }
 

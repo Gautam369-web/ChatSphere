@@ -185,6 +185,7 @@ const httpServer = createServer(async (req, res) => {
     req.method === "POST" &&
     (urlPath === "/internal/delivered" ||
       urlPath === "/internal/seen" ||
+      urlPath === "/internal/message" ||
       urlPath === "/internal/call-action")
   ) {
     const expectedSecret = process.env.SOCKET_INTERNAL_SECRET;
@@ -205,6 +206,19 @@ const httpServer = createServer(async (req, res) => {
           messageIds: body?.messageIds,
           upToMessageId: body?.upToMessageId,
         });
+      } else if (urlPath === "/internal/message") {
+        if (body?.id && body?.conversationId && body?.senderId) {
+          const roomName = `conversation:${body.conversationId}`;
+          // Push inline notification replies to open rooms and sidebar previews instantly.
+          io.to(roomName).emit("receive_message", body);
+          if (Array.isArray(body.conversationMembers)) {
+            for (const memberId of body.conversationMembers) {
+              if (memberId && memberId !== body.senderId) {
+                io.to(`user:${memberId}`).except(roomName).emit("new_message_notification", body);
+              }
+            }
+          }
+        }
       } else {
         handleInternalCallAction(body);
       }

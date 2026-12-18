@@ -4,7 +4,7 @@ export function resolveSocketServerHttpUrl(): string {
 
 /** Relays real-time delivery/read status updates from serverless API routes to Socket.IO. */
 export async function notifySocketServer(
-  path: "/internal/delivered" | "/internal/seen" | "/internal/call-action",
+  path: "/internal/delivered" | "/internal/seen" | "/internal/message" | "/internal/call-action",
   payload: Record<string, unknown>
 ): Promise<void> {
   const baseUrl = resolveSocketServerHttpUrl();

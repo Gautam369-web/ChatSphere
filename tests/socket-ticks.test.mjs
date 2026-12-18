@@ -272,6 +272,34 @@ test("Socket.IO ticks: no fake DELIVERED/SEEN, real ACKs, .except dedupe, batch 
   const pushSeenPayload = await pushSeenPromise;
   assert.equal(pushSeenPayload.readerId, "user-bob");
   assert.deepEqual(pushSeenPayload.messageIds, ["msg_push_notif_1"]);
+
+  // 7. /internal/message pushes notification-shade inline replies to online room & chat-list members immediately
+  const inlineReplyNotifPromise = new Promise((resolve) => {
+    alice.once("new_message_notification", resolve);
+  });
+  const inlineReplyRoomPromise = new Promise((resolve) => {
+    bob.once("receive_message", resolve);
+  });
+  const messageHttp = await fetch(`${SERVER_URL}/internal/message`, {
+    method: "POST",
+    headers: { "x-socket-secret": secret, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      id: "msg_notif_reply_1",
+      conversationId: convId,
+      senderId: "user-bob",
+      content: "Got it from notification!",
+      type: "TEXT",
+      conversationMembers: members,
+    }),
+  });
+  assert.equal(messageHttp.status, 200);
+  const [inlineReplyNotif, inlineReplyRoom] = await Promise.all([
+    inlineReplyNotifPromise,
+    inlineReplyRoomPromise,
+  ]);
+  assert.equal(inlineReplyNotif.id, "msg_notif_reply_1");
+  assert.equal(inlineReplyNotif.content, "Got it from notification!");
+  assert.equal(inlineReplyRoom.id, "msg_notif_reply_1");
 });
 
 test("Socket.IO call wake push: offline call triggers push, buffers offer/signals for cold wake, and /internal/call-action rejects cleanly", { timeout: 10000 }, async (t) => {
