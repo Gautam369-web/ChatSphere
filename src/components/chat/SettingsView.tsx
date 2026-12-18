@@ -660,8 +660,8 @@ export function SettingsView({ fallbackUser, privateChats }: { fallbackUser?: Us
       if (!res.ok) {
         showToast("error", data.error || "Could not update PIN.");
       } else {
-        if (session?.user?.id) {
-          await saveOfflinePinVerifier(session.user.id, newPin).catch(() => {});
+        if (activeUserId) {
+          await saveOfflinePinVerifier(activeUserId, newPin).catch(() => {});
         }
         setCurrentPin("");
         setNewPin("");

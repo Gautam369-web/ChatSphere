@@ -80,12 +80,17 @@ export function PasscodeGate({ initialUser, hasPasscode }: PasscodeGateProps) {
       setError("");
 
       try {
+        // Verify locally first against the salted PBKDF2-SHA256 verifier saved after the first online unlock/update.
+        const localResult = await verifyOfflinePin(initialUser.id, candidate);
+        if (localResult === "matched") {
+          markUnlocked();
+          return;
+        }
+
         if (typeof navigator !== "undefined" && !navigator.onLine) {
-          const offlineResult = await verifyOfflinePin(initialUser.id, candidate);
-          if (offlineResult === "matched") { markUnlocked(); return; }
           setPin("");
           setError(
-            offlineResult === "invalid"
+            localResult === "invalid"
               ? "Incorrect 4-digit passcode"
               : "Connect online once on this device to enable offline PIN unlock."
           );
@@ -93,6 +98,7 @@ export function PasscodeGate({ initialUser, hasPasscode }: PasscodeGateProps) {
           return;
         }
 
+        // First unlock on this device or local mismatch (e.g. PIN changed on another device): confirm once with server.
         const res = await fetch("/api/auth/passcode", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -101,12 +107,13 @@ export function PasscodeGate({ initialUser, hasPasscode }: PasscodeGateProps) {
         if (res.status === 503) {
           setPin("");
           setError("PIN service unavailable. Try again shortly.");
+          setErrorSeq((n) => n + 1);
           return;
         }
         const data = await res.json().catch(() => ({}));
 
         if (res.ok && data.success) {
-          void saveOfflinePinVerifier(initialUser.id, candidate);
+          await saveOfflinePinVerifier(initialUser.id, candidate);
           markUnlocked();
           return;
         }
@@ -213,7 +220,7 @@ export function PasscodeGate({ initialUser, hasPasscode }: PasscodeGateProps) {
         setError(data?.error || "Failed to save 4-digit passcode");
         return;
       }
-      void saveOfflinePinVerifier(initialUser.id, pin);
+      await saveOfflinePinVerifier(initialUser.id, pin);
       markUnlocked();
     } catch {
       setError("Network error while saving passcode. Please retry.");

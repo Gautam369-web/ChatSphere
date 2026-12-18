@@ -41,6 +41,7 @@ import {
   Smile,
   ArrowLeftRight,
   Scan,
+  Loader2,
 } from "lucide-react";
 
 const CALL_REACTIONS = ["👍", "❤️", "😂", "😮", "👏", "🔥"] as const;
@@ -201,6 +202,8 @@ export function CallModal({
   const [reactions, setReactions] = useState<FloatingReaction[]>([]);
   const [signalBars, setSignalBars] = useState<1 | 2 | 3>(3);
   const [remoteResLabel, setRemoteResLabel] = useState<string | null>(null);
+  const [acceptingMode, setAcceptingMode] = useState<"video" | "audio" | null>(null);
+  const isAcceptingRef = useRef(false);
   const reactionIdRef = useRef(1);
   const pipPointerStartRef = useRef<{ x: number; y: number } | null>(null);
   const lastVideoTapRef = useRef(0);
@@ -329,6 +332,8 @@ export function CallModal({
     setReactions([]);
     setSignalBars(3);
     setRemoteResLabel(null);
+    setAcceptingMode(null);
+    isAcceptingRef.current = false;
     setIceStatus("idle");
     setCallDuration(0);
 
@@ -1083,10 +1088,15 @@ export function CallModal({
     });
   }, [activeCall, acquireLocalMedia, getOrCreatePeerConnection, sendCallSignal]);
 
-  // RECIPIENT: Accept Incoming Call (uses pre-received Offer if ready -> connects immediately)
+  // RECIPIENT: Accept Incoming Call (instant tactile + visual response while camera/mic open)
   const handleAcceptIncomingCall = async (audioOnly = false) => {
     const current = useChatStore.getState().activeCall || activeCallRef.current;
-    if (!current || current.status !== "incoming") return;
+    if (!current || current.status !== "incoming" || isAcceptingRef.current) return;
+    isAcceptingRef.current = true;
+    setAcceptingMode(audioOnly ? "audio" : "video");
+    try {
+      navigator.vibrate?.(20);
+    } catch {}
     callSounds.stop();
 
     signalChainRef.current = signalChainRef.current.then(async () => {
@@ -1127,8 +1137,12 @@ export function CallModal({
           acceptCall(current.caller.id);
           setActiveCall({ ...current, status: "connected" });
         }
+        isAcceptingRef.current = false;
+        setAcceptingMode(null);
       } catch (err: any) {
         console.error("Error accepting call:", err);
+        isAcceptingRef.current = false;
+        setAcceptingMode(null);
         setErrorMessage(err.message || "Failed to establish connection");
         callSounds.playEndTone();
         setTimeout(() => {
@@ -2090,11 +2104,17 @@ export function CallModal({
             <div className="flex items-center justify-center gap-6 sm:gap-10 animate-in fade-in zoom-in-95">
               <button
                 type="button"
-                onClick={handleDeclineCall}
-                className="flex flex-col items-center gap-1.5 group cursor-pointer"
+                disabled={Boolean(acceptingMode)}
+                onClick={() => {
+                  try {
+                    navigator.vibrate?.(12);
+                  } catch {}
+                  handleDeclineCall();
+                }}
+                className="flex flex-col items-center gap-1.5 group cursor-pointer disabled:opacity-45 disabled:pointer-events-none transition-opacity"
                 title="Decline"
               >
-                <div className="w-14 h-14 rounded-full bg-rose-600 hover:bg-rose-500 text-white flex items-center justify-center shadow-lg shadow-rose-600/40 group-active:scale-95 transition-transform">
+                <div className="w-14 h-14 rounded-full bg-rose-600 hover:bg-rose-500 text-white flex items-center justify-center shadow-lg shadow-rose-600/40 group-active:scale-90 transition-transform">
                   <PhoneOff className="w-6 h-6" />
                 </div>
                 <span className="text-xs font-medium text-[#FAFAFB]">Decline</span>
@@ -2103,27 +2123,64 @@ export function CallModal({
               {isVideoCall && (
                 <button
                   type="button"
+                  disabled={Boolean(acceptingMode)}
                   onClick={() => void handleAcceptIncomingCall(true)}
-                  className="flex flex-col items-center gap-1.5 group cursor-pointer"
+                  className="flex flex-col items-center gap-1.5 group cursor-pointer disabled:pointer-events-none transition-opacity"
                   title="Answer with Audio Only"
                 >
-                  <div className="w-14 h-14 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 backdrop-blur-md text-white flex items-center justify-center shadow-lg group-active:scale-95 transition-transform">
-                    <Mic className="w-6 h-6" />
+                  <div
+                    className={`w-14 h-14 rounded-full border backdrop-blur-md text-white flex items-center justify-center shadow-lg group-active:scale-90 transition-all ${
+                      acceptingMode === "audio"
+                        ? "bg-[#9102E0] border-[#BC25FA] scale-95 ring-4 ring-[#BC25FA]/40"
+                        : acceptingMode
+                        ? "bg-white/10 border-white/15 opacity-45"
+                        : "bg-white/15 hover:bg-white/25 border-white/25"
+                    }`}
+                  >
+                    {acceptingMode === "audio" ? (
+                      <Loader2 className="w-6 h-6 animate-spin" />
+                    ) : (
+                      <Mic className="w-6 h-6" />
+                    )}
                   </div>
-                  <span className="text-xs font-medium text-[#F1DFFD]">Audio only</span>
+                  <span className="text-xs font-medium text-[#F1DFFD]">
+                    {acceptingMode === "audio" ? "Picking up..." : "Audio only"}
+                  </span>
                 </button>
               )}
 
               <button
                 type="button"
+                disabled={Boolean(acceptingMode)}
                 onClick={() => void handleAcceptIncomingCall(false)}
-                className="flex flex-col items-center gap-1.5 group cursor-pointer"
-                title="Accept"
+                className="flex flex-col items-center gap-1.5 group cursor-pointer disabled:pointer-events-none transition-opacity"
+                title={acceptingMode === "video" ? "Connecting..." : "Accept"}
               >
-                <div className="w-16 h-16 rounded-full bg-[#9102E0] hover:bg-[#7C02C0] text-[#FAFAFB] flex items-center justify-center shadow-xl shadow-[#9102E0]/50 group-active:scale-95 transition-transform animate-bounce">
-                  {isVideoCall ? <Video className="w-7 h-7" /> : <Phone className="w-7 h-7" />}
+                <div className="relative flex items-center justify-center">
+                  {acceptingMode === "video" && (
+                    <span className="absolute -inset-2 rounded-full border-2 border-[#BC25FA]/80 animate-ping pointer-events-none" />
+                  )}
+                  <div
+                    className={`w-16 h-16 rounded-full text-[#FAFAFB] flex items-center justify-center shadow-xl group-active:scale-90 transition-all ${
+                      acceptingMode === "video"
+                        ? "bg-[#7C02C0] scale-95 ring-4 ring-[#BC25FA]/50 shadow-[#9102E0]/70"
+                        : acceptingMode
+                        ? "bg-[#9102E0]/45 shadow-none"
+                        : "bg-[#9102E0] hover:bg-[#7C02C0] shadow-[#9102E0]/50 animate-bounce"
+                    }`}
+                  >
+                    {acceptingMode === "video" ? (
+                      <Loader2 className="w-7 h-7 animate-spin" />
+                    ) : isVideoCall ? (
+                      <Video className="w-7 h-7" />
+                    ) : (
+                      <Phone className="w-7 h-7" />
+                    )}
+                  </div>
                 </div>
-                <span className="text-xs font-bold text-[#F1DFFD]">Accept</span>
+                <span className="text-xs font-bold text-[#F1DFFD]">
+                  {acceptingMode === "video" ? "Connecting..." : "Accept"}
+                </span>
               </button>
             </div>
           ) : (
