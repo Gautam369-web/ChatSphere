@@ -103,20 +103,25 @@ export async function POST(req: Request) {
     });
 
     // Send verification email & admin alert email before serverless response returns
-    await Promise.all([
-      sendOtpEmail({
-        to: lowerEmail,
-        name,
-        otp,
-      }),
-      sendLoginAlertEmail({
-        eventType: "NEW_USER_REGISTERED",
-        name,
-        email: lowerEmail,
-        username: lowerUsername,
-        provider: "Email Registration",
-      }).catch(() => {}),
-    ]);
+    try {
+      await Promise.all([
+        sendOtpEmail({
+          to: lowerEmail,
+          name,
+          otp,
+        }),
+        sendLoginAlertEmail({
+          eventType: "NEW_USER_REGISTERED",
+          name,
+          email: lowerEmail,
+          username: lowerUsername,
+          provider: "Email Registration",
+        }).catch(() => {}),
+      ]);
+    } catch (sendErr) {
+      await prisma.verificationToken.deleteMany({ where: { identifier: "otp:" + lowerEmail } }).catch(() => {});
+      throw sendErr;
+    }
 
     return NextResponse.json(
       {

@@ -34,11 +34,16 @@ export async function POST(req: Request) {
       } }),
     ]);
 
-    await sendOtpEmail({
-      to: lowerEmail,
-      name: user.name || "User",
-      otp,
-    });
+    try {
+      await sendOtpEmail({
+        to: lowerEmail,
+        name: user.name || "User",
+        otp,
+      });
+    } catch (sendErr) {
+      await prisma.verificationToken.deleteMany({ where: { identifier } }).catch(() => {});
+      throw sendErr;
+    }
 
     return NextResponse.json({
       success: true,

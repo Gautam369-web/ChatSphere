@@ -104,6 +104,7 @@ export async function POST(req: Request) {
           otp,
         });
       } catch (emailErr: any) {
+        await prisma.verificationToken.deleteMany({ where: { identifier } }).catch(() => {});
         if (emailErr?.message === "Verification email unavailable") {
           return NextResponse.json(
             { error: "Email OTP is not available right now. Check SMTP configuration on the server." },

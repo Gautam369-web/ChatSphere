@@ -37,9 +37,9 @@ function createSmtpTransporter() {
         user: smtpUser,
         pass: smtpPass,
       },
-      connectionTimeout: 4000,
-      greetingTimeout: 4000,
-      socketTimeout: 5000,
+      connectionTimeout: 7000,
+      greetingTimeout: 7000,
+      socketTimeout: 9000,
     }),
   };
 }
@@ -144,7 +144,7 @@ export async function sendOtpEmail({ to, name, otp }: SendOtpOptions): Promise<{
       console.log(`[Email] ✅ Real verification OTP sent to ${to}`);
       return { success: true };
     } catch (err: any) {
-      console.error(`[Email] ❌ Failed to send SMTP email:`, err.message);
+      console.error(`[Email] ❌ Failed to send SMTP email:`, err?.code || "", err?.responseCode || "", err?.message);
     }
   }
 
@@ -189,7 +189,7 @@ export async function sendPinResetOtpEmail({ to, name, otp }: SendOtpOptions): P
       console.log(`[Email] PIN reset OTP sent to ${to}`);
       return { success: true };
     } catch (err: any) {
-      console.error(`[Email] Failed to send PIN reset OTP:`, err.message);
+      console.error(`[Email] Failed to send PIN reset OTP:`, err?.code || "", err?.responseCode || "", err?.message);
     }
   }
 

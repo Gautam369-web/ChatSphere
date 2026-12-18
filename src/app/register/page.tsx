@@ -106,7 +106,7 @@ export default function RegisterPage() {
       // Move to Step 2
       setStep(2);
       setSuccessMessage("Verification code sent! Please check your email inbox.");
-      setResendCooldown(30);
+      setResendCooldown(60);
 
     } catch {
       setErrorMessage("Something went wrong during sign up. Please try again.");
@@ -188,7 +188,7 @@ export default function RegisterPage() {
       }
 
       setSuccessMessage("A fresh 6-digit code has been sent!");
-      setResendCooldown(45);
+      setResendCooldown(60);
     } catch {
       setErrorMessage("Unable to resend verification code");
     } finally {
@@ -403,10 +403,12 @@ export default function RegisterPage() {
                       <KeyRound className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
                       <input
                         type="text"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
                         maxLength={6}
                         value={otp}
                         onChange={(e) => setOtp(e.target.value.replace(/[^0-9]/g, ""))}
-                        placeholder="123456"
+                        placeholder="••••••"
                         autoFocus
                         required
                         className="w-full min-h-[44px] bg-black/[0.03] dark:bg-white/[0.04] border border-[#9102E0]/60 dark:border-[#BC25FA]/50 rounded-xl py-3 pl-10 pr-4 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-600 text-center tracking-[0.5em] text-xl font-mono focus:outline-none focus:ring-2 focus:ring-[#9102E0]/50 transition-colors"
@@ -434,7 +436,12 @@ export default function RegisterPage() {
                   <div className="flex items-center justify-between pt-2">
                     <button
                       type="button"
-                      onClick={() => setStep(1)}
+                      onClick={() => {
+                        setStep(1);
+                        setOtp("");
+                        setErrorMessage("");
+                        setSuccessMessage("");
+                      }}
                       className="text-xs text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 transition-colors cursor-pointer"
                     >
                       ← Edit info
@@ -447,7 +454,7 @@ export default function RegisterPage() {
                       className="text-xs text-[#7C02C0] dark:text-[#BC25FA] hover:opacity-80 transition-colors flex items-center gap-1 disabled:opacity-50 cursor-pointer"
                     >
                       <RotateCcw className="w-3 h-3" aria-hidden="true" />
-                      <span>{resendCooldown > 0 ? `Resend in ${resendCooldown}s` : "Resend code"}</span>
+                      <span>{isResending ? "Sending..." : resendCooldown > 0 ? `Resend in ${resendCooldown}s` : "Resend code"}</span>
                     </button>
                   </div>
                 </form>

@@ -112,7 +112,11 @@ export default function LoginPage() {
       if (res?.error) {
         if (res.error === "UNVERIFIED_EMAIL") {
           setShowOtpPrompt(true);
-          await handleResendOtp();
+          if (resendCooldown <= 0) {
+            await handleResendOtp();
+          } else {
+            setSuccessMessage("Enter the 6-digit verification code sent to your email.");
+          }
         } else {
           setErrorMessage(res.error === "RateLimited"
             ? "Too many attempts. Try again in a minute."
@@ -197,7 +201,7 @@ export default function LoginPage() {
       }
       setOtp("");
       setSuccessMessage("Check your inbox and spam folder for the latest code.");
-      setResendCooldown(45);
+      setResendCooldown(60);
     } catch {
       setErrorMessage("Could not send a code. Check your connection and try again.");
     } finally {
@@ -373,7 +377,7 @@ export default function LoginPage() {
                       maxLength={6}
                       value={otp}
                       onChange={(e) => setOtp(e.target.value.replace(/[^0-9]/g, ""))}
-                      placeholder="123456"
+                      placeholder="••••••"
                       autoFocus
                       required
                       className="w-full bg-white/75 dark:bg-white/[0.06] border border-[#9102E0]/45 rounded-2xl py-2.5 pl-10 pr-4 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-600 text-center tracking-[0.5em] text-lg font-mono focus:outline-none focus:ring-2 focus:ring-[#9102E0]/60 transition-all"
@@ -402,7 +406,7 @@ export default function LoginPage() {
                   <button
                     type="button"
                     disabled={sending || isVerifyingOtp}
-                    onClick={() => { setShowOtpPrompt(false); setOtp(""); setSuccessMessage(""); setErrorMessage(""); setResendCooldown(0); }}
+                    onClick={() => { setShowOtpPrompt(false); setOtp(""); setSuccessMessage(""); setErrorMessage(""); }}
                     className="text-xs text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 transition"
                   >
                     ← Back to Sign In
