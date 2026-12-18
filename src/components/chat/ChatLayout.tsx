@@ -6,6 +6,13 @@ import { useSession } from "next-auth/react";
 import { useChatStore } from "@/store/useChatStore";
 import { useSocket, getSocket } from "@/hooks/useSocket";
 import { useMobileViewport } from "@/hooks/useMobileViewport";
+import { useBackHandler } from "@/hooks/useBackHandler";
+import {
+  BACK_PRIORITY,
+  clearBackHistoryMarker,
+  closeOpenPopupWithEscape,
+  dispatchBackNavigation,
+} from "@/lib/backNavigation";
 import { prefersReducedMotion, useAnimatedPresence } from "@/hooks/useAnimatedPresence";
 import { SidebarNav } from "./SidebarNav";
 import { PrivateChats, usePrivateChats } from "./PrivateChats";
@@ -443,67 +450,29 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
     }
   }, [isCommandPaletteOpen]);
 
-  // Handle hardware & browser back button (popstate)
+  // Handle browser Back button (popstate) via the same priority LIFO stack as Android hardware Back
   useEffect(() => {
     const handleIgnoreNextPopState = () => {
       ignoreNextPopStateRef.current = true;
       setTimeout(() => {
         ignoreNextPopStateRef.current = false;
-      }, 400);
+      }, 200);
     };
 
     const handlePopState = () => {
       if (ignoreNextPopStateRef.current) {
         ignoreNextPopStateRef.current = false;
-        setTimeout(() => { isPopStateRef.current = false; }, 120);
+        setTimeout(() => {
+          isPopStateRef.current = false;
+        }, 80);
         return;
       }
 
       isPopStateRef.current = true;
-
-      // 0. If an active voice/video call is open, pressing Back ends/declines the call cleanly
-      if (useChatStore.getState().activeCall) {
-        window.dispatchEvent(new CustomEvent("chatsphere:end_call_from_back"));
-        setTimeout(() => { isPopStateRef.current = false; }, 120);
-        return;
-      }
-
-      // 1. If command palette is open, close it
-      if (isCommandPaletteOpen) {
-        setIsCommandPaletteOpen(false);
-        setTimeout(() => { isPopStateRef.current = false; }, 120);
-        return;
-      }
-
-      // 2. If new chat modal is open, close it
-      if (isNewChatModalOpen) {
-        setIsNewChatModalOpen(false);
-        setTimeout(() => { isPopStateRef.current = false; }, 120);
-        return;
-      }
-
-      // 3. If right info panel is open, close it
-      if (useChatStore.getState().infoPanelOpen) {
-        setInfoPanelOpen(false);
-        setTimeout(() => { isPopStateRef.current = false; }, 120);
-        return;
-      }
-
-      // 4. If mobile chat is active, close chat back to conversation list!
-      if (useChatStore.getState().activeConversationId) {
-        setActiveConversationId(null);
-        setTimeout(() => { isPopStateRef.current = false; }, 120);
-        return;
-      }
-
-      // 5. If on another tab, return to chats list
-      if (currentTab !== "chats") {
-        setCurrentTab("chats");
-        setTimeout(() => { isPopStateRef.current = false; }, 120);
-        return;
-      }
-
-      setTimeout(() => { isPopStateRef.current = false; }, 120);
+      dispatchBackNavigation();
+      setTimeout(() => {
+        isPopStateRef.current = false;
+      }, 80);
     };
 
     window.addEventListener("chatsphere:ignore_next_popstate", handleIgnoreNextPopState);
@@ -512,89 +481,66 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
       window.removeEventListener("chatsphere:ignore_next_popstate", handleIgnoreNextPopState);
       window.removeEventListener("popstate", handlePopState);
     };
-  }, [
-    isCommandPaletteOpen,
-    isNewChatModalOpen,
-    currentTab,
-    setActiveConversationId,
-    setInfoPanelOpen,
-  ]);
+  }, []);
 
-  // Mobile In-app Back button handler (syncs with history)
+  // Mobile In-app & hardware Back handlers (update state synchronously and clear marker without async popstate races)
   const handleBackMobile = useCallback(() => {
-    if (typeof window !== "undefined" && window.history.state?.chatsphere === "chat") {
-      window.history.back();
-    } else {
-      setActiveConversationId(null);
-    }
+    clearBackHistoryMarker(["chat"]);
+    setActiveConversationId(null);
   }, [setActiveConversationId]);
 
-  // Modal close handler (syncs with history)
   const handleCloseNewChatModal = useCallback(() => {
-    if (typeof window !== "undefined" && window.history.state?.chatsphere === "modal") {
-      window.history.back();
-    } else {
-      setIsNewChatModalOpen(false);
-    }
+    clearBackHistoryMarker(["modal"]);
+    setIsNewChatModalOpen(false);
   }, []);
 
-  // Command palette close handler (syncs with history)
   const handleCloseCommandPalette = useCallback(() => {
-    if (typeof window !== "undefined" && window.history.state?.chatsphere === "command") {
-      window.history.back();
-    } else {
-      setIsCommandPaletteOpen(false);
-    }
+    clearBackHistoryMarker(["command"]);
+    setIsCommandPaletteOpen(false);
   }, []);
 
-  // Global Android hardware Back bridge (works across mobile & tablet widths)
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const win = window as Window & { __chatsphereHandleAndroidBack?: () => boolean };
-    win.__chatsphereHandleAndroidBack = () => {
-      const store = useChatStore.getState();
-      if (store.activeCall) {
-        if (window.history.state?.chatsphere === "call") {
-          window.history.back();
-        } else {
-          window.dispatchEvent(new CustomEvent("chatsphere:end_call_from_back"));
-        }
-        return true;
-      }
-      if (isCommandPaletteOpen) {
-        handleCloseCommandPalette();
-        return true;
-      }
-      if (isNewChatModalOpen) {
-        handleCloseNewChatModal();
-        return true;
-      }
-      if (store.infoPanelOpen) {
-        setInfoPanelOpen(false);
-        return true;
-      }
-      if (store.activeConversationId) {
-        handleBackMobile();
-        return true;
-      }
-      if (currentTab !== "chats") {
-        setCurrentTab("chats");
-        return true;
-      }
-      return false;
-    };
-    return () => {
-      delete win.__chatsphereHandleAndroidBack;
-    };
-  }, [
-    isCommandPaletteOpen,
-    isNewChatModalOpen,
-    currentTab,
-    handleCloseCommandPalette,
-    handleCloseNewChatModal,
-    handleBackMobile,
-    setInfoPanelOpen,
-  ]);
+  useBackHandler(true, closeOpenPopupWithEscape, BACK_PRIORITY.MENU);
+  useBackHandler(
+    Boolean(forwardModalMessages && forwardModalMessages.length > 0),
+    () => {
+      setForwardModalMessages(null);
+      return true;
+    },
+    BACK_PRIORITY.OVERLAY
+  );
+  useBackHandler(
+    selectedMessageIds.size > 0,
+    () => {
+      setSelectedMessageIds(new Set());
+      return true;
+    },
+    BACK_PRIORITY.CHAT_MODE
+  );
+  useBackHandler(
+    infoPanelOpen,
+    () => {
+      setInfoPanelOpen(false);
+      return true;
+    },
+    BACK_PRIORITY.INFO_PANEL
+  );
+  useBackHandler(
+    Boolean(activeConversationId),
+    () => {
+      handleBackMobile();
+      return true;
+    },
+    BACK_PRIORITY.CHAT
+  );
+  useBackHandler(
+    currentTab !== "chats",
+    () => {
+      clearBackHistoryMarker(["tab"]);
+      setCurrentTab("chats");
+      return true;
+    },
+    BACK_PRIORITY.TAB
+  );
 
   // Global Ctrl+K / Cmd+K Quick Jump toggle
   useEffect(() => {

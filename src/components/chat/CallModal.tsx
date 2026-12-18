@@ -5,6 +5,8 @@ import { createPortal } from "react-dom";
 import { motion } from "framer-motion";
 import { useChatStore, ActiveCallState } from "@/store/useChatStore";
 import { useSocket } from "@/hooks/useSocket";
+import { useBackHandler } from "@/hooks/useBackHandler";
+import { BACK_PRIORITY, clearBackHistoryMarker } from "@/lib/backNavigation";
 import { callSounds } from "@/lib/callSounds";
 import { formatCallLogContent } from "@/lib/utils";
 import { AvatarImage } from "@/components/ui/AvatarImage";
@@ -249,18 +251,13 @@ export function CallModal({
     return () => clearInterval(interval);
   }, [isMediaConnected, isAccepted]);
 
-  // Sync active voice/video call with browser & hardware Back button history
+  // Sync active voice/video call with browser & hardware Back button history without ignore-window races
   const isCallActive = Boolean(activeCall);
   useEffect(() => {
     if (typeof window === "undefined") return;
     if (!isCallActive) {
-      if (
-        pushedCallHistoryRef.current &&
-        !endedByBackRef.current &&
-        window.history.state?.chatsphere === "call"
-      ) {
-        window.dispatchEvent(new CustomEvent("chatsphere:ignore_next_popstate"));
-        window.history.back();
+      if (pushedCallHistoryRef.current && !endedByBackRef.current) {
+        clearBackHistoryMarker(["call"]);
       }
       pushedCallHistoryRef.current = false;
       endedByBackRef.current = false;
@@ -292,29 +289,37 @@ export function CallModal({
     []
   );
 
+  const endOrDeclineCallFromBack = useCallback(() => {
+    const current = activeCallRef.current || useChatStore.getState().activeCall;
+    if (!current) return false;
+    endedByBackRef.current = true;
+    pushedCallHistoryRef.current = false;
+    clearBackHistoryMarker(["call"]);
+    callSounds.playEndTone();
+    if (current.status === "incoming") {
+      rejectCall(current.caller.id);
+    } else {
+      logCallerCallOutcome(
+        current.status === "connected" || callDurationRef.current > 0 ? "ended" : "missed",
+        current
+      );
+      endCall(current.caller.id, current.conversationId);
+    }
+    cleanupMediaAndPeer();
+    setActiveCall(null);
+    return true;
+  }, [cleanupMediaAndPeer, endCall, logCallerCallOutcome, rejectCall, setActiveCall]);
+
+  useBackHandler(isCallActive, endOrDeclineCallFromBack, BACK_PRIORITY.CALL);
+
   useEffect(() => {
     if (typeof window === "undefined") return;
     const onBackEndCall = () => {
-      const current = activeCallRef.current || useChatStore.getState().activeCall;
-      if (!current) return;
-      endedByBackRef.current = true;
-      pushedCallHistoryRef.current = false;
-      callSounds.playEndTone();
-      if (current.status === "incoming") {
-        rejectCall(current.caller.id);
-      } else {
-        logCallerCallOutcome(
-          current.status === "connected" || callDurationRef.current > 0 ? "ended" : "missed",
-          current
-        );
-        endCall(current.caller.id, current.conversationId);
-      }
-      cleanupMediaAndPeer();
-      setActiveCall(null);
+      endOrDeclineCallFromBack();
     };
     window.addEventListener("chatsphere:end_call_from_back", onBackEndCall);
     return () => window.removeEventListener("chatsphere:end_call_from_back", onBackEndCall);
-  }, [cleanupMediaAndPeer, endCall, logCallerCallOutcome, rejectCall, setActiveCall]);
+  }, [endOrDeclineCallFromBack]);
 
   // Audio ringtones + Outgoing 45s ring timeout + Incoming request for cached offer/candidates
   useEffect(() => {

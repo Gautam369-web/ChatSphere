@@ -13,6 +13,8 @@ import {
   pruneExpiredIncognitoMessages,
 } from "@/lib/incognito";
 import { useMobileViewport } from "@/hooks/useMobileViewport";
+import { useBackHandler } from "@/hooks/useBackHandler";
+import { BACK_PRIORITY, closeOpenPopupWithEscape } from "@/lib/backNavigation";
 import { useAdaptiveGlass } from "@/lib/useDesktopGlass";
 import {
   showDeviceNotification,
@@ -887,6 +889,24 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
       window.history.replaceState(null, "", "/instant");
     }
   };
+
+  useBackHandler(true, closeOpenPopupWithEscape, BACK_PRIORITY.MENU);
+  useBackHandler(
+    showParticipants,
+    () => {
+      setShowParticipants(false);
+      return true;
+    },
+    BACK_PRIORITY.OVERLAY
+  );
+  useBackHandler(
+    Boolean(activeRoomId),
+    () => {
+      handleLeaveRoom();
+      return true;
+    },
+    BACK_PRIORITY.INSTANT_ROOM
+  );
 
   // Joining / Reconnecting Skeleton State
   if (!activeRoomId && isJoining) {

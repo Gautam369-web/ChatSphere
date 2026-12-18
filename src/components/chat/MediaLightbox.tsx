@@ -4,6 +4,8 @@ import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Download, X, ZoomIn, ZoomOut } from "lucide-react";
 import { formatFileSize } from "@/lib/fileSharing";
+import { useBackHandler } from "@/hooks/useBackHandler";
+import { BACK_PRIORITY } from "@/lib/backNavigation";
 
 interface MediaLightboxProps {
   src: string | null;
@@ -15,6 +17,11 @@ interface MediaLightboxProps {
 /** Fullscreen responsive image lightbox with zoom and reliable direct download. */
 export function MediaLightbox({ src, fileName, fileSize, onClose }: MediaLightboxProps) {
   const [zoomed, setZoomed] = useState(false);
+
+  useBackHandler(Boolean(src), () => {
+    onClose();
+    return true;
+  }, BACK_PRIORITY.LIGHTBOX);
 
   useEffect(() => {
     setZoomed(false);

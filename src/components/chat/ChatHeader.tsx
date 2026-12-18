@@ -7,6 +7,8 @@ import { formatLastSeen } from "@/lib/utils";
 import { getVisibleUserPresence } from "@/lib/privacy";
 import { useChatStore } from "@/store/useChatStore";
 import { useSocket } from "@/hooks/useSocket";
+import { useBackHandler } from "@/hooks/useBackHandler";
+import { BACK_PRIORITY } from "@/lib/backNavigation";
 import {
   AdaptiveGlassButtonGroup,
   AdaptiveGlassButtonGroupItem,
@@ -87,6 +89,16 @@ export function ChatHeader({
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+
+  useBackHandler(
+    Boolean(isSearchOpen && onSearchQueryChange),
+    () => {
+      onSearchQueryChange?.("");
+      setIsSearchOpen(false);
+      return true;
+    },
+    BACK_PRIORITY.CHAT_MODE
+  );
   const [, setTimeTick] = useState(0);
 
   useEffect(() => {

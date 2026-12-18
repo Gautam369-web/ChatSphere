@@ -18,6 +18,8 @@ import {
   requestAndEnableDeviceNotifications,
 } from "@/lib/notifications";
 import { useChatStore } from "@/store/useChatStore";
+import { useBackHandler } from "@/hooks/useBackHandler";
+import { BACK_PRIORITY } from "@/lib/backNavigation";
 import { ConversationItem } from "@/types";
 import {
   AdaptiveGlassButton,
@@ -163,6 +165,39 @@ export function ConversationList({
   // WhatsApp-style long-press context menu & delete dialog state
   const [selectedConvForMenu, setSelectedConvForMenu] = useState<ConversationItem | null>(null);
   const [convToDelete, setConvToDelete] = useState<ConversationItem | null>(null);
+
+  useBackHandler(
+    Boolean(selectedConvForMenu && showMuteChoices),
+    () => {
+      setShowMuteChoices(false);
+      return true;
+    },
+    BACK_PRIORITY.DIALOG + 1
+  );
+  useBackHandler(
+    Boolean(section),
+    () => {
+      setSection(null);
+      return true;
+    },
+    BACK_PRIORITY.LIST_SUBVIEW
+  );
+  useBackHandler(
+    showArchived,
+    () => {
+      setShowArchived(false);
+      return true;
+    },
+    BACK_PRIORITY.LIST_SUBVIEW
+  );
+  useBackHandler(
+    showDirectIdDrawer,
+    () => {
+      setShowDirectIdDrawer(false);
+      return true;
+    },
+    BACK_PRIORITY.LIST_SUBVIEW
+  );
   const [isDeleting, setIsDeleting] = useState(false);
   const longPressTimerRef = useRef<NodeJS.Timeout | null>(null);
   const isLongPressRef = useRef(false);

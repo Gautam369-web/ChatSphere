@@ -86,6 +86,8 @@ import { Switch, type SwitchProps } from "@/components/liquid-glass/controls/Swi
 import { GlassInput } from "@/components/liquid-glass/glass-input";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
 import { useAdaptiveGlass } from "@/lib/useDesktopGlass";
+import { useBackHandler } from "@/hooks/useBackHandler";
+import { BACK_PRIORITY } from "@/lib/backNavigation";
 import { useTheme } from "@/components/providers/ThemeProvider";
 
 const GroupWebGLCtx = createContext(false);
@@ -830,6 +832,15 @@ export function AdaptiveGlassDialog({
 }) {
   const { enableWebGL } = useAdaptiveGlass();
   const isModal = modal !== false;
+
+  useBackHandler(
+    Boolean(props.open && props.onOpenChange),
+    () => {
+      props.onOpenChange?.(false);
+      return true;
+    },
+    BACK_PRIORITY.DIALOG
+  );
 
   if (enableWebGL) {
     return (
