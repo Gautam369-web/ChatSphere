@@ -45,7 +45,7 @@ jobs:
             printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | base64 -d > mobile/android/app/google-services.json
           fi
           if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
-            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "${RUNNER_TEMP}/chatsphere-signing.jks"
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "${RUNNER_TEMP}/chatsphere-signing.jks"
             echo "ANDROID_KEYSTORE_PATH=${RUNNER_TEMP}/chatsphere-signing.jks" >> "$GITHUB_ENV"
           fi
 
@@ -61,6 +61,35 @@ jobs:
         with:
           distribution: "temurin"
           java-version: "21"
+
+      - name: Verify Android signing keystore secrets
+        if: env.ANDROID_KEYSTORE_PATH != ''
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_PASSWORD" ]; then
+            echo "::error::Missing GitHub Secret ANDROID_KEYSTORE_PASSWORD"
+            exit 1
+          fi
+          if [ -z "$ANDROID_KEY_ALIAS" ]; then
+            echo "::error::Missing GitHub Secret ANDROID_KEY_ALIAS"
+            exit 1
+          fi
+          if [ -z "$ANDROID_KEY_PASSWORD" ]; then
+            echo "::error::Missing GitHub Secret ANDROID_KEY_PASSWORD"
+            exit 1
+          fi
+          if ! keytool -list -keystore "$ANDROID_KEYSTORE_PATH" -storepass "$ANDROID_KEYSTORE_PASSWORD" >/dev/null 2>&1; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 or ANDROID_KEYSTORE_PASSWORD is invalid (failed keytool -list)"
+            exit 1
+          fi
+          if ! keytool -list -keystore "$ANDROID_KEYSTORE_PATH" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null 2>&1; then
+            echo "::error::ANDROID_KEY_ALIAS does not exist inside ANDROID_KEYSTORE_BASE64"
+            exit 1
+          fi
+          echo "Verified custom Android keystore and alias."
 
       - name: Install Capacitor mobile dependencies
         run: npm --prefix mobile ci
