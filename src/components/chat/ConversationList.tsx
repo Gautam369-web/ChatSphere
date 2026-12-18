@@ -697,11 +697,15 @@ export function ConversationList({
                 </AdaptiveGlassButton>
               </form>
 
-              {connectStatus && (
-                <p role="status" className="text-[11px] font-medium text-slate-700 dark:text-slate-200 px-1 text-pretty">
-                  {connectStatus}
-                </p>
-              )}
+              <p
+                role={connectStatus ? "status" : undefined}
+                aria-live="polite"
+                className={`min-h-[18px] text-[11px] font-medium text-slate-700 dark:text-slate-200 px-1 text-pretty ${
+                  connectStatus ? "" : "invisible select-none"
+                }`}
+              >
+                {connectStatus || "\u00A0"}
+              </p>
             </div>
           )}
 

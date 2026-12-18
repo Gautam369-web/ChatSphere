@@ -142,7 +142,7 @@ export function PrivateChats({
         if (!v) gate.close();
       }}
     >
-      <AdaptiveGlassDialogContent className="max-h-[80dvh] overflow-y-auto">
+      <AdaptiveGlassDialogContent className="!h-[min(26rem,80dvh)] max-h-[82dvh] flex flex-col !overflow-hidden">
         <AdaptiveGlassDialogIcon className="bg-[#9102E0]/12 text-[#9102E0] dark:text-[#BC25FA]">
           <Lock className="w-5 h-5" />
         </AdaptiveGlassDialogIcon>
@@ -155,7 +155,7 @@ export function PrivateChats({
             : "Enter your account PIN online. This hides chats in this app on this device only. Notifications and calls may still appear. Clearing site data removes this lock."}
         </AdaptiveGlassDialogDescription>
 
-        <div className="mt-3 space-y-3 text-left">
+        <div className="mt-3 flex-1 min-h-0 overflow-y-auto pr-0.5 space-y-3 text-left">
           {gate.verified ? (
             <div className="space-y-2">
               {!items.length && (

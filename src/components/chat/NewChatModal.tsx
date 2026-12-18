@@ -197,7 +197,7 @@ export function NewChatModal({
 
         {/* Tab 0: Direct ID Code Connect */}
         {tab === "code" && (
-          <form key="tab-code" onSubmit={handleConnectCode} className="flex-1 min-h-0 p-5 sm:p-6 flex flex-col items-center justify-center text-center gap-3.5 overflow-y-auto cs-section-enter">
+          <form key="tab-code" onSubmit={handleConnectCode} className="flex-1 min-h-0 p-5 sm:p-6 bg-[#FAFAFB]/88 dark:bg-[#140D1F]/88 flex flex-col items-center justify-center text-center gap-3.5 overflow-y-auto cs-section-enter">
             <div className="w-12 h-12 rounded-2xl bg-[#9102E0]/15 text-[#BC25FA] flex items-center justify-center">
               <KeyRound className="w-6 h-6" />
             </div>
@@ -257,7 +257,7 @@ export function NewChatModal({
 
         {/* Incognito / Instant Chat Tab (Same Room ID mode as login page) */}
         {tab === "incognito" && (
-          <div key="tab-incognito" className="flex-1 min-h-0 p-5 sm:p-6 flex flex-col items-center justify-center text-center gap-5 overflow-y-auto cs-section-enter">
+          <div key="tab-incognito" className="flex-1 min-h-0 p-5 sm:p-6 bg-[#FAFAFB]/88 dark:bg-[#140D1F]/88 flex flex-col items-center justify-center text-center gap-5 overflow-y-auto cs-section-enter">
             <div className="w-14 h-14 rounded-2xl bg-[#9102E0]/15 border border-[#BC25FA]/35 flex items-center justify-center shadow-lg shadow-[#9102E0]/15">
               <EyeOff className="w-7 h-7 text-[#7C02C0] dark:text-[#BC25FA]" aria-hidden="true" />
             </div>
@@ -308,7 +308,7 @@ export function NewChatModal({
 
         {/* Tab 1: Direct Message */}
         {tab === "direct" && (
-          <div key="tab-direct" className="flex-1 min-h-0 flex flex-col p-4 overflow-hidden cs-section-enter">
+          <div key="tab-direct" className="flex-1 min-h-0 flex flex-col p-4 bg-[#FAFAFB]/88 dark:bg-[#140D1F]/88 overflow-hidden cs-section-enter">
             <div className="relative mb-3">
               <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
@@ -361,7 +361,7 @@ export function NewChatModal({
 
         {/* Tab 2: Group Creation */}
         {tab === "group" && (
-          <form key="tab-group" onSubmit={handleGroupSubmit} className="flex-1 min-h-0 flex flex-col p-4 overflow-hidden cs-section-enter">
+          <form key="tab-group" onSubmit={handleGroupSubmit} className="flex-1 min-h-0 flex flex-col p-4 bg-[#FAFAFB]/88 dark:bg-[#140D1F]/88 overflow-hidden cs-section-enter">
             <div className="space-y-3 mb-4">
               <div>
                 <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 uppercase mb-1">
