@@ -5,7 +5,11 @@ import { Download, RefreshCw, Sparkles, X } from "lucide-react";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
 import { sweepFrom, sweepPage } from "@/components/liquid-glass/glass-sweep";
 import { registerNotificationServiceWorker } from "@/lib/notifications";
-import { shouldOfferAndroidApkUpdate, shouldOfferAppUpdate } from "@/lib/utils";
+import {
+  formatAppVersionLabel,
+  shouldOfferAndroidApkUpdate,
+  shouldOfferAppUpdate,
+} from "@/lib/utils";
 
 const UPDATE_WAVE_VIOLET = ["#2E0260", "#6002A1", "#9102E0", "#BC25FA"] as const;
 
@@ -81,6 +85,13 @@ export function AppUpdatePrompt() {
       });
       if (show) {
         setUpdateAvailable(true);
+      } else if (
+        !hasWaitingSw &&
+        CLIENT_BUILD_ID &&
+        serverBuildId &&
+        CLIENT_BUILD_ID === serverBuildId
+      ) {
+        setUpdateAvailable(false);
       }
     },
     []
@@ -99,7 +110,7 @@ export function AppUpdatePrompt() {
 
       let fetchedBuildId: string | null = null;
       try {
-        const res = await fetch("/api/version");
+        const res = await fetch("/api/version", { cache: "no-store" });
         if (res.ok) {
           const data = await res.json();
           if (typeof data?.version === "string" && data.version) {
@@ -170,6 +181,8 @@ export function AppUpdatePrompt() {
     if (typeof window === "undefined") return;
 
     let trackedReg: ServiceWorkerRegistration | null = null;
+    let swConfirmTimer: number | null = null;
+    let disposed = false;
 
     const bindServiceWorkerWatcher = async () => {
       if (!("serviceWorker" in navigator)) return;
@@ -177,10 +190,13 @@ export function AppUpdatePrompt() {
         const reg =
           (await navigator.serviceWorker.getRegistration()) ||
           (await registerNotificationServiceWorker());
-        if (!reg) return;
+        if (!reg || disposed) return;
         trackedReg = reg;
 
         if (reg.waiting) {
+          if (!latestBuildIdRef.current) {
+            void checkForUpdates(true);
+          }
           evaluateUpdate(latestBuildIdRef.current || null, reg.waiting);
         }
 
@@ -192,7 +208,18 @@ export function AppUpdatePrompt() {
               installing.state === "installed" &&
               navigator.serviceWorker.controller
             ) {
-              evaluateUpdate(latestBuildIdRef.current || null, installing);
+              if (swConfirmTimer !== null) {
+                window.clearTimeout(swConfirmTimer);
+              }
+              swConfirmTimer = window.setTimeout(() => {
+                swConfirmTimer = null;
+                if (!disposed && reg.waiting === installing) {
+                  if (!latestBuildIdRef.current) {
+                    void checkForUpdates(true);
+                  }
+                  evaluateUpdate(latestBuildIdRef.current || null, installing);
+                }
+              }, 150);
             }
           });
         };
@@ -228,6 +255,10 @@ export function AppUpdatePrompt() {
     document.addEventListener("visibilitychange", handleVisibleOrFocus);
 
     return () => {
+      disposed = true;
+      if (swConfirmTimer !== null) {
+        window.clearTimeout(swConfirmTimer);
+      }
       window.clearTimeout(initialTimer);
       window.clearInterval(intervalId);
       window.removeEventListener("focus", handleVisibleOrFocus);
@@ -333,6 +364,8 @@ export function AppUpdatePrompt() {
 
   if (!apkUpdate && !updateAvailable) return null;
 
+  const versionLabel = formatAppVersionLabel(latestVersion, latestBuildId);
+
   if (apkUpdate) {
     return (
       <div
@@ -349,11 +382,11 @@ export function AppUpdatePrompt() {
               <Download className="w-4 h-4" aria-hidden="true" />
             </div>
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5">
-                <p className="text-xs sm:text-sm font-bold text-slate-950 dark:text-white truncate">
+              <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                <p className="text-xs sm:text-sm font-bold text-slate-950 dark:text-white">
                   Android update
                 </p>
-                <span className="px-1.5 py-0.5 rounded-full bg-black/[0.06] dark:bg-white/10 text-[10px] font-mono text-slate-700 dark:text-slate-200 shrink-0">
+                <span className="px-1.5 py-0.5 rounded-full bg-black/[0.06] dark:bg-white/10 text-[10px] font-mono text-slate-700 dark:text-slate-200 shrink-0 whitespace-nowrap">
                   v{apkUpdate.versionName}
                 </span>
               </div>
@@ -403,13 +436,13 @@ export function AppUpdatePrompt() {
             <Sparkles className="w-4 h-4" aria-hidden="true" />
           </div>
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1.5">
-              <p className="text-xs sm:text-sm font-bold text-slate-950 dark:text-white truncate">
+            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+              <p className="text-xs sm:text-sm font-bold text-slate-950 dark:text-white">
                 Update available
               </p>
-              {latestVersion && (
-                <span className="px-1.5 py-0.5 rounded-full bg-black/[0.06] dark:bg-white/10 text-[10px] font-mono text-slate-700 dark:text-slate-200 shrink-0">
-                  v{latestVersion}
+              {versionLabel && (
+                <span className="px-1.5 py-0.5 rounded-full bg-black/[0.06] dark:bg-white/10 text-[10px] font-mono text-slate-700 dark:text-slate-200 shrink-0 whitespace-nowrap">
+                  {versionLabel}
                 </span>
               )}
             </div>

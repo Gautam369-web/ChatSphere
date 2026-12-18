@@ -17,6 +17,7 @@ import {
   enqueueOutboxEntry,
   removeOutboxEntry,
   shouldOfferAppUpdate,
+  formatAppVersionLabel,
   parseAndroidApkReleaseTag,
   shouldOfferAndroidApkUpdate,
   resolveAdaptiveGlassProfile,
@@ -345,6 +346,20 @@ test("shouldOfferAppUpdate handles waiting SW, build mismatches, dev skips, and 
     }),
     false
   );
+});
+
+test("formatAppVersionLabel appends short unique build tag so deploys are distinguishable", () => {
+  assert.equal(
+    formatAppVersionLabel("1.0.0", "dpl_3SVJQCnHNTG5W21hPmBseUNVzhsc"),
+    "v1.0.0 · 3SVJQC"
+  );
+  assert.equal(
+    formatAppVersionLabel("1.0.0", "3e102ca9"),
+    "v1.0.0 · 3e102c"
+  );
+  assert.equal(formatAppVersionLabel("v1.2.0", "dev"), "v1.2.0");
+  assert.equal(formatAppVersionLabel("1.0.0", ""), "v1.0.0");
+  assert.equal(formatAppVersionLabel(null, null), "v1.0.0");
 });
 
 test("parseAndroidApkReleaseTag and shouldOfferAndroidApkUpdate validate tags and version upgrades", () => {

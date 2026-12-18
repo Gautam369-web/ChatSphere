@@ -581,6 +581,28 @@ export function shouldOfferAppUpdate(params: {
   return dismissedId !== serverId;
 }
 
+export function formatAppVersionLabel(
+  version?: string | null,
+  buildId?: string | null
+): string {
+  const cleanVersion = (version || "").trim().replace(/^v/i, "") || "1.0.0";
+  const rawBuild = (buildId || "").trim();
+  if (!rawBuild || rawBuild === "dev") {
+    return `v${cleanVersion}`;
+  }
+
+  const shortBuild = rawBuild
+    .replace(/^dpl_/i, "")
+    .replace(/[^a-zA-Z0-9_-]/g, "")
+    .slice(0, 6);
+
+  if (!shortBuild || shortBuild === cleanVersion) {
+    return `v${cleanVersion}`;
+  }
+
+  return `v${cleanVersion} · ${shortBuild}`;
+}
+
 export interface AndroidApkReleaseInfo {
   tag: string;
   versionName: string;

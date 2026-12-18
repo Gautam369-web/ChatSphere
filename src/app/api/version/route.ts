@@ -6,6 +6,19 @@ import { parseAndroidApkReleaseTag } from "@/lib/utils";
 export const dynamic = "force-dynamic";
 
 const DEFAULT_APK_REPO = "Gautam369-web/ChatSphere";
+const ANDROID_RELEASE_CACHE_TTL_MS = 5 * 60 * 1000;
+
+interface AndroidReleasePayload {
+  versionCode: number;
+  versionName: string;
+  apkUrl: string;
+}
+
+let cachedAndroidRelease: {
+  repo: string;
+  expiresAt: number;
+  value: AndroidReleasePayload | null;
+} | null = null;
 
 function resolveRuntimeBuildId(): string {
   const vercelBuildId =
@@ -28,11 +41,7 @@ function resolveRuntimeBuildId(): string {
   return process.env.NEXT_PUBLIC_APP_BUILD_ID || "dev";
 }
 
-async function resolveLatestAndroidRelease(): Promise<{
-  versionCode: number;
-  versionName: string;
-  apkUrl: string;
-} | null> {
+async function resolveLatestAndroidRelease(): Promise<AndroidReleasePayload | null> {
   if (process.env.NODE_ENV === "development") {
     return null;
   }
@@ -42,10 +51,20 @@ async function resolveLatestAndroidRelease(): Promise<{
     return null;
   }
 
+  const now = Date.now();
+  if (
+    cachedAndroidRelease &&
+    cachedAndroidRelease.repo === repo &&
+    cachedAndroidRelease.expiresAt > now
+  ) {
+    return cachedAndroidRelease.value;
+  }
+
   try {
     const res = await fetch(`https://github.com/${repo}/releases/latest`, {
       method: "HEAD",
       redirect: "manual",
+      cache: "no-store",
       signal: AbortSignal.timeout(2500),
     });
 
@@ -53,17 +72,28 @@ async function resolveLatestAndroidRelease(): Promise<{
       const location = res.headers.get("location");
       const parsed = parseAndroidApkReleaseTag(location);
       if (parsed) {
-        return {
+        const value: AndroidReleasePayload = {
           versionCode: parsed.versionCode,
           versionName: parsed.versionName,
           apkUrl: `https://github.com/${repo}/releases/download/${parsed.tag}/chatsphere-android.apk`,
         };
+        cachedAndroidRelease = {
+          repo,
+          expiresAt: now + ANDROID_RELEASE_CACHE_TTL_MS,
+          value,
+        };
+        return value;
       }
     }
   } catch {
     // Fall back silently if GitHub releases cannot be reached
   }
 
+  cachedAndroidRelease = {
+    repo,
+    expiresAt: now + 60_000,
+    value: null,
+  };
   return null;
 }
 
@@ -77,7 +107,8 @@ export async function GET() {
     { version, buildId, android },
     {
       headers: {
-        "Cache-Control": "public, max-age=0, s-maxage=120, stale-while-revalidate=60",
+        // Never let CDN or browser cache a stale buildId across deploys
+        "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
       },
     }
   );
