@@ -646,10 +646,12 @@ test("buildSlimSocketMessage and compactMessagesForCache strip heavy unused blob
     },
     statuses: [{ userId: "u1", status: "SENT" }],
     uploadProgress: 45,
+    isOptimistic: true,
   });
 
   assert.equal("statuses" in slim, false);
   assert.equal("uploadProgress" in slim, false);
+  assert.equal("isOptimistic" in slim, false);
   assert.equal("bio" in (slim.sender || {}), false);
   assert.equal("mediaUrl" in (slim.replyTo || {}), false);
   assert.equal(slim.replyTo?.content?.length, 300);

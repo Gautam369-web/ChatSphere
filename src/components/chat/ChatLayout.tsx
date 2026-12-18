@@ -1198,6 +1198,24 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
     };
   }, [addMessage, currentUser, flushOutbox, loadConversations, readOutbox, socket]);
 
+  // Auto-flush queued outbox sends while online so transient cellular timeouts never leave spinners stuck
+  useEffect(() => {
+    if (outboxCount === 0 || !isBrowserOnline || typeof window === "undefined") return;
+    const retry = () => {
+      if (navigator.onLine && outboxRef.current.length > 0) {
+        void flushOutbox();
+      }
+    };
+    window.addEventListener("focus", retry);
+    document.addEventListener("visibilitychange", retry);
+    const timer = window.setInterval(retry, 4000);
+    return () => {
+      window.removeEventListener("focus", retry);
+      document.removeEventListener("visibilitychange", retry);
+      window.clearInterval(timer);
+    };
+  }, [outboxCount, isBrowserOnline, flushOutbox]);
+
   // 3. Shared message sender (used by ChatInput, CallModal call logs, Forward, and Outbox retry)
   const sendMessageToConversation = useCallback(
     (

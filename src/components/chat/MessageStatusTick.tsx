@@ -14,16 +14,6 @@ export function MessageStatusTick({
   isOptimistic = false,
   clockSize = "sm",
 }: MessageStatusTickProps) {
-  if (isOptimistic || status === "SENDING") {
-    const sizeClass = clockSize === "xs" ? "w-2.5 h-2.5" : "w-3 h-3";
-    return (
-      <Clock
-        className={`${sizeClass} text-slate-400 dark:text-[#C0C2D0]/85 animate-spin shrink-0`}
-        aria-label="Sending"
-      />
-    );
-  }
-
   if (status === "SEEN") {
     return (
       <CheckCheck
@@ -39,6 +29,16 @@ export function MessageStatusTick({
       <CheckCheck
         className="w-3.5 h-3.5 text-slate-400 dark:text-[#C0C2D0] shrink-0"
         aria-label="Delivered"
+      />
+    );
+  }
+
+  if (isOptimistic || status === "SENDING") {
+    const sizeClass = clockSize === "xs" ? "w-2.5 h-2.5" : "w-3 h-3";
+    return (
+      <Clock
+        className={`${sizeClass} text-slate-400 dark:text-[#C0C2D0]/85 animate-spin shrink-0`}
+        aria-label="Sending"
       />
     );
   }

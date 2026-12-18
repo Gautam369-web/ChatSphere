@@ -617,10 +617,15 @@ export async function postJsonWithProgress(
 ): Promise<{ ok: boolean; status: number; data: any }> {
   const serialized = JSON.stringify(body);
   if (!options?.trackProgress || typeof XMLHttpRequest === "undefined") {
+    const signal =
+      typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
+        ? AbortSignal.timeout(15000)
+        : undefined;
     const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: serialized,
+      ...(signal ? { signal } : {}),
     });
     const data = await res.json().catch(() => null);
     return { ok: res.ok, status: res.status, data };

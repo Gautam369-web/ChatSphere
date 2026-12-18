@@ -835,9 +835,10 @@ export function buildSlimSocketMessage<
     statuses?: unknown;
     attachments?: unknown;
     uploadProgress?: unknown;
+    isOptimistic?: unknown;
   }
->(message: T): Omit<T, "statuses" | "attachments" | "uploadProgress"> {
-  const { statuses: _s, attachments: _a, uploadProgress: _u, ...rest } = message;
+>(message: T): Omit<T, "statuses" | "attachments" | "uploadProgress" | "isOptimistic"> {
+  const { statuses: _s, attachments: _a, uploadProgress: _u, isOptimistic: _o, ...rest } = message;
   const slimSender = message.sender
     ? {
         id: message.sender.id,
@@ -875,7 +876,7 @@ export function buildSlimSocketMessage<
     ...rest,
     ...(slimSender !== undefined && { sender: slimSender }),
     ...(message.replyTo !== undefined && { replyTo: slimReply }),
-  } as Omit<T, "statuses" | "attachments" | "uploadProgress">;
+  } as Omit<T, "statuses" | "attachments" | "uploadProgress" | "isOptimistic">;
 }
 
 /** Keeps local caches lightweight by trimming inline data URIs above `maxMediaChars`. */
