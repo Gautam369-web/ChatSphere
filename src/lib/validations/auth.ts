@@ -47,11 +47,25 @@ export const registerSchema = z.object({
   passcode: passcodeField,
 });
 
-export const passcodeActionSchema = z.object({
-  action: z.enum(["verify", "setup"]),
-  passcode: passcodeField,
-  currentPasscode: passcodeField.optional(),
-});
+export const passcodeActionSchema = z.discriminatedUnion("action", [
+  z.object({
+    action: z.literal("verify"),
+    passcode: passcodeField,
+  }),
+  z.object({
+    action: z.literal("setup"),
+    passcode: passcodeField,
+    currentPasscode: passcodeField.optional(),
+  }),
+  z.object({
+    action: z.literal("request_reset_otp"),
+  }),
+  z.object({
+    action: z.literal("reset_with_otp"),
+    otp: z.string().regex(/^\d{6}$/, "Enter the 6-digit OTP code"),
+    passcode: passcodeField,
+  }),
+]);
 
 export const loginSchema = z.object({
   email: z.string().email("Invalid email address"),

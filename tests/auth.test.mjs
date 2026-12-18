@@ -117,7 +117,7 @@ test("Mobile Auth Handoff - generates valid single-use hex codes, identifiers, a
   assert.equal(doesOAuthProfileMatchUser("test@gmail.com", null), false);
 });
 
-import { otpDigest, tokenDigest, newOtp } from "../src/lib/authTokens.ts";
+import { otpDigest, pinResetOtpDigest, tokenDigest, newOtp } from "../src/lib/authTokens.ts";
 import { limited } from "../src/lib/authLimits.ts";
 import { resetPasswordSchema } from "../src/lib/validations/auth.ts";
 
@@ -126,6 +126,13 @@ test("Verification and reset secrets are scoped and cannot be interchanged", () 
   assert.match(code, /^\d{6}$/);
   assert.notEqual(otpDigest("a@example.org", code), otpDigest("b@example.org", code));
   assert.notEqual(tokenDigest("otp", code), tokenDigest("reset", code));
+  assert.notEqual(pinResetOtpDigest("user-1", code), otpDigest("user-1", code));
+  assert.notEqual(pinResetOtpDigest("user-1", code), tokenDigest("reset", "user-1:" + code));
+  assert.notEqual(pinResetOtpDigest("user-1", code), pinResetOtpDigest("user-2", code));
+  assert.equal(passcodeActionSchema.safeParse({ action: "request_reset_otp" }).success, true);
+  assert.equal(passcodeActionSchema.safeParse({ action: "reset_with_otp", otp: code, passcode: "4321" }).success, true);
+  assert.equal(passcodeActionSchema.safeParse({ action: "reset_with_otp", otp: "123", passcode: "4321" }).success, false);
+  assert.equal(passcodeActionSchema.safeParse({ action: "reset_with_otp", otp: code, passcode: "43a1" }).success, false);
   const password = "test-pass";
   assert.equal(resetPasswordSchema.safeParse({ token: code, password }).success, false);
   assert.equal(resetPasswordSchema.safeParse({ token: "a".repeat(64), password }).success, true);

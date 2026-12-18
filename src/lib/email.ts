@@ -151,6 +151,51 @@ export async function sendOtpEmail({ to, name, otp }: SendOtpOptions): Promise<{
   throw new Error("Verification email unavailable");
 }
 
+export async function sendPinResetOtpEmail({ to, name, otp }: SendOtpOptions): Promise<{ success: boolean }> {
+  const smtp = createSmtpTransporter();
+  const fromEmail =
+    process.env.SMTP_FROM ||
+    process.env.EMAIL_FROM ||
+    (smtp?.smtpUser ? `ChatSphere <${smtp.smtpUser}>` : "ChatSphere <no-reply@chatsphere.io>");
+
+  if (smtp) {
+    try {
+      await smtp.transporter.sendMail({
+        from: fromEmail,
+        to,
+        subject: `Your ChatSphere PIN Reset Code: ${otp}`,
+        html: `
+          <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 500px; margin: 0 auto; padding: 30px; background-color: #0E0916; color: #FAFAFB; border-radius: 16px; border: 1px solid #2E0260;">
+            <div style="text-align: center; margin-bottom: 24px;">
+              <div style="display: inline-block; padding: 12px 20px; background: linear-gradient(135deg, #9102E0, #BC25FA); border-radius: 12px; font-weight: bold; font-size: 20px; color: #FAFAFB;">
+                ChatSphere
+              </div>
+            </div>
+            <h2 style="font-size: 22px; font-weight: 700; text-align: center; margin-bottom: 8px; color: #FAFAFB;">Reset Your 4-Digit PIN</h2>
+            <p style="color: #D0D2DC; font-size: 14px; text-align: center; margin-bottom: 24px;">
+              Hi <strong>${escapeHtml(name)}</strong>, enter this 6-digit code in ChatSphere to reset your 4-digit security PIN:
+            </p>
+            <div style="text-align: center; margin: 28px 0;">
+              <span style="display: inline-block; font-size: 36px; font-weight: 800; letter-spacing: 8px; padding: 14px 28px; background: #2E0260; color: #FAFAFB; border: 2px dashed #BC25FA; border-radius: 12px;">
+                ${otp}
+              </span>
+            </div>
+            <p style="color: #B1B2C2; font-size: 12px; text-align: center; margin-top: 24px;">
+              This code expires in 10 minutes. If you did not request a PIN reset, you can safely ignore this email.
+            </p>
+          </div>
+        `,
+      });
+      console.log(`[Email] PIN reset OTP sent to ${to}`);
+      return { success: true };
+    } catch (err: any) {
+      console.error(`[Email] Failed to send PIN reset OTP:`, err.message);
+    }
+  }
+
+  throw new Error("Verification email unavailable");
+}
+
 export async function sendResetEmail(to: string, link: string) {
   const smtp = createSmtpTransporter();
   if (!smtp) throw new Error("SMTP unavailable");

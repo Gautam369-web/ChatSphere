@@ -3,6 +3,9 @@ import { getServerSession } from "next-auth";
 import bcrypt from "bcryptjs";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { limited } from "@/lib/authLimits";
+import { newOtp, pinResetOtpDigest } from "@/lib/authTokens";
+import { sendPinResetOtpEmail } from "@/lib/email";
 import { passcodeActionSchema } from "@/lib/validations/auth";
 
 const MAX_ATTEMPTS = 5;
@@ -53,24 +56,113 @@ export async function POST(req: Request) {
       );
     }
 
-    const lockoutSec = getLockoutRemainingSec(userId);
-    if (lockoutSec > 0) {
-      return NextResponse.json(
-        { error: `Too many wrong attempts. Try again in ${lockoutSec}s.` },
-        { status: 429 }
-      );
+    const payload = parsed.data;
+    if (payload.action !== "request_reset_otp") {
+      const lockoutSec = getLockoutRemainingSec(userId);
+      if (lockoutSec > 0) {
+        return NextResponse.json(
+          { error: `Too many wrong attempts. Try again in ${lockoutSec}s.` },
+          { status: 429 }
+        );
+      }
     }
 
     const user = await prisma.user.findUnique({
       where: { id: userId },
-      select: { id: true, passcodeHash: true },
+      select: { id: true, email: true, name: true, passcodeHash: true },
     });
 
     if (!user) {
       return NextResponse.json({ error: "Account not found" }, { status: 401 });
     }
 
-    const { action, passcode, currentPasscode } = parsed.data;
+    if (payload.action === "request_reset_otp") {
+      if (limited("pin-reset-send", userId, 3)) {
+        return NextResponse.json(
+          { error: "Please wait a minute before requesting another OTP." },
+          { status: 429 }
+        );
+      }
+
+      const otp = newOtp();
+      const identifier = "pin-reset:" + userId;
+      await prisma.$transaction([
+        prisma.verificationToken.deleteMany({ where: { identifier } }),
+        prisma.verificationToken.create({
+          data: {
+            identifier,
+            token: pinResetOtpDigest(userId, otp),
+            expires: new Date(Date.now() + 600_000),
+          },
+        }),
+      ]);
+
+      try {
+        await sendPinResetOtpEmail({
+          to: user.email,
+          name: user.name || "User",
+          otp,
+        });
+      } catch (emailErr: any) {
+        if (emailErr?.message === "Verification email unavailable") {
+          return NextResponse.json(
+            { error: "Email OTP is not available right now. Check SMTP configuration on the server." },
+            { status: 503 }
+          );
+        }
+        throw emailErr;
+      }
+
+      return NextResponse.json({
+        success: true,
+        message: "A 6-digit OTP has been sent to your registered email.",
+      });
+    }
+
+    if (payload.action === "reset_with_otp") {
+      if (limited("pin-reset-verify", userId, 6)) {
+        return NextResponse.json(
+          { error: "Too many OTP attempts. Try again in a minute." },
+          { status: 429 }
+        );
+      }
+
+      const updated = await prisma.$transaction(async (tx) => {
+        const claim = await tx.verificationToken.deleteMany({
+          where: {
+            identifier: "pin-reset:" + userId,
+            token: pinResetOtpDigest(userId, payload.otp),
+            expires: { gt: new Date() },
+          },
+        });
+        if (claim.count !== 1) return false;
+        const passcodeHash = await bcrypt.hash(payload.passcode, 10);
+        await tx.user.update({
+          where: { id: userId },
+          data: { passcodeHash },
+        });
+        return true;
+      });
+
+      if (!updated) {
+        const remaining = recordFailure(userId);
+        return NextResponse.json(
+          {
+            error:
+              remaining > 0
+                ? `Invalid or expired OTP code (${remaining} attempts left)`
+                : "Too many wrong attempts. Try again in 5 minutes.",
+          },
+          { status: 400 }
+        );
+      }
+
+      failedAttempts.delete(userId);
+      return NextResponse.json({ success: true });
+    }
+
+    const { action, passcode } = payload;
+    const currentPasscode = payload.action === "setup" ? payload.currentPasscode : undefined;
 
     if (action === "setup") {
       if (user.passcodeHash) {

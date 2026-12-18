@@ -1,8 +1,10 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import { Lock, ShieldAlert, Eye, EyeOff, Delete, LogOut, ArrowRight } from "lucide-react";
+import { Lock, ShieldAlert, Eye, EyeOff, Delete, LogOut, ArrowRight, ArrowLeft, Mail } from "lucide-react";
 import { ChatLayout } from "@/components/chat/ChatLayout";
+import { useBackHandler } from "@/hooks/useBackHandler";
+import { BACK_PRIORITY } from "@/lib/backNavigation";
 import { PASSCODE_UNLOCK_PREFIX, fastLogout } from "@/lib/logout";
 import {
   saveOfflinePinVerifier,
@@ -18,7 +20,7 @@ interface PasscodeGateProps {
   hasPasscode: boolean;
 }
 
-type GateStatus = "checking" | "setup" | "locked" | "unlocked";
+type GateStatus = "checking" | "setup" | "locked" | "reset" | "unlocked";
 
 const KEYPAD_KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "C", "0", "DEL"] as const;
 
@@ -30,6 +32,10 @@ export function PasscodeGate({ initialUser, hasPasscode }: PasscodeGateProps) {
   );
   const [pin, setPin] = useState("");
   const [confirmPin, setConfirmPin] = useState("");
+  const [resetOtp, setResetOtp] = useState("");
+  const [resetStep, setResetStep] = useState<"send" | "verify">("send");
+  const [resetNotice, setResetNotice] = useState("");
+  const [resendCooldown, setResendCooldown] = useState(0);
   const [showDigits, setShowDigits] = useState(false);
   const [error, setError] = useState("");
   const [errorSeq, setErrorSeq] = useState(0);
@@ -192,6 +198,117 @@ export function PasscodeGate({ initialUser, hasPasscode }: PasscodeGateProps) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [status, handleDigitInput]);
 
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const t = setTimeout(() => setResendCooldown((n) => Math.max(0, n - 1)), 1000);
+    return () => clearTimeout(t);
+  }, [resendCooldown]);
+
+  const openPinReset = () => {
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      setError("Connect online to reset your PIN via email OTP.");
+      setErrorSeq((n) => n + 1);
+      return;
+    }
+    setPin("");
+    setConfirmPin("");
+    setResetOtp("");
+    setResetStep("send");
+    setError("");
+    setResetNotice("");
+    setStatus("reset");
+  };
+
+  const closePinReset = useCallback(() => {
+    setPin("");
+    setConfirmPin("");
+    setResetOtp("");
+    setError("");
+    setResetNotice("");
+    setStatus("locked");
+    return true;
+  }, []);
+
+  useBackHandler(status === "reset", closePinReset, BACK_PRIORITY.OVERLAY);
+
+  const handleSendResetOtp = async () => {
+    if (isSubmitting || resendCooldown > 0) return;
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      setError("Connect online to receive the OTP email.");
+      return;
+    }
+    setIsSubmitting(true);
+    setError("");
+    setResetNotice("");
+    try {
+      const res = await fetch("/api/auth/passcode", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "request_reset_otp" }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (res.status === 401 && data?.error === "Account not found") {
+          await fastLogout(initialUser.id);
+          return;
+        }
+        setError(data?.error || "Could not send OTP right now.");
+        return;
+      }
+      setResetStep("verify");
+      setResendCooldown(60);
+      setResetNotice("6-digit OTP sent to your email. Check spam/promotions too.");
+    } catch {
+      setError("Network error while sending OTP. Please retry.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleResetPinSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    setResetNotice("");
+    if (!/^\d{6}$/.test(resetOtp)) {
+      setError("Enter the 6-digit OTP from your email.");
+      return;
+    }
+    if (!/^\d{4}$/.test(pin)) {
+      setError("New PIN must be exactly 4 digits.");
+      return;
+    }
+    if (pin !== confirmPin) {
+      setError("New PINs do not match.");
+      return;
+    }
+    setIsSubmitting(true);
+    try {
+      const res = await fetch("/api/auth/passcode", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "reset_with_otp", otp: resetOtp, passcode: pin }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (res.status === 401 && data?.error === "Account not found") {
+          await fastLogout(initialUser.id);
+          return;
+        }
+        setError(data?.error || "Invalid or expired OTP code.");
+        return;
+      }
+      await saveOfflinePinVerifier(initialUser.id, pin);
+      setResetOtp("");
+      setConfirmPin("");
+      setPin("");
+      markUnlocked();
+    } catch {
+      setError("Network error while resetting PIN. Please retry.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   const handleSetupSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
@@ -269,7 +386,11 @@ export function PasscodeGate({ initialUser, hasPasscode }: PasscodeGateProps) {
           </div>
           <div className="w-full min-w-0">
             <h1 className="text-lg font-bold text-slate-900 dark:text-white">
-              {status === "setup" ? "Create 4-Digit Passcode" : "Enter 4-Digit Passcode"}
+              {status === "setup"
+                ? "Create 4-Digit Passcode"
+                : status === "reset"
+                ? "Reset 4-Digit PIN"
+                : "Enter 4-Digit Passcode"}
             </h1>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
               {initialUser.name || initialUser.username} ({initialUser.email})
@@ -376,6 +497,133 @@ export function PasscodeGate({ initialUser, hasPasscode }: PasscodeGateProps) {
               ))}
             </div>
           </>
+        ) : status === "reset" ? (
+          <div className="space-y-3">
+            <div className="min-h-[40px] flex items-center justify-center" aria-live="polite">
+              {error ? (
+                <div
+                  role="alert"
+                  className="w-full px-3 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs text-center font-medium line-clamp-2 leading-tight"
+                >
+                  {error}
+                </div>
+              ) : resetNotice ? (
+                <div
+                  role="status"
+                  className="w-full px-3 py-1.5 rounded-xl bg-[#F3E6FE] dark:bg-[#2E0260]/45 border border-[#9102E0]/25 dark:border-[#BC25FA]/35 text-[#430281] dark:text-[#FAFAFB] text-xs text-center font-medium line-clamp-2 leading-tight"
+                >
+                  {resetNotice}
+                </div>
+              ) : (
+                <p className="text-center text-xs text-slate-500 dark:text-slate-400">
+                  We&apos;ll send a 6-digit code to your registered email.
+                </p>
+              )}
+            </div>
+
+            {resetStep === "send" ? (
+              <div className="space-y-3">
+                <div className="p-3 rounded-2xl bg-[#F5F6F9] dark:bg-[#171024] border border-[#D0D2DC] dark:border-white/[0.12] flex items-center gap-2.5 text-xs text-slate-700 dark:text-slate-200">
+                  <Mail className="w-4 h-4 text-[#9102E0] dark:text-[#BC25FA] shrink-0" />
+                  <span className="truncate font-medium">{initialUser.email}</span>
+                </div>
+                <AdaptiveGlassButton
+                  type="button"
+                  size="lg"
+                  material="tinted"
+                  disabled={isSubmitting}
+                  onClick={() => void handleSendResetOtp()}
+                  className="w-full bg-[#9102E0] hover:bg-[#7C02C0] text-[#FAFAFB] font-bold"
+                >
+                  <span>{isSubmitting ? "Sending OTP..." : "Send OTP to Email"}</span>
+                  {!isSubmitting && <ArrowRight className="w-4 h-4" />}
+                </AdaptiveGlassButton>
+              </div>
+            ) : (
+              <form onSubmit={handleResetPinSubmit} className="space-y-3">
+                <div>
+                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+                    6-Digit Email OTP
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    maxLength={6}
+                    value={resetOtp}
+                    onChange={(e) => setResetOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                    placeholder="••••••"
+                    required
+                    autoFocus
+                    className="w-full min-h-[44px] bg-[#F5F6F9] dark:bg-[#171024] border border-[#D0D2DC] dark:border-white/[0.14] rounded-xl px-4 text-center tracking-[0.45em] font-mono text-base text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#9102E0]/60 focus:border-[#9102E0]"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+                      New PIN
+                    </label>
+                    <input
+                      type={showDigits ? "text" : "password"}
+                      inputMode="numeric"
+                      autoComplete="new-password"
+                      maxLength={4}
+                      value={pin}
+                      onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 4))}
+                      placeholder="••••"
+                      required
+                      className="w-full min-h-[44px] bg-[#F5F6F9] dark:bg-[#171024] border border-[#D0D2DC] dark:border-white/[0.14] rounded-xl px-3 text-center tracking-[0.35em] font-mono text-base text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#9102E0]/60 focus:border-[#9102E0]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+                      Confirm
+                    </label>
+                    <input
+                      type={showDigits ? "text" : "password"}
+                      inputMode="numeric"
+                      autoComplete="new-password"
+                      maxLength={4}
+                      value={confirmPin}
+                      onChange={(e) => setConfirmPin(e.target.value.replace(/\D/g, "").slice(0, 4))}
+                      placeholder="••••"
+                      required
+                      className="w-full min-h-[44px] bg-[#F5F6F9] dark:bg-[#171024] border border-[#D0D2DC] dark:border-white/[0.14] rounded-xl px-3 text-center tracking-[0.35em] font-mono text-base text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#9102E0]/60 focus:border-[#9102E0]"
+                    />
+                  </div>
+                </div>
+                <AdaptiveGlassButton
+                  type="submit"
+                  size="lg"
+                  material="tinted"
+                  disabled={isSubmitting}
+                  className="w-full bg-[#9102E0] hover:bg-[#7C02C0] text-[#FAFAFB] font-bold"
+                >
+                  <span>{isSubmitting ? "Resetting PIN..." : "Verify OTP & Reset PIN"}</span>
+                  {!isSubmitting && <ArrowRight className="w-4 h-4" />}
+                </AdaptiveGlassButton>
+                <div className="flex justify-center">
+                  <button
+                    type="button"
+                    disabled={isSubmitting || resendCooldown > 0}
+                    onClick={() => void handleSendResetOtp()}
+                    className="text-xs font-medium text-[#7C02C0] dark:text-[#BC25FA] disabled:text-slate-400 cursor-pointer disabled:cursor-not-allowed py-0.5"
+                  >
+                    {resendCooldown > 0 ? `Resend OTP in ${resendCooldown}s` : "Resend OTP"}
+                  </button>
+                </div>
+              </form>
+            )}
+
+            <button
+              type="button"
+              onClick={closePinReset}
+              className="w-full text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center justify-center gap-1.5 py-1 cursor-pointer transition-colors"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Back to PIN keypad</span>
+            </button>
+          </div>
         ) : (
           <form onSubmit={handleSetupSubmit} className="space-y-3.5">
             <div>
@@ -436,14 +684,25 @@ export function PasscodeGate({ initialUser, hasPasscode }: PasscodeGateProps) {
           </form>
         )}
 
-        <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex justify-center">
+        <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-2">
+          {status === "locked" ? (
+            <button
+              type="button"
+              onClick={openPinReset}
+              className="text-xs font-semibold text-[#7C02C0] dark:text-[#BC25FA] hover:underline py-1 cursor-pointer transition-colors"
+            >
+              Forgot PIN?
+            </button>
+          ) : (
+            <span />
+          )}
           <button
             type="button"
             onClick={() => void fastLogout(initialUser.id)}
             className="text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-rose-500 flex items-center gap-1.5 py-1 cursor-pointer transition-colors"
           >
             <LogOut className="w-3.5 h-3.5" />
-            <span>Sign out / Switch account</span>
+            <span>Sign out</span>
           </button>
         </div>
       </AdaptiveGlassCard>
