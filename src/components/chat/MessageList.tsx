@@ -207,7 +207,7 @@ export function MessageList({
               <React.Fragment key={message.id || index}>
                 {showDateDivider && (
                   <div className="flex items-center justify-center my-3">
-                    <span className="macos-glass-pill text-[11px] font-medium text-slate-600 dark:text-slate-300 px-3 py-1 rounded-full uppercase tracking-wide">
+                    <span className="bg-white/94 dark:bg-[#171024]/94 border border-black/[0.08] dark:border-white/[0.12] shadow-xs text-[11px] font-medium text-slate-600 dark:text-slate-300 px-3 py-1 rounded-full uppercase tracking-wide">
                       {formatDateDivider(message.createdAt)}
                     </span>
                   </div>

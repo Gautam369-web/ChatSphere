@@ -189,7 +189,7 @@ export function ContactsView({ onStartChat }: ContactsViewProps) {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Filter contacts..."
-              className="w-full bg-white/75 dark:bg-white/[0.07] border border-black/[0.08] dark:border-white/[0.12] backdrop-blur-md rounded-full py-2.5 pl-10 pr-4 text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-[#9102E0]/60"
+              className="w-full bg-white/95 dark:bg-[#171024]/95 md:bg-white/75 md:dark:bg-white/[0.07] border border-black/[0.08] dark:border-white/[0.12] md:backdrop-blur-md rounded-full py-2.5 pl-10 pr-4 text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-[#9102E0]/60"
             />
           </div>
 

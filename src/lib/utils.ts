@@ -749,9 +749,9 @@ export function resolveAdaptiveGlassProfile(
     return {
       tier: "frosted",
       enableWebGL: false,
-      enableWebGLControls: true,
+      enableWebGLControls: false,
       enableLiveBackdrop: false,
-      blurPx: 10,
+      blurPx: 8,
       reason: "mobile-device",
     };
   }
@@ -790,8 +790,12 @@ export function resolveAdaptiveGlassProfile(
 
 
 export function canUseInteractiveWebGLLens(
-  profile: Pick<AdaptiveGlassProfile, "tier">
+  profile: Pick<AdaptiveGlassProfile, "tier"> &
+    Partial<Pick<AdaptiveGlassProfile, "enableWebGLControls">>
 ): boolean {
+  if (typeof profile.enableWebGLControls === "boolean") {
+    return profile.enableWebGLControls;
+  }
   return profile.tier !== "light";
 }
 

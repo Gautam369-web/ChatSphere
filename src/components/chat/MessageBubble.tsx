@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef, useMemo } from "react";
+import React, { useState, useRef, useMemo, useEffect } from "react";
 import { formatTime, parseVoiceWaveform, parseCallLogContent, formatCallDurationLabel } from "@/lib/utils";
 import { MessageItem, UserSummary } from "@/types";
 import { MediaLightbox } from "./MediaLightbox";
@@ -82,9 +82,12 @@ export const MessageBubble = React.memo(function MessageBubble({
   const [showQuickReactions, setShowQuickReactions] = useState(false);
   const [lightboxOpen, setLightboxOpen] = useState(false);
 
-  // WhatsApp-style swipe to reply state
-  const [dragX, setDragX] = useState(0);
-  const [isSwiping, setIsSwiping] = useState(false);
+  // WhatsApp-style swipe to reply (DOM-driven in rAF so vertical touch/scroll triggers zero React re-renders)
+  const dragXRef = useRef(0);
+  const swipeContentRef = useRef<HTMLDivElement | null>(null);
+  const swipeBadgeRef = useRef<HTMLDivElement | null>(null);
+  const swipeIconRef = useRef<SVGSVGElement | null>(null);
+  const swipeRafRef = useRef<number | null>(null);
   const touchStartXRef = useRef(0);
   const touchStartYRef = useRef(0);
   const isHorizontalSwipeRef = useRef<boolean | null>(null);
@@ -97,12 +100,54 @@ export const MessageBubble = React.memo(function MessageBubble({
   });
   const longPressTimerRef = useRef<NodeJS.Timeout | null>(null);
 
+  const applySwipeDom = (nextX: number, dragging: boolean) => {
+    dragXRef.current = nextX;
+    const contentEl = swipeContentRef.current;
+    if (contentEl) {
+      contentEl.style.transition = dragging
+        ? "none"
+        : "transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1)";
+      contentEl.style.transform =
+        nextX === 0 ? "translate3d(0px, 0, 0)" : `translate3d(${nextX}px, 0, 0)`;
+    }
+    const badgeEl = swipeBadgeRef.current;
+    if (badgeEl) {
+      const absX = Math.abs(nextX);
+      if (absX < 2) {
+        badgeEl.style.opacity = "0";
+        badgeEl.dataset.active = "false";
+      } else {
+        const active = absX >= 36;
+        const scale = Math.min(absX / 30, 1);
+        badgeEl.style.opacity = String(Math.min(absX / 22, 1));
+        badgeEl.style.left = nextX > 0 ? "-2.25rem" : "auto";
+        badgeEl.style.right = nextX < 0 ? "-2.25rem" : "auto";
+        badgeEl.style.transform = `translate3d(0, -50%, 0) scale(${scale})`;
+        badgeEl.dataset.active = active ? "true" : "false";
+        if (swipeIconRef.current) {
+          swipeIconRef.current.style.transform = active
+            ? nextX > 0
+              ? "scale(1.1) rotate(-12deg)"
+              : "scale(1.1) rotate(12deg)"
+            : "none";
+        }
+      }
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current);
+      if (swipeRafRef.current !== null) cancelAnimationFrame(swipeRafRef.current);
+    };
+  }, []);
+
   const handleTouchStart = (e: React.TouchEvent) => {
     if (isDeleted) return;
     touchStartXRef.current = e.touches[0].clientX;
     touchStartYRef.current = e.touches[0].clientY;
     isHorizontalSwipeRef.current = null;
-    setIsSwiping(true);
+    dragXRef.current = 0;
 
     if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current);
     longPressTimerRef.current = setTimeout(() => {
@@ -115,7 +160,7 @@ export const MessageBubble = React.memo(function MessageBubble({
   };
 
   const handleTouchMove = (e: React.TouchEvent) => {
-    if (isDeleted || !isSwiping) return;
+    if (isDeleted) return;
     const currentX = e.touches[0].clientX;
     const currentY = e.touches[0].clientY;
     const diffX = currentX - touchStartXRef.current;
@@ -138,13 +183,23 @@ export const MessageBubble = React.memo(function MessageBubble({
     const absDiff = Math.abs(diffX);
     const damped = absDiff > 42 ? 42 + (absDiff - 42) * 0.25 : absDiff;
     const finalVal = Math.min(damped, 70);
+    const nextX = diffX > 0 ? finalVal : -finalVal;
 
-    setDragX(diffX > 0 ? finalVal : -finalVal);
+    if (swipeRafRef.current !== null) cancelAnimationFrame(swipeRafRef.current);
+    swipeRafRef.current = requestAnimationFrame(() => {
+      swipeRafRef.current = null;
+      applySwipeDom(nextX, true);
+    });
   };
 
   const handleTouchEnd = () => {
     if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current);
-    if (Math.abs(dragX) >= 36) {
+    if (swipeRafRef.current !== null) {
+      cancelAnimationFrame(swipeRafRef.current);
+      swipeRafRef.current = null;
+    }
+    const releasedX = dragXRef.current;
+    if (Math.abs(releasedX) >= 36) {
       onReply(message);
       if (typeof navigator !== "undefined" && navigator.vibrate) {
         try {
@@ -152,8 +207,9 @@ export const MessageBubble = React.memo(function MessageBubble({
         } catch {}
       }
     }
-    setIsSwiping(false);
-    setDragX(0);
+    if (releasedX !== 0 || isHorizontalSwipeRef.current) {
+      applySwipeDom(0, false);
+    }
     isHorizontalSwipeRef.current = null;
   };
 
@@ -233,9 +289,9 @@ export const MessageBubble = React.memo(function MessageBubble({
         setMenuOpen(false);
         setShowQuickReactions(false);
       }}
-      className={`group relative flex w-full items-center ${
+      className={`group relative flex w-full items-center [contain:layout_style] ${
         isSameSenderAsPrev ? "mt-[2px]" : "mt-2 sm:mt-2.5"
-      } px-1.5 sm:px-3 py-0.5 rounded-lg transition-colors ${
+      } px-1.5 sm:px-3 py-0.5 rounded-lg md:transition-colors ${
         selectionMode ? "cursor-pointer select-none" : ""
       } ${
         isSelected
@@ -399,49 +455,23 @@ export const MessageBubble = React.memo(function MessageBubble({
           isMine ? "items-end" : "items-start"
         } max-w-[85%] sm:max-w-[70%] md:max-w-[55%]`}
       >
-        {/* Animated Swipe Reply Indicator (Swiping Right) */}
-        {dragX > 0 && (
-          <div
-            style={{
-              transform: `translateY(-50%) scale(${Math.min(dragX / 30, 1)})`,
-              opacity: Math.min(dragX / 22, 1),
-            }}
-            className={`absolute -left-9 top-1/2 z-10 w-7 h-7 rounded-full flex items-center justify-center pointer-events-none transition-colors ${
-              dragX >= 36
-                ? "bg-[#9102E0] text-[#FAFAFB] shadow-md shadow-[#9102E0]/40"
-                : "bg-[#EFF0F4] dark:bg-[#1E1530] text-slate-600 dark:text-[#C0C2D0]"
-            }`}
-          >
-            <Reply className={`w-3.5 h-3.5 transition-transform duration-150 ${dragX >= 36 ? "scale-110 -rotate-12" : ""}`} />
-          </div>
-        )}
-
-        {/* Animated Swipe Reply Indicator (Swiping Left) */}
-        {dragX < 0 && (
-          <div
-            style={{
-              transform: `translateY(-50%) scale(${Math.min(Math.abs(dragX) / 30, 1)})`,
-              opacity: Math.min(Math.abs(dragX) / 22, 1),
-            }}
-            className={`absolute -right-9 top-1/2 z-10 w-7 h-7 rounded-full flex items-center justify-center pointer-events-none transition-colors ${
-              Math.abs(dragX) >= 36
-                ? "bg-[#9102E0] text-[#FAFAFB] shadow-md shadow-[#9102E0]/40"
-                : "bg-[#EFF0F4] dark:bg-[#1E1530] text-slate-600 dark:text-[#C0C2D0]"
-            }`}
-          >
-            <Reply className={`w-3.5 h-3.5 transition-transform duration-150 ${Math.abs(dragX) >= 36 ? "scale-110 rotate-12" : ""}`} />
-          </div>
-        )}
+        {/* Animated Swipe Reply Indicator (DOM-driven during horizontal drag only) */}
+        <div
+          ref={swipeBadgeRef}
+          aria-hidden="true"
+          data-active="false"
+          style={{ opacity: 0 }}
+          className="absolute top-1/2 z-10 w-7 h-7 rounded-full flex items-center justify-center pointer-events-none bg-[#EFF0F4] dark:bg-[#1E1530] text-slate-600 dark:text-[#C0C2D0] data-[active=true]:bg-[#9102E0] data-[active=true]:text-[#FAFAFB] data-[active=true]:shadow-md data-[active=true]:shadow-[#9102E0]/40"
+        >
+          <Reply ref={swipeIconRef} className="w-3.5 h-3.5 transition-transform duration-150" />
+        </div>
 
         <div
+          ref={swipeContentRef}
           onTouchStart={handleTouchStart}
           onTouchMove={handleTouchMove}
           onTouchEnd={handleTouchEnd}
           onTouchCancel={handleTouchEnd}
-          style={{
-            transform: `translateX(${dragX}px)`,
-            transition: isSwiping ? "none" : "transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1)",
-          }}
           className={`relative w-fit max-w-full flex flex-col ${
             isMine ? "items-end" : "items-start"
           } touch-pan-y`}
@@ -455,7 +485,7 @@ export const MessageBubble = React.memo(function MessageBubble({
 
           {/* Bubble */}
           <div
-            className={`relative max-w-full min-w-0 rounded-2xl px-2.5 py-1 sm:px-3 sm:py-1.5 text-sm shadow-xs transition-colors ${
+            className={`relative max-w-full min-w-0 rounded-2xl px-2.5 py-1 sm:px-3 sm:py-1.5 text-sm shadow-xs md:transition-colors ${
               isDeleted
                 ? "bg-[#EFF0F4] dark:bg-[#171024]/60 border border-[#D0D2DC] dark:border-[#C0C2D0]/15 text-slate-500 dark:text-[#C0C2D0]/70 italic"
                 : isMine

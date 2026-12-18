@@ -25,11 +25,15 @@ export function useMobileViewport() {
       }
       const safeOffsetTop = Math.max(0, Math.round(vv.offsetTop));
       const keyboardOpen = window.innerHeight - vv.height > 40 || safeOffsetTop > 0;
-      setViewport(
-        keyboardOpen
-          ? { height: Math.round(vv.height), offsetTop: safeOffsetTop }
-          : { offsetTop: 0 }
-      );
+      const nextHeight = keyboardOpen ? Math.round(vv.height) : undefined;
+      setViewport((prev) => {
+        if (prev.height === nextHeight && prev.offsetTop === (keyboardOpen ? safeOffsetTop : 0)) {
+          return prev;
+        }
+        return keyboardOpen
+          ? { height: nextHeight, offsetTop: safeOffsetTop }
+          : { offsetTop: 0 };
+      });
     };
 
     sync();

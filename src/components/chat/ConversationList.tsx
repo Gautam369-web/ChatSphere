@@ -457,7 +457,7 @@ export function ConversationList({
   }, [rawHero]);
 
   return (
-    <div className="w-full md:w-80 lg:w-96 h-full bg-white/60 dark:bg-[#0E0916]/65 backdrop-blur-xl border-r border-black/[0.06] dark:border-white/[0.08] flex flex-col shrink-0 transition-colors duration-200">
+    <div className="w-full md:w-80 lg:w-96 h-full bg-[#F5F6F9]/96 dark:bg-[#0E0916]/96 md:bg-white/60 md:dark:bg-[#0E0916]/65 md:backdrop-blur-xl border-r border-black/[0.06] dark:border-white/[0.08] flex flex-col shrink-0 md:transition-colors md:duration-200">
       {listsOpen && currentUserId && <ChatLists key={currentUserId} user={currentUserId} send={onBroadcast} open={onSelectConversation} close={()=>showLists(false)} chats={conversations.filter(c=>!c.isChannel && (c.isGroup || c.members.length===2)).map(c=>({id:c.id,title:getConversationDetails(c).title,group:c.isGroup}))}/>}
       {section ? <ActivityPanel user={currentUserId || ""} section={section}
         chats={conversations.map(c => ({ id: c.id, title: getConversationDetails(c).title, group: c.isGroup && !c.isChannel }))}
@@ -730,7 +730,7 @@ export function ConversationList({
       </div>
 
       {/* Conversation List Scroll Area (Standard Grid Whitespace + Lifted Unread Cards) */}
-      <div className="flex-1 overflow-y-auto overflow-x-hidden px-3 pt-1.5 pb-[calc(7.5rem+env(safe-area-inset-bottom))] md:pb-3 space-y-1.5">
+      <div className="flex-1 overflow-y-auto overflow-x-hidden overscroll-y-contain [contain:layout_style] px-3 pt-1.5 pb-[calc(7.5rem+env(safe-area-inset-bottom))] md:pb-3 space-y-1.5">
         {notifPerm !== "granted" && notifPerm !== "unsupported" && (
           <div className="rounded-2xl bg-[#F3E6FE]/90 dark:bg-[#2E0260]/45 border border-[#9102E0]/25 dark:border-[#BC25FA]/30 p-2.5 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0 flex-1">
@@ -860,7 +860,7 @@ export function ConversationList({
                   }
                   onSelectConversation(conv.id);
                 }}
-                className={`p-3 rounded-2xl flex items-center gap-3.5 cursor-pointer transition-colors duration-150 relative select-none group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#9102E0] ${
+                className={`p-3 rounded-2xl flex items-center gap-3.5 cursor-pointer [contain:layout_style] md:transition-colors md:duration-150 relative select-none group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#9102E0] ${
                   isUnread
                     ? "bg-white dark:bg-[#171024] shadow-sm shadow-[#240251]/5 dark:shadow-black/40 ring-1 ring-[#9102E0]/20 dark:ring-[#BC25FA]/25"
                     : isSelected

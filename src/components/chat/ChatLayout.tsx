@@ -88,6 +88,8 @@ const AdminView = dynamic(() => import("./AdminView").then((m) => m.AdminView), 
   ),
 });
 
+let lastLocalCacheSig = "";
+
 export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
   const { data: session } = useSession();
   const currentUserAvatar = useChatStore((s) => s.currentUserAvatar);
@@ -582,7 +584,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
             ]).then(() => {
               void warmOfflineAppShell(true);
             });
-          }, 2500)
+          }, 4500)
         : null;
     const onControllerChange = () => void warmOfflineAppShell(true);
     const onSwMessage = (event: MessageEvent) => {
@@ -604,16 +606,42 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
   // Persist compact localStorage snapshot + full IndexedDB conversations & chat media
   useEffect(() => {
     if (!currentUser?.id || typeof window === "undefined" || conversations.length === 0) return;
-    const timer = setTimeout(() => {
-      void saveOfflineConversationsSnapshot(currentUser.id, conversations);
+    let idleHandle: number | null = null;
+    const winWithIdle = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+
+    const persistSnapshots = () => {
+      const topIds = conversations.slice(0, 6).map((c) => c.id);
+      const cacheSig = [
+        currentUser.id,
+        conversations
+          .slice(0, 25)
+          .map(
+            (c) =>
+              `${c.id}:${c.unreadCount || 0}:${c.updatedAt || ""}:${c.messages[0]?.id || ""}:${c.messages[0]?.status || ""}`
+          )
+          .join("|"),
+        topIds
+          .map((id) => {
+            const list = messages[id];
+            if (!list?.length) return "";
+            const tail = list[list.length - 1];
+            return `${id}:${list.length}:${tail?.id || ""}:${tail?.status || ""}:${tail?.updatedAt || ""}`;
+          })
+          .join(";"),
+      ].join("#");
 
       const messageCursorsMap = useChatStore.getState().messageCursors;
+      let anyMsgUpdated = false;
       Object.entries(messages).forEach(([convId, list]) => {
         if (!Array.isArray(list) || list.length === 0) return;
         const tail = list[list.length - 1];
         const sig = `${list.length}:${tail?.id || ""}:${tail?.status || ""}:${tail?.updatedAt || ""}:${tail?.deletedAt || ""}`;
         if (lastSavedMsgSigRef.current[convId] !== sig) {
           lastSavedMsgSigRef.current[convId] = sig;
+          anyMsgUpdated = true;
           void saveOfflineMessagesBatch(
             currentUser.id,
             convId,
@@ -623,8 +651,14 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
         }
       });
 
+      if (lastLocalCacheSig === cacheSig && !anyMsgUpdated) {
+        return;
+      }
+      lastLocalCacheSig = cacheSig;
+
+      void saveOfflineConversationsSnapshot(currentUser.id, conversations);
+
       try {
-        const topIds = conversations.slice(0, 6).map((c) => c.id);
         const cachedMessages: Record<string, MessageItem[]> = {};
         topIds.forEach((id) => {
           if (messages[id]?.length) {
@@ -636,8 +670,22 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
           JSON.stringify({ conversations: conversations.slice(0, 25), messages: cachedMessages })
         );
       } catch {}
+    };
+
+    const timer = setTimeout(() => {
+      if (typeof winWithIdle.requestIdleCallback === "function") {
+        idleHandle = winWithIdle.requestIdleCallback(persistSnapshots, { timeout: 1500 });
+      } else {
+        persistSnapshots();
+      }
     }, 1200);
-    return () => clearTimeout(timer);
+
+    return () => {
+      clearTimeout(timer);
+      if (idleHandle !== null && typeof winWithIdle.cancelIdleCallback === "function") {
+        winWithIdle.cancelIdleCallback(idleHandle);
+      }
+    };
   }, [currentUser?.id, conversations, messages]);
 
   const flushPendingDeliveredAcks = useCallback(() => {
@@ -1975,7 +2023,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
                     );
                     return Boolean(otherMember && blockedUserIds.has(otherMember.userId));
                   })() ? (
-                  <div className="px-4 py-3 border-t border-[#E3E5EB] dark:border-white/[0.08] bg-[#F5F6F9]/90 dark:bg-[#0E0916]/95 backdrop-blur-md flex items-center justify-between gap-3">
+                  <div className="px-4 py-3 border-t border-[#E3E5EB] dark:border-white/[0.08] bg-[#F5F6F9]/95 dark:bg-[#0E0916]/95 md:backdrop-blur-md flex items-center justify-between gap-3">
                     <p className="text-xs text-slate-600 dark:text-slate-300">
                       You blocked this contact. Unblock them to send messages or calls.
                     </p>

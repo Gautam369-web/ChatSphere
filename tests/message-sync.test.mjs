@@ -493,7 +493,9 @@ test("resolveAdaptiveGlassProfile adapts glass tier cleanly for RAM, battery, mo
   });
   assert.equal(mobileProfile.tier, "frosted");
   assert.equal(mobileProfile.enableWebGL, false);
-  assert.equal(mobileProfile.enableWebGLControls, true);
+  assert.equal(mobileProfile.enableWebGLControls, false);
+  assert.equal(mobileProfile.blurPx, 8);
+  assert.equal(canUseInteractiveWebGLLens(mobileProfile), false);
 
   // Low-RAM phone (<= 3GB) drops to zero-blur light tier with WebGL controls disabled
   assert.deepEqual(
