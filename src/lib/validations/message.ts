@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 export const MAX_TEXT_MESSAGE_LENGTH = 25000;
+export const MAX_MEDIA_URL_LENGTH = 4_300_000;
 
 export const sendMessageSchema = z.object({
   id: z
@@ -14,6 +15,7 @@ export const sendMessageSchema = z.object({
   replyToId: z.string().optional().nullable(),
   mediaUrl: z
     .string()
+    .max(MAX_MEDIA_URL_LENGTH, "Attachment exceeds the 3 MB free-plan limit")
     .refine(
       (val) =>
         val === "" ||

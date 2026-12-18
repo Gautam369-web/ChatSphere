@@ -857,7 +857,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
                   }
                   try {
                     const mRes = await fetchWithTimeout(
-                      `/api/conversations/${conv.id}/messages?limit=35`,
+                      `/api/conversations/${conv.id}/messages?limit=20`,
                       {},
                       net.requestTimeoutMs
                     );
@@ -965,7 +965,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
       const net = resolveNetworkProfile();
       try {
         const res = await fetchWithTimeout(
-          `/api/conversations/${convId}/messages?limit=40`,
+          `/api/conversations/${convId}/messages?limit=25`,
           {},
           net.requestTimeoutMs
         );
@@ -1126,7 +1126,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
       }
       const net = resolveNetworkProfile();
       fetchWithTimeout(
-        `/api/conversations/${activeConversationId}/messages?limit=40`,
+        `/api/conversations/${activeConversationId}/messages?limit=25`,
         {},
         net.requestTimeoutMs
       )

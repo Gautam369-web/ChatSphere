@@ -9,9 +9,9 @@ const STORE_SNAPSHOTS = "snapshots";
 const STORE_MESSAGES = "messages";
 const STORE_OUTBOX = "outbox";
 
-// Keep inline media up to 6 MB per message inside IndexedDB for offline photos/voice/docs
-const IDB_MAX_MESSAGES_PER_CHAT = 120;
-const IDB_MAX_MEDIA_CHARS = 6 * 1024 * 1024;
+// Keep inline media up to ~3 MB raw (4.3 MB base64) inside IndexedDB to stay lean on mobile storage
+const IDB_MAX_MESSAGES_PER_CHAT = 100;
+const IDB_MAX_MEDIA_CHARS = 4_300_000;
 const IDB_MAX_CONVERSATIONS = 100;
 
 let dbPromise: Promise<IDBDatabase | null> | null = null;

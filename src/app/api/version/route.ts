@@ -6,7 +6,7 @@ import { parseAndroidApkReleaseTag } from "@/lib/utils";
 export const dynamic = "force-dynamic";
 
 const DEFAULT_APK_REPO = "Gautam369-web/ChatSphere";
-const ANDROID_RELEASE_CACHE_TTL_MS = 60 * 1000;
+const ANDROID_RELEASE_CACHE_TTL_MS = 10 * 60 * 1000;
 
 interface AndroidReleasePayload {
   versionCode: number;

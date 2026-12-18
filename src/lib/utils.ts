@@ -1043,7 +1043,7 @@ export function resolveNetworkProfile(connection?: NetworkInfoLike | null): Netw
   return {
     isConstrained: false,
     isSlow: false,
-    prefetchLimit: 12,
+    prefetchLimit: 6,
     pollBaseMs: 3500,
     requestTimeoutMs: 15000,
     uploadStallTimeoutMs: 25000,

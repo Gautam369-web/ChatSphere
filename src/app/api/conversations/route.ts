@@ -48,33 +48,50 @@ export async function GET() {
             },
           },
         },
-        messages: {
-          where: {
-            NOT: {
-              deletedFor: { has: userId },
-            },
-          },
-          take: 1,
-          orderBy: { createdAt: "desc" },
-          include: {
-            sender: {
-              select: {
-                id: true,
-                name: true,
-                username: true,
-                image: true,
-                role: true,
+          messages: {
+            where: {
+              NOT: {
+                deletedFor: { has: userId },
               },
             },
-            reactions: true,
-            statuses: {
-              select: {
-                userId: true,
-                status: true,
+            take: 1,
+            orderBy: { createdAt: "desc" },
+            select: {
+              id: true,
+              conversationId: true,
+              senderId: true,
+              type: true,
+              content: true,
+              fileName: true,
+              fileSize: true,
+              voiceDuration: true,
+              voiceWaveform: true,
+              isPinned: true,
+              isStarred: true,
+              isForwarded: true,
+              deletedAt: true,
+              editedAt: true,
+              createdAt: true,
+              updatedAt: true,
+              replyToId: true,
+              sender: {
+                select: {
+                  id: true,
+                  name: true,
+                  username: true,
+                  image: true,
+                  role: true,
+                },
+              },
+              reactions: true,
+              statuses: {
+                select: {
+                  userId: true,
+                  status: true,
+                },
               },
             },
           },
-        },
         pinnedMessages: {
           include: {
             message: {
@@ -276,7 +293,23 @@ export async function POST(req: Request) {
           messages: {
             take: 1,
             orderBy: { createdAt: "desc" },
-            include: {
+            select: {
+              id: true,
+              conversationId: true,
+              senderId: true,
+              type: true,
+              content: true,
+              fileName: true,
+              fileSize: true,
+              voiceDuration: true,
+              isPinned: true,
+              isStarred: true,
+              isForwarded: true,
+              deletedAt: true,
+              editedAt: true,
+              createdAt: true,
+              updatedAt: true,
+              replyToId: true,
               sender: {
                 select: { id: true, name: true, username: true, email: true, image: true, role: true, isOnline: true, lastSeen: true },
               },

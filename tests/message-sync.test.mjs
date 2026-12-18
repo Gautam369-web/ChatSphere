@@ -36,7 +36,7 @@ import {
   computeRetryDelayMs,
   fetchWithTimeout,
 } from "../src/lib/utils.ts";
-import { buildZipBlob, getSendingProgressLabel } from "../src/lib/fileSharing.ts";
+import { buildZipBlob, getSendingProgressLabel, MAX_ATTACHMENT_BYTES } from "../src/lib/fileSharing.ts";
 import {
   saveOfflinePinVerifier,
   verifyOfflinePin,
@@ -834,12 +834,17 @@ test("resolveNetworkProfile adapts prefetch, polling, and timeouts for Save-Data
   const fast = resolveNetworkProfile({ effectiveType: "4g", downlink: 10 });
   assert.equal(fast.isConstrained, false);
   assert.equal(fast.isSlow, false);
-  assert.equal(fast.prefetchLimit, 12);
+  assert.equal(fast.prefetchLimit, 6);
   assert.equal(fast.pollBaseMs, 3500);
   assert.equal(fast.requestTimeoutMs, 15000);
 
   const unknown = resolveNetworkProfile(null);
-  assert.equal(unknown.prefetchLimit, 12);
+  assert.equal(unknown.prefetchLimit, 6);
+});
+
+test("free-tier attachment cap stays below Vercel Hobby 4.5 MB body limit after base64 expansion", () => {
+  const estimatedBase64Bytes = Math.ceil((MAX_ATTACHMENT_BYTES * 4) / 3);
+  assert.ok(estimatedBase64Bytes < 4.5 * 1024 * 1024);
 });
 
 test("computeRetryDelayMs applies capped exponential backoff safely", () => {

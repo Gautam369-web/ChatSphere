@@ -1,4 +1,4 @@
-export const MAX_ATTACHMENT_BYTES = 15 * 1024 * 1024; // 15 MB per file or zipped folder
+export const MAX_ATTACHMENT_BYTES = 3 * 1024 * 1024; // 3 MB raw (~4.0 MB base64 JSON, fits Vercel Hobby 4.5 MB limit)
 
 export interface PreparedAttachment {
   id: string;
@@ -123,7 +123,7 @@ async function maybeCompressImage(file: File): Promise<Blob> {
     !mime.startsWith("image/") ||
     mime === "image/gif" ||
     mime === "image/svg+xml" ||
-    file.size <= 1.8 * 1024 * 1024 ||
+    file.size <= 600 * 1024 ||
     typeof document === "undefined"
   ) {
     return file;
@@ -134,7 +134,7 @@ async function maybeCompressImage(file: File): Promise<Blob> {
     const img = new Image();
     img.onload = () => {
       try {
-        const maxSide = 1920;
+        const maxSide = 1440;
         let { width, height } = img;
         if (width > maxSide || height > maxSide) {
           const ratio = Math.min(maxSide / width, maxSide / height);
@@ -164,7 +164,7 @@ async function maybeCompressImage(file: File): Promise<Blob> {
             }
           },
           targetMime,
-          0.84
+          0.78
         );
       } catch {
         URL.revokeObjectURL(objectUrl);
@@ -319,7 +319,7 @@ export async function prepareSingleFileAttachment(
 
   if (processedBlob.size > MAX_ATTACHMENT_BYTES) {
     return {
-      error: `"${file.name}" (${formatFileSize(processedBlob.size)}) exceeds the 15 MB sharing limit.`,
+      error: `"${file.name}" (${formatFileSize(processedBlob.size)}) exceeds the 3 MB free-plan sharing limit.`,
     };
   }
 
@@ -354,7 +354,7 @@ export async function packageFolderEntries(
   const totalRaw = entries.reduce((sum, item) => sum + item.file.size, 0);
   if (totalRaw > MAX_ATTACHMENT_BYTES) {
     return {
-      error: `Folder "${folderName}" (${formatFileSize(totalRaw)}) exceeds the 15 MB sharing limit.`,
+      error: `Folder "${folderName}" (${formatFileSize(totalRaw)}) exceeds the 3 MB free-plan sharing limit.`,
     };
   }
 
@@ -376,7 +376,7 @@ export async function packageFolderEntries(
   });
   if (zipBlob.size > MAX_ATTACHMENT_BYTES) {
     return {
-      error: `Zipped folder "${folderName}.zip" (${formatFileSize(zipBlob.size)}) exceeds the 15 MB limit.`,
+      error: `Zipped folder "${folderName}.zip" (${formatFileSize(zipBlob.size)}) exceeds the 3 MB free-plan limit.`,
     };
   }
 
@@ -494,7 +494,7 @@ async function collectDirectoryFiles(
       const file = await readFileFromEntry(entry as FileSystemFileEntry);
       runningTotal.bytes += file.size;
       if (runningTotal.bytes > MAX_ATTACHMENT_BYTES) {
-        throw new Error(`Folder exceeds the 15 MB limit.`);
+        throw new Error(`Folder exceeds the 3 MB free-plan limit.`);
       }
       results.push({ path: nextPath, file });
     } else if (entry.isDirectory) {

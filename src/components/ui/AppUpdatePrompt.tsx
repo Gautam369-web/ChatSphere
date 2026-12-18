@@ -16,7 +16,7 @@ const UPDATE_WAVE_VIOLET = ["#2E0260", "#6002A1", "#9102E0", "#BC25FA"] as const
 const DISMISSED_VERSION_KEY = "chatsphere_dismissed_update_id";
 const DISMISSED_APK_KEY = "chatsphere_dismissed_apk_code";
 const VERSION_CHECK_INTERVAL_MS = 30 * 60 * 1000;
-const MIN_RECHECK_GAP_MS = 2 * 60 * 1000;
+const MIN_RECHECK_GAP_MS = 10 * 60 * 1000;
 
 const CLIENT_BUILD_ID = process.env.NEXT_PUBLIC_APP_BUILD_ID || "";
 const CLIENT_VERSION = process.env.NEXT_PUBLIC_APP_VERSION || "1.0.11";

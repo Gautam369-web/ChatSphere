@@ -58,7 +58,8 @@ export function TimedShares({
     queryKey: ["drops", chat],
     retry: false,
     gcTime: 0,
-    refetchInterval: 5000,
+    refetchInterval: 15000,
+    refetchIntervalInBackground: false,
     queryFn: async () => {
       const response = await fetch(url, { cache: "no-store" });
       if (!response.ok) throw new Error("Unavailable");
@@ -110,7 +111,7 @@ export function TimedShares({
       );
     };
     update();
-    const refresh = setInterval(update, 10000);
+    const refresh = setInterval(update, 20000);
     const end = setTimeout(() => setSharing(false), 900000);
     return () => {
       active = false;

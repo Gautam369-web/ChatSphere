@@ -240,7 +240,7 @@ io = new Server(httpServer, {
     methods: ["GET", "POST"],
   },
   pingTimeout: 60000,
-  maxHttpBufferSize: 25 * 1024 * 1024, // 25 MB for pictures, documents, videos, and zipped folders
+  maxHttpBufferSize: 6 * 1024 * 1024, // 6 MB cap protects Render Free 512 MB RAM while fitting 3 MB raw base64 uploads
   perMessageDeflate: {
     threshold: 1024, // Compress large text/payloads >1KB to save Render egress & speed delivery
   },
@@ -1079,7 +1079,7 @@ httpServer.listen(port, () => {
     setInterval(async () => {
       try {
         const pingUrl = externalUrl.replace(/\/$/, "");
-        const res = await fetch(pingUrl);
+        const res = await fetch(pingUrl, { signal: AbortSignal.timeout(10000) });
         console.log(`[KeepAlive] Sent self-ping to ${pingUrl} - Status: ${res.status}`);
       } catch (err) {
         console.warn(`[KeepAlive] Ping attempt to ${externalUrl} notice:`, err.message);
