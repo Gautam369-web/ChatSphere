@@ -930,3 +930,43 @@ export function shouldPrefetchConversationMessages(params: {
   if (!params.latestServerMessageId) return false;
   return !cached.some((m) => m.id === params.latestServerMessageId);
 }
+
+/** Updates a conversation list entry's preview message & timestamp from synced chronological messages. */
+export function syncConversationPreviewFromMessages<
+  TMsg extends { id: string; createdAt: Date | string; status?: string | null },
+  TConv extends { id: string; updatedAt: Date | string; messages: TMsg[] }
+>(conversations: TConv[], conversationId: string, syncedMessages: TMsg[]): TConv[] | null {
+  if (!syncedMessages || syncedMessages.length === 0) return null;
+  const newest = syncedMessages[syncedMessages.length - 1];
+  let changed = false;
+
+  const updated = conversations.map((conv) => {
+    if (conv.id !== conversationId) return conv;
+    const prevLast = conv.messages[0];
+    const newestTime = new Date(newest.createdAt).getTime();
+    const prevTime = prevLast ? new Date(prevLast.createdAt).getTime() : 0;
+
+    if (prevLast && prevLast.id === newest.id) {
+      const mergedStatus = mergeMonotonicStatus(prevLast.status, newest.status);
+      if (mergedStatus === prevLast.status) return conv;
+      changed = true;
+      return {
+        ...conv,
+        messages: [{ ...prevLast, ...newest, status: mergedStatus }, ...conv.messages.slice(1)],
+      };
+    }
+
+    if (!prevLast || newestTime >= prevTime) {
+      changed = true;
+      return {
+        ...conv,
+        updatedAt: newest.createdAt,
+        messages: [newest],
+      };
+    }
+
+    return conv;
+  });
+
+  return changed ? updated : null;
+}

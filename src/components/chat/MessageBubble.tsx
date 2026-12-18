@@ -6,6 +6,7 @@ import { MessageItem, UserSummary } from "@/types";
 import { MediaLightbox } from "./MediaLightbox";
 import { AttachmentBadgeCard } from "./AttachmentBadgeCard";
 import { UploadProgressBar } from "./UploadProgressBar";
+import { MessageStatusTick } from "./MessageStatusTick";
 import { getSendingProgressLabel } from "@/lib/fileSharing";
 import { capStatusForReadReceiptPrivacy } from "@/lib/privacy";
 import { useChatStore } from "@/store/useChatStore";
@@ -19,8 +20,6 @@ import {
 import { AvatarImage } from "@/components/ui/AvatarImage";
 import {
   Check,
-  CheckCheck,
-  Clock,
   Reply,
   Smile,
   MoreHorizontal,
@@ -689,16 +688,12 @@ export const MessageBubble = React.memo(function MessageBubble({
                     {message.isPinned && <Pin className="w-2 h-2 fill-[#9102E0] text-[#9102E0] dark:fill-[#BC25FA] dark:text-[#BC25FA]" />}
                     <span>{formatTime(message.createdAt)}</span>
                     {isMine && (
-                      <span className="ml-0.5">
-                        {message.isOptimistic ? (
-                          <Clock className="w-2.5 h-2.5 text-[#7C02C0] dark:text-[#C0C2D0] animate-spin" />
-                        ) : effectiveStatus === "SEEN" ? (
-                          <CheckCheck className="w-3.5 h-3.5 text-[#9102E0] dark:text-[#BC25FA]" />
-                        ) : effectiveStatus === "DELIVERED" ? (
-                          <CheckCheck className="w-3.5 h-3.5 text-[#6002A1]/70 dark:text-[#C0C2D0]" />
-                        ) : (
-                          <Check className="w-3.5 h-3.5 text-[#6002A1]/70 dark:text-[#C0C2D0]" />
-                        )}
+                      <span className="ml-0.5 inline-flex items-center">
+                        <MessageStatusTick
+                          status={effectiveStatus}
+                          isOptimistic={message.isOptimistic}
+                          clockSize="xs"
+                        />
                       </span>
                     )}
                   </span>
@@ -745,16 +740,12 @@ export const MessageBubble = React.memo(function MessageBubble({
 
               {/* Status indicator for my messages */}
               {isMine && (
-                <span className="ml-0.5">
-                  {message.isOptimistic ? (
-                    <Clock className="w-3 h-3 text-[#7C02C0] dark:text-[#C0C2D0] animate-spin" />
-                  ) : effectiveStatus === "SEEN" ? (
-                    <CheckCheck className="w-3.5 h-3.5 text-[#9102E0] dark:text-[#BC25FA]" />
-                  ) : effectiveStatus === "DELIVERED" ? (
-                    <CheckCheck className="w-3.5 h-3.5 text-[#6002A1]/70 dark:text-[#C0C2D0]" />
-                  ) : (
-                    <Check className="w-3.5 h-3.5 text-[#6002A1]/70 dark:text-[#C0C2D0]" />
-                  )}
+                <span className="ml-0.5 inline-flex items-center">
+                  <MessageStatusTick
+                    status={effectiveStatus}
+                    isOptimistic={message.isOptimistic}
+                    clockSize="sm"
+                  />
                 </span>
               )}
             </div>

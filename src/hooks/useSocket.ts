@@ -23,6 +23,29 @@ let socketUserId: string | null = null;
 let boundSocketInstance: Socket | null = null;
 let convListFetchInFlight: Promise<void> | null = null;
 let lastSocketError: string | null = null;
+const socketStateListeners = new Set<() => void>();
+
+function notifySocketStateListeners() {
+  socketStateListeners.forEach((listener) => listener());
+}
+
+function refreshConversationsIfMissing(conversationId: string) {
+  const state = useChatStore.getState();
+  if (state.conversations.some((c) => c.id === conversationId) || convListFetchInFlight) {
+    return;
+  }
+  convListFetchInFlight = fetch("/api/conversations")
+    .then((r) => (r.ok ? r.json() : null))
+    .then((d) => {
+      if (d?.conversations) {
+        useChatStore.getState().setConversations(d.conversations);
+      }
+    })
+    .catch(() => {})
+    .finally(() => {
+      convListFetchInFlight = null;
+    });
+}
 
 export function getSocket(): Socket | null {
   return socketInstance;
@@ -41,6 +64,7 @@ export function resetSocket() {
   boundSocketInstance = null;
   socketUserId = null;
   lastSocketError = null;
+  notifySocketStateListeners();
 }
 
 export interface SocketFallbackUser {
@@ -64,7 +88,20 @@ export function useSocket(fallbackUser?: SocketFallbackUser | null) {
   const activeUserImage = session?.user?.image || fallbackUser?.image || null;
 
   const [socket, setSocket] = useState<Socket | null>(socketInstance);
+  const [isConnected, setIsConnected] = useState<boolean>(Boolean(socketInstance?.connected));
   const socketRef = useRef<Socket | null>(socketInstance);
+
+  useEffect(() => {
+    const syncState = () => {
+      setSocket(socketInstance);
+      setIsConnected(Boolean(socketInstance?.connected));
+    };
+    socketStateListeners.add(syncState);
+    syncState();
+    return () => {
+      socketStateListeners.delete(syncState);
+    };
+  }, []);
 
   const addMessage = useChatStore((s) => s.addMessage);
   const updateMessage = useChatStore((s) => s.updateMessage);
@@ -106,6 +143,7 @@ export function useSocket(fallbackUser?: SocketFallbackUser | null) {
 
     socketRef.current = socket;
     setSocket(socket);
+    setIsConnected(Boolean(socket.connected));
 
     // Ensure singleton listeners are registered ONLY ONCE per socket instance
     // (multiple components like ChatLayout, ChatHeader, and CallModal call useSocket()).
@@ -117,7 +155,7 @@ export function useSocket(fallbackUser?: SocketFallbackUser | null) {
     socket.on("connect", () => {
       console.log("[Client Socket] Connected to server, ID:", socket.id);
       lastSocketError = null;
-      setSocket(socket);
+      notifySocketStateListeners();
       // Re-join currently active conversation after reconnect (e.g. mobile network switch)
       const activeConvId = useChatStore.getState().activeConversationId;
       if (activeConvId) {
@@ -128,12 +166,14 @@ export function useSocket(fallbackUser?: SocketFallbackUser | null) {
     socket.on("connect_error", (err: Error) => {
       lastSocketError = err?.message || "Connection failed";
       console.warn("[Client Socket] Connect error:", lastSocketError);
+      notifySocketStateListeners();
     });
 
     socket.on("disconnect", (reason: string) => {
       if (reason && reason !== "io client disconnect") {
         lastSocketError = reason;
       }
+      notifySocketStateListeners();
     });
 
     socket.on("online_users_list", (users: string[]) => {
@@ -268,6 +308,7 @@ export function useSocket(fallbackUser?: SocketFallbackUser | null) {
         sounds.playReceived();
       }
       addMessage(message.conversationId, message, activeUserId);
+      refreshConversationsIfMissing(message.conversationId);
       const senderHandle = message.sender?.username || message.sender?.name;
       if (senderHandle) {
         typingAutoExpire.cancel(`${message.conversationId}::${senderHandle}`);
@@ -341,20 +382,7 @@ export function useSocket(fallbackUser?: SocketFallbackUser | null) {
 
       // Persist message and update conversation preview immediately even when viewing another chat or list
       addMessage(message.conversationId, message, activeUserId);
-
-      if (!state.conversations.some((c) => c.id === message.conversationId) && !convListFetchInFlight) {
-        convListFetchInFlight = fetch("/api/conversations")
-          .then((r) => (r.ok ? r.json() : null))
-          .then((d) => {
-            if (d?.conversations) {
-              useChatStore.getState().setConversations(d.conversations);
-            }
-          })
-          .catch(() => {})
-          .finally(() => {
-            convListFetchInFlight = null;
-          });
-      }
+      refreshConversationsIfMissing(message.conversationId);
 
       if (
         state.activeConversationId !== message.conversationId ||
@@ -383,6 +411,24 @@ export function useSocket(fallbackUser?: SocketFallbackUser | null) {
         if (!alreadyInStore && notificationsAllowed) {
           void maybeShowSocketDeviceNotification(message);
         }
+      } else {
+        const conv = state.conversations.find((c) => c.id === message.conversationId);
+        if (
+          shouldEmitReadReceipt({
+            isGroup: Boolean(conv?.isGroup),
+            myReadReceiptsEnabled: state.privacySettings.privacyReadReceipts,
+          })
+        ) {
+          const memberIds = conv?.members.map((m) => m.userId);
+          socket.emit("mark_messages_read", {
+            conversationId: message.conversationId,
+            readerId: activeUserId,
+            memberIds,
+            messageIds: [message.id],
+            upToMessageId: message.id,
+          });
+        }
+        markConversationReadOnServer(message.conversationId, 500);
       }
     });
 
@@ -568,6 +614,14 @@ export function useSocket(fallbackUser?: SocketFallbackUser | null) {
     const handleSwMessage = (event: MessageEvent) => {
       if (event.data?.type === "open_conversation" && event.data.conversationId) {
         useChatStore.getState().setActiveConversationId(event.data.conversationId);
+        return;
+      }
+      if (event.data?.type === "push_message_sync" && typeof window !== "undefined") {
+        window.dispatchEvent(
+          new CustomEvent("chatsphere:push_message_sync", {
+            detail: { conversationId: event.data.conversationId || null },
+          })
+        );
       }
     };
     navigator.serviceWorker.addEventListener("message", handleSwMessage);
@@ -771,6 +825,7 @@ export function useSocket(fallbackUser?: SocketFallbackUser | null) {
   return useMemo(
     () => ({
       socket: socket || socketInstance || socketRef.current,
+      isConnected,
       joinConversation,
       leaveConversation,
       startTyping,
@@ -793,6 +848,8 @@ export function useSocket(fallbackUser?: SocketFallbackUser | null) {
       sendCallMediaRelay,
     }),
     [
+      socket,
+      isConnected,
       joinConversation,
       leaveConversation,
       startTyping,

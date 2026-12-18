@@ -1,7 +1,12 @@
 import { DeliveryStatus } from "@prisma/client";
 import { create } from "zustand";
 import { ConversationItem, ConversationMemberItem, MessageItem } from "@/types";
-import { mergeChronologicalMessages, mergeMonotonicStatus, sortConversationsForSidebar } from "@/lib/utils";
+import {
+  mergeChronologicalMessages,
+  mergeMonotonicStatus,
+  sortConversationsForSidebar,
+  syncConversationPreviewFromMessages,
+} from "@/lib/utils";
 import {
   capStatusForReadReceiptPrivacy,
   DEFAULT_PRIVACY_PREFERENCES,
@@ -197,11 +202,20 @@ export const useChatStore = create<ChatStore>((set, get) => ({
       const merged = mergeChronologicalMessages(existing, incoming, {
         mode: prepend ? "prepend" : "sync",
       });
+      const updatedConvs = !prepend
+        ? syncConversationPreviewFromMessages(state.conversations, conversationId, merged)
+        : null;
       return {
         messages: {
           ...state.messages,
           [conversationId]: merged,
         },
+        ...(updatedConvs && {
+          conversations: sortConversationsForSidebar(
+            updatedConvs,
+            state.currentUserId || undefined
+          ),
+        }),
         ...(nextCursor !== undefined && {
           messageCursors: {
             ...state.messageCursors,

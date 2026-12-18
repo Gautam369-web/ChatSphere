@@ -27,6 +27,7 @@ import { UploadProgressBar } from "./UploadProgressBar";
 import { DropzoneOverlay } from "./DropzoneOverlay";
 import { MediaLightbox } from "./MediaLightbox";
 import { TypingIndicatorBubble } from "./TypingIndicatorBubble";
+import { MessageStatusTick } from "./MessageStatusTick";
 import { InstallAppPrompt } from "@/components/ui/InstallAppPrompt";
 import {
   AdaptiveGlassButton,
@@ -70,8 +71,6 @@ import {
   Power,
   Play,
   Pause,
-  CheckCheck,
-  Clock,
   Sparkles,
   LogIn,
   AlertCircle,
@@ -107,16 +106,7 @@ interface InstantMessage {
 }
 
 function InstantStatusTick({ status }: { status?: "SENDING" | "SENT" | "DELIVERED" | "SEEN" }) {
-  if (status === "SENDING") {
-    return <Clock className="w-3 h-3 text-[#6002A1]/70 dark:text-[#D0D2DC] animate-spin" />;
-  }
-  if (status === "SEEN") {
-    return <CheckCheck className="w-3.5 h-3.5 text-[#9102E0] dark:text-[#BC25FA]" />;
-  }
-  if (status === "DELIVERED") {
-    return <CheckCheck className="w-3.5 h-3.5 text-[#6002A1]/70 dark:text-[#D0D2DC]" />;
-  }
-  return <Check className="w-3.5 h-3.5 text-[#6002A1]/70 dark:text-[#D0D2DC]" />;
+  return <MessageStatusTick status={status} isOptimistic={status === "SENDING"} clockSize="sm" />;
 }
 
 interface InstantChatClientProps {

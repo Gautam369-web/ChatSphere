@@ -390,6 +390,16 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     withTagLock(tag, async () => {
       const clientList = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      // Wake any open ChatSphere tab immediately so messages/chat panel update even if Socket is offline
+      for (const client of clientList) {
+        try {
+          client.postMessage({
+            type: "push_message_sync",
+            conversationId: convId,
+            messageId: data.messageId || null,
+          });
+        } catch {}
+      }
       const isForegroundFocused = clientList.some(
         (client) => client.visibilityState === "visible" && client.focused
       );

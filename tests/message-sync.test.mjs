@@ -29,6 +29,7 @@ import {
   buildSlimSocketMessage,
   compactMessagesForCache,
   shouldPrefetchConversationMessages,
+  syncConversationPreviewFromMessages,
 } from "../src/lib/utils.ts";
 import { buildZipBlob, getSendingProgressLabel } from "../src/lib/fileSharing.ts";
 import {
@@ -360,6 +361,43 @@ test("formatAppVersionLabel appends short unique build tag so deploys are distin
   assert.equal(formatAppVersionLabel("v1.2.0", "dev"), "v1.2.0");
   assert.equal(formatAppVersionLabel("1.0.0", ""), "v1.0.0");
   assert.equal(formatAppVersionLabel(null, null), "v1.0.0");
+});
+
+test("syncConversationPreviewFromMessages updates chat panel preview and monotonic tick status", () => {
+  const initialConvs = [
+    {
+      id: "conv-1",
+      updatedAt: "2026-01-01T10:00:00.000Z",
+      messages: [
+        { id: "m1", createdAt: "2026-01-01T10:00:00.000Z", status: "SENT", content: "old" },
+      ],
+    },
+  ];
+
+  // Upgrade tick on existing preview message monotonically without replacing content
+  const tickUpgraded = syncConversationPreviewFromMessages(initialConvs, "conv-1", [
+    { id: "m1", createdAt: "2026-01-01T10:00:00.000Z", status: "SEEN", content: "old" },
+  ]);
+  assert.ok(tickUpgraded);
+  assert.equal(tickUpgraded[0].messages[0].status, "SEEN");
+
+  // Newer message updates sidebar preview immediately
+  const withNewer = syncConversationPreviewFromMessages(tickUpgraded, "conv-1", [
+    { id: "m1", createdAt: "2026-01-01T10:00:00.000Z", status: "SEEN", content: "old" },
+    { id: "m2", createdAt: "2026-01-01T10:01:00.000Z", status: "DELIVERED", content: "new reply" },
+  ]);
+  assert.ok(withNewer);
+  assert.equal(withNewer[0].messages[0].id, "m2");
+  assert.equal(withNewer[0].messages[0].status, "DELIVERED");
+  assert.equal(withNewer[0].updatedAt, "2026-01-01T10:01:00.000Z");
+
+  // Identical state returns null to avoid unnecessary sidebar re-renders
+  assert.equal(
+    syncConversationPreviewFromMessages(withNewer, "conv-1", [
+      { id: "m2", createdAt: "2026-01-01T10:01:00.000Z", status: "DELIVERED", content: "new reply" },
+    ]),
+    null
+  );
 });
 
 test("parseAndroidApkReleaseTag and shouldOfferAndroidApkUpdate validate tags and version upgrades", () => {

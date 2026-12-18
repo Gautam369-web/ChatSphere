@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback, useMemo } from "react";
 import dynamic from "next/dynamic";
 import { useSession } from "next-auth/react";
 import { useChatStore } from "@/store/useChatStore";
-import { useSocket } from "@/hooks/useSocket";
+import { useSocket, getSocket } from "@/hooks/useSocket";
 import { useMobileViewport } from "@/hooks/useMobileViewport";
 import { SidebarNav } from "./SidebarNav";
 import { PrivateChats, usePrivateChats } from "./PrivateChats";
@@ -138,6 +138,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
 
   const {
     socket,
+    isConnected: isSocketConnected,
     joinConversation,
     leaveConversation,
     startTyping,
@@ -639,41 +640,12 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
   }, [currentUser?.id, conversations, messages]);
 
   const flushPendingDeliveredAcks = useCallback(() => {
-    if (!socket?.connected || pendingDeliveredAcksRef.current.length === 0) return;
+    const liveSock = getSocket() || socket;
+    if (!liveSock?.connected || pendingDeliveredAcksRef.current.length === 0) return;
     const acks = pendingDeliveredAcksRef.current;
     pendingDeliveredAcksRef.current = [];
     emitDeliveredBatch(acks);
-  }, [socket, emitDeliveredBatch]);
-
-  useEffect(() => {
-    if (!socket) return;
-    flushPendingDeliveredAcks();
-    const handleReconnectSync = () => {
-      flushPendingDeliveredAcks();
-      if (!hadConnectedOnceRef.current) {
-        hadConnectedOnceRef.current = true;
-        return;
-      }
-      const activeId = useChatStore.getState().activeConversationId;
-      if (!activeId) return;
-      fetch(`/api/conversations/${activeId}/messages?limit=40`)
-        .then((res) => (res.ok ? res.json() : null))
-        .then((data) => {
-          if (data?.messages) {
-            lastMessageFetchRef.current[activeId] = Date.now();
-            syncMessages(activeId, data.messages, data.nextCursor ?? null);
-          }
-        })
-        .catch(() => {});
-    };
-    if (socket.connected) {
-      hadConnectedOnceRef.current = true;
-    }
-    socket.on("connect", handleReconnectSync);
-    return () => {
-      socket.off("connect", handleReconnectSync);
-    };
-  }, [socket, flushPendingDeliveredAcks, syncMessages]);
+  }, [socket, isSocketConnected, emitDeliveredBatch]);
 
   const loadConversations = useCallback(async () => {
     try {
@@ -702,7 +674,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
         const convs = data.conversations || [];
         setConversations(convs);
         if (Array.isArray(data.deliveredAcks) && data.deliveredAcks.length > 0) {
-          if (socket?.connected) {
+          if ((getSocket() || socket)?.connected) {
             emitDeliveredBatch(data.deliveredAcks);
           } else {
             pendingDeliveredAcksRef.current.push(...data.deliveredAcks);
@@ -828,6 +800,99 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
     },
     [currentUser?.id, markAsRead, markConversationAsRead]
   );
+
+  const syncConversationMessages = useCallback(
+    async (convId: string) => {
+      if (!convId) return;
+      try {
+        const res = await fetch(`/api/conversations/${convId}/messages?limit=40`);
+        if (res.ok) {
+          const data = await res.json();
+          if (data?.messages) {
+            lastMessageFetchRef.current[convId] = Date.now();
+            syncMessages(convId, data.messages, data.nextCursor ?? null);
+            syncReadStateIfNeeded(convId);
+          }
+        }
+      } catch {}
+    },
+    [syncMessages, syncReadStateIfNeeded]
+  );
+
+  useEffect(() => {
+    if (!socket) return;
+    if (isSocketConnected) {
+      flushPendingDeliveredAcks();
+    }
+    const handleReconnectSync = () => {
+      flushPendingDeliveredAcks();
+      if (!hadConnectedOnceRef.current) {
+        hadConnectedOnceRef.current = true;
+        return;
+      }
+      void loadConversations();
+      const activeId = useChatStore.getState().activeConversationId;
+      if (activeId) {
+        void syncConversationMessages(activeId);
+      }
+    };
+    if (socket.connected) {
+      hadConnectedOnceRef.current = true;
+    }
+    socket.on("connect", handleReconnectSync);
+    return () => {
+      socket.off("connect", handleReconnectSync);
+    };
+  }, [socket, isSocketConnected, flushPendingDeliveredAcks, loadConversations, syncConversationMessages]);
+
+  // Immediate push-triggered sync + lightweight fallback polling ONLY while Socket is disconnected
+  useEffect(() => {
+    if (!currentUser?.id || typeof window === "undefined") return;
+
+    const runFallbackSync = () => {
+      if (typeof navigator !== "undefined" && !navigator.onLine) return;
+      if (document.visibilityState !== "visible") return;
+      void loadConversations();
+      const activeId = useChatStore.getState().activeConversationId;
+      if (activeId) {
+        void syncConversationMessages(activeId);
+      }
+    };
+
+    const handlePushSync = (e: Event) => {
+      const convId = (e as CustomEvent<{ conversationId?: string | null }>).detail?.conversationId;
+      void loadConversations();
+      const activeId = useChatStore.getState().activeConversationId;
+      if (activeId && (!convId || convId === activeId)) {
+        void syncConversationMessages(activeId);
+      }
+    };
+
+    window.addEventListener("chatsphere:push_message_sync", handlePushSync);
+
+    if (isSocketConnected) {
+      return () => {
+        window.removeEventListener("chatsphere:push_message_sync", handlePushSync);
+      };
+    }
+
+    const handleWake = () => {
+      if (document.visibilityState === "visible") {
+        runFallbackSync();
+      }
+    };
+
+    window.addEventListener("focus", handleWake);
+    document.addEventListener("visibilitychange", handleWake);
+    const fallbackTimer = window.setInterval(runFallbackSync, 3000);
+
+    return () => {
+      window.removeEventListener("chatsphere:push_message_sync", handlePushSync);
+      window.removeEventListener("focus", handleWake);
+      document.removeEventListener("visibilitychange", handleWake);
+      window.clearInterval(fallbackTimer);
+    };
+  }, [currentUser?.id, isSocketConnected, loadConversations, syncConversationMessages]);
 
   // 2. Fetch messages strictly when active conversation ID changes (merges safely without dropping optimistic/socket msgs)
   useEffect(() => {
@@ -1182,7 +1247,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
       }
 
       // 2. Push to WebSocket room immediately when online + connected (<15ms!)
-      const socketConnectedNow = Boolean(socket?.connected);
+      const socketConnectedNow = Boolean((getSocket() || socket)?.connected);
       if (socketConnectedNow && (typeof navigator === "undefined" || navigator.onLine)) {
         emitSendMessage(instantMessage, memberIds);
       }
@@ -1233,7 +1298,7 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
       };
       void runPersist(0);
     },
-    [currentUser, addMessage, emitSendMessage, postMessagePayload, readOutbox, writeOutbox]
+    [currentUser, addMessage, emitSendMessage, isSocketConnected, postMessagePayload, readOutbox, socket, writeOutbox]
   );
 
   const handleSendMessage = useCallback(

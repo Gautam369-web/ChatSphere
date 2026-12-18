@@ -35,14 +35,13 @@ import {
 } from "@/components/ui/AdaptiveGlass";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
 import { AvatarImage, isGeneratedPlaceholderAvatar } from "@/components/ui/AvatarImage";
+import { MessageStatusTick } from "./MessageStatusTick";
 import {
   Search,
   Plus,
   EyeOff,
   Pin,
   PinOff,
-  CheckCheck,
-  Check,
   VolumeX,
   Users,
   Image as ImageIcon,
@@ -391,14 +390,8 @@ export function ConversationList({
     return (
       <div className="flex items-center gap-1.5 truncate text-slate-500 dark:text-slate-400">
         {isMine && (
-          <span className="text-slate-400 dark:text-slate-500 shrink-0">
-            {lastStatus === "SEEN" ? (
-              <CheckCheck className="w-3.5 h-3.5 text-[#9102E0] dark:text-[#BC25FA]" />
-            ) : lastStatus === "DELIVERED" ? (
-              <CheckCheck className="w-3.5 h-3.5 text-slate-400 dark:text-[#C0C2D0]" />
-            ) : (
-              <Check className="w-3.5 h-3.5 text-slate-400 dark:text-[#C0C2D0]/70" />
-            )}
+          <span className="shrink-0 inline-flex items-center">
+            <MessageStatusTick status={lastStatus} isOptimistic={lastMsg.isOptimistic} clockSize="xs" />
           </span>
         )}
 
