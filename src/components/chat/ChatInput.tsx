@@ -539,7 +539,7 @@ export function ChatInput({
           </div>
         </div>
       ) : (
-        <div className="flex items-end gap-1.5 sm:gap-2">
+        <div className="flex items-end gap-2">
           {/* Unified Attachment Picker Menu (Pictures, All Files/Docs, Folder ZIP) */}
           <AttachmentMenu
             onAttachmentsReady={handleAttachmentsResult}

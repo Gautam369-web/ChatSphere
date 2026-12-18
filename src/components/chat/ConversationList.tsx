@@ -548,7 +548,7 @@ export function ConversationList({
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5 pt-0.5 shrink-0">
+            <div className="flex items-center gap-2 pt-0.5 shrink-0">
               <AdaptiveGlassButton
                 size="sm"
                 material="clear"
@@ -641,7 +641,7 @@ export function ConversationList({
                 </button>
               </div>
 
-              <form onSubmit={handleConnectByCode} className="flex items-center gap-1.5">
+              <form onSubmit={handleConnectByCode} className="flex items-center gap-2">
                 <input
                   type="text"
                   value={connectInput}

@@ -38,6 +38,7 @@ import {
   verifyOfflinePin,
   clearOfflinePinVerifiers,
 } from "../src/lib/offlinePin.ts";
+import { COHESION, cohesionSoftness } from "../src/components/liquid-glass/engine.ts";
 
 test("sync preserves unsent optimistic and newer real-time messages while deduplicating matched DB rows", () => {
   const existing = [
@@ -789,4 +790,10 @@ test("shouldPrefetchConversationMessages skips synced chats and fetches missing 
     }),
     true
   );
+});
+
+test("COHESION is disabled globally so adjacent header and dock controls never metaball-merge or tear", () => {
+  assert.equal(COHESION.on, false);
+  assert.equal(cohesionSoftness(32), 0);
+  assert.equal(cohesionSoftness(48), 0);
 });

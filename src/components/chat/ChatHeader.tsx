@@ -25,6 +25,7 @@ import {
   AdaptiveGlassThemeMenuItem,
 } from "@/components/ui/AdaptiveGlass";
 import { AvatarImage } from "@/components/ui/AvatarImage";
+import { useAdaptiveGlass } from "@/lib/useDesktopGlass";
 import { ConversationItem } from "@/types";
 import {
   Phone,
@@ -78,6 +79,7 @@ export function ChatHeader({
     setReplyingTo,
   } = useChatStore();
   const { emitClearChat, emitDeleteConversation } = useSocket();
+  const { isMobileViewport } = useAdaptiveGlass();
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [shares, setShares] = useState<string | null>(null);
   const [showClearModal, setShowClearModal] = useState(false);
@@ -239,8 +241,8 @@ export function ChatHeader({
 
   return (
     <>
-    <header className="@container min-h-[calc(4rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] px-2.5 sm:px-4 border-b border-black/[0.06] dark:border-white/[0.08] bg-white/75 dark:bg-[#0E0916]/76 md:bg-white/65 md:dark:bg-[#0E0916]/65 backdrop-blur-md rounded-none flex items-center justify-between gap-1.5 z-30 shrink-0 sticky top-0 w-full md:transition-colors md:duration-200">
-      <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 flex-1 mr-1">
+    <header className="@container min-h-[calc(4rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] px-2.5 sm:px-4 border-b border-black/[0.06] dark:border-white/[0.08] bg-white/86 dark:bg-[#0E0916]/86 md:bg-white/78 md:dark:bg-[#0E0916]/78 backdrop-blur-md rounded-none flex items-center justify-between gap-2 z-30 shrink-0 sticky top-0 w-full md:transition-colors md:duration-200">
+      <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 mr-1">
         {/* Mobile Back Button */}
         {onBackMobile && (
           <AdaptiveGlassButtonGroup
@@ -250,7 +252,7 @@ export function ChatHeader({
             aria-label="Back navigation"
           >
             <AdaptiveGlassButtonGroupItem
-              reveal="Back"
+              reveal={isMobileViewport ? undefined : "Back"}
               onClick={onBackMobile}
               aria-label="Back to conversations"
               title="Back to conversations"
@@ -308,7 +310,7 @@ export function ChatHeader({
         {!conversation.isGroup && otherUser && (
           <AdaptiveGlassButtonGroup size="sm" material="tinted" aria-label="Call controls">
             <AdaptiveGlassButtonGroupItem
-              reveal="Voice"
+              reveal={isMobileViewport ? undefined : "Voice"}
               className="@min-[640px]:[--glass-open:1]"
               onClick={() => onInitiateCall("audio")}
               aria-label={`Voice call ${title}`}
@@ -317,7 +319,7 @@ export function ChatHeader({
               <Phone className="w-4 h-4" aria-hidden="true" />
             </AdaptiveGlassButtonGroupItem>
             <AdaptiveGlassButtonGroupItem
-              reveal="Video"
+              reveal={isMobileViewport ? undefined : "Video"}
               className="@min-[640px]:[--glass-open:1]"
               onClick={() => onInitiateCall("video")}
               aria-label={`Video call ${title}`}
@@ -330,7 +332,7 @@ export function ChatHeader({
 
         <AdaptiveGlassButtonGroup size="sm" material="clear" tint={0.14} aria-label="Refresh chat">
           <AdaptiveGlassButtonGroupItem
-            reveal="Sync"
+            reveal={isMobileViewport ? undefined : "Sync"}
             onClick={handleRefresh}
             disabled={isRefreshing}
             aria-label="Refresh messages and status"

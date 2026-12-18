@@ -392,7 +392,7 @@ export function AdaptiveGlassButtonGroup({
         role="toolbar"
         aria-orientation={orientation}
         aria-label={ariaLabel}
-        className={`inline-flex shrink-0 gap-1.5 sm:gap-2 ${
+        className={`inline-flex shrink-0 gap-2 sm:gap-2.5 ${
           vertical ? "flex-col items-stretch" : "items-center"
         } ${className}`}
       >

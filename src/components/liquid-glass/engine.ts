@@ -600,7 +600,8 @@ export const PULL = {
  * every frame: do not tune them casually.
  */
 export const COHESION = {
-  on: true,
+  // Keep separate buttons and nav/header controls independent across scrolling and stacked layers.
+  on: false,
   /**
    * How soft the bridge is: `reach ×` the shorter glass's height, between `reachMin` and
    * `reachMax` px. Two glasses begin to melt once the gap between them is under this (it eases in

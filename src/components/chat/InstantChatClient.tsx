@@ -13,6 +13,7 @@ import {
   pruneExpiredIncognitoMessages,
 } from "@/lib/incognito";
 import { useMobileViewport } from "@/hooks/useMobileViewport";
+import { useAdaptiveGlass } from "@/lib/useDesktopGlass";
 import {
   showDeviceNotification,
   registerNotificationServiceWorker,
@@ -137,6 +138,7 @@ function getPerTabIdentity(sessionUser?: { id?: string; name?: string | null; us
 
 export function InstantChatClient({ initialRoomId = "", autoCreate = false }: InstantChatClientProps) {
   const { data: session } = useSession();
+  const { isMobileViewport } = useAdaptiveGlass();
 
   const [guestId, setGuestId] = useState("");
   const [displayName, setDisplayName] = useState("");
@@ -879,7 +881,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
   if (!activeRoomId && isJoining) {
     return (
       <div className="fixed inset-0 w-full flex flex-col overflow-clip bg-[#F5F6F9] dark:bg-[#0E0916]">
-        <header className="px-3 sm:px-5 pt-[max(0.625rem,env(safe-area-inset-top))] pb-2.5 glass-panel border-b border-black/[0.06] dark:border-white/[0.07] flex items-center justify-between gap-2 shrink-0 sticky top-0 w-full">
+        <header className="px-3 sm:px-5 pt-[max(0.625rem,env(safe-area-inset-top))] pb-2.5 glass-panel rounded-none border-b border-black/[0.06] dark:border-white/[0.07] flex items-center justify-between gap-2 shrink-0 sticky top-0 w-full">
           <div className="flex items-center gap-3 min-w-0">
             <Skeleton className="w-10 h-10 rounded-full shrink-0" />
             <div className="space-y-1.5">
@@ -921,7 +923,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
               <ArrowLeft className="w-4 h-4 shrink-0" />
               <span>{session?.user ? "Back to Chats" : "Back to Login"}</span>
             </Link>
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex items-center gap-2 shrink-0">
               <AdaptiveGlassThemeButton size="sm" />
               <span
                 className={`macos-glass-pill text-[11px] font-semibold px-3 py-1 rounded-full flex items-center gap-1.5 tabular-nums ${
@@ -1144,7 +1146,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
         onClose={() => setLightboxMedia(null)}
       />
       {/* Sticky WhatsApp-Style Header */}
-      <header className="sticky top-0 w-full min-h-[calc(3.75rem+env(safe-area-inset-top))] sm:min-h-[calc(4rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] px-2.5 sm:px-4 glass-panel border-b border-black/[0.06] dark:border-white/[0.07] flex items-center justify-between gap-1.5 z-30 shrink-0">
+      <header className="sticky top-0 w-full min-h-[calc(3.75rem+env(safe-area-inset-top))] sm:min-h-[calc(4rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] px-2.5 sm:px-4 glass-panel rounded-none border-b border-black/[0.06] dark:border-white/[0.07] flex items-center justify-between gap-2 z-30 shrink-0">
         <div className="flex items-center gap-2 min-w-0 flex-1">
           <AdaptiveGlassButton
             size="sm"
@@ -1203,7 +1205,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
         <AdaptiveGlassButtonGroup aria-label="Room controls" className="shrink-0">
           <AdaptiveGlassButtonGroup size="sm" material="tinted" aria-label="Share room">
             <AdaptiveGlassButtonGroupItem
-              reveal={copiedId ? "Copied" : "Copy ID"}
+              reveal={isMobileViewport ? undefined : copiedId ? "Copied" : "Copy ID"}
               className="@min-[520px]:[--glass-open:1]"
               onClick={handleCopyId}
               aria-label="Copy Room ID"
@@ -1212,7 +1214,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
               {copiedId ? <Check className="w-4 h-4 text-[#9102E0] dark:text-[#BC25FA] shrink-0" aria-hidden="true" /> : <Copy className="w-4 h-4 shrink-0" aria-hidden="true" />}
             </AdaptiveGlassButtonGroupItem>
             <AdaptiveGlassButtonGroupItem
-              reveal={copiedLink ? "Copied" : "Share"}
+              reveal={isMobileViewport ? undefined : copiedLink ? "Copied" : "Share"}
               onClick={handleCopyLink}
               aria-label="Copy Share Link"
               title="Copy Share Link"
@@ -1223,7 +1225,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
 
           <AdaptiveGlassButtonGroup size="sm" material="clear" tint={0.14} aria-label="Online users">
             <AdaptiveGlassButtonGroupItem
-              reveal="Online"
+              reveal={isMobileViewport ? undefined : "Online"}
               onClick={() => setShowParticipants((v) => !v)}
               aria-label="Toggle online participants"
               title="Online participants"
@@ -1644,7 +1646,7 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
             </div>
           </div>
         ) : (
-          <form onSubmit={handleSendText} className="flex items-end gap-1.5 sm:gap-2">
+          <form onSubmit={handleSendText} className="flex items-end gap-2">
             <AttachmentMenu
               onAttachmentsReady={handleAttachmentsResult}
               onProcessingChange={setIsProcessingFiles}

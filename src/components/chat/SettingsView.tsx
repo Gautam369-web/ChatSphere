@@ -1216,7 +1216,7 @@ export function SettingsView({ fallbackUser, privateChats }: { fallbackUser?: Us
                 : "Show in-app alerts, OS banners, and background push alerts."}
             </p>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-3 shrink-0">
             {deviceNotifPerm === "granted" && (
               <AdaptiveGlassButton
                 type="button"
