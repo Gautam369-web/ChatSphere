@@ -6,7 +6,14 @@ import { io, Socket } from "socket.io-client";
 import { useChatStore } from "@/store/useChatStore";
 import { MessageItem } from "@/types";
 import { sounds } from "@/lib/sound";
-import { formatPushPreview, createKeyedDebouncer, isMutedUntilActive, buildSlimSocketMessage, createMessageId } from "@/lib/utils";
+import {
+  formatPushPreview,
+  createKeyedDebouncer,
+  isMutedUntilActive,
+  buildSlimSocketMessage,
+  createMessageId,
+  fetchWithTimeout,
+} from "@/lib/utils";
 import { shouldEmitReadReceipt } from "@/lib/privacy";
 import {
   showDeviceNotification,
@@ -29,12 +36,33 @@ function notifySocketStateListeners() {
   socketStateListeners.forEach((listener) => listener());
 }
 
+function fetchSocketTicket(attempt = 0): Promise<Record<string, unknown>> {
+  return fetchWithTimeout("/api/socket-ticket", { cache: "no-store" }, 12000)
+    .then((res) => {
+      if (res.ok) return res.json();
+      if ((res.status >= 500 || res.status === 429) && attempt === 0) {
+        return new Promise<Record<string, unknown>>((resolve) =>
+          setTimeout(() => resolve(fetchSocketTicket(1)), 800)
+        );
+      }
+      return {};
+    })
+    .catch(() => {
+      if (attempt === 0) {
+        return new Promise<Record<string, unknown>>((resolve) =>
+          setTimeout(() => resolve(fetchSocketTicket(1)), 800)
+        );
+      }
+      return {};
+    });
+}
+
 function refreshConversationsIfMissing(conversationId: string) {
   const state = useChatStore.getState();
   if (state.conversations.some((c) => c.id === conversationId) || convListFetchInFlight) {
     return;
   }
-  convListFetchInFlight = fetch("/api/conversations")
+  convListFetchInFlight = fetchWithTimeout("/api/conversations", {}, 15000)
     .then((r) => (r.ok ? r.json() : null))
     .then((d) => {
       if (d?.conversations) {
@@ -125,14 +153,13 @@ export function useSocket(fallbackUser?: SocketFallbackUser | null) {
       socketUserId = activeUserId;
       socketInstance = io(socketUrl, {
         auth: (done) => {
-          fetch("/api/socket-ticket", { cache: "no-store" })
-            .then(res => res.ok ? res.json() : {})
-            .then(done, () => done({}));
+          void fetchSocketTicket(0).then(done, () => done({}));
         },
         reconnectionAttempts: Infinity,
         reconnectionDelay: 1000,
-        reconnectionDelayMax: 5000,
-        timeout: 20000,
+        reconnectionDelayMax: 8000,
+        randomizationFactor: 0.4,
+        timeout: 30000,
         transports: ["websocket", "polling"],
         tryAllTransports: true,
       });
@@ -151,6 +178,19 @@ export function useSocket(fallbackUser?: SocketFallbackUser | null) {
       return;
     }
     boundSocketInstance = socket;
+
+    const kickReconnect = () => {
+      if (typeof navigator !== "undefined" && !navigator.onLine) return;
+      if (typeof document !== "undefined" && document.hidden) return;
+      if (socketInstance === socket && !socket.connected && !socket.active) {
+        socket.connect();
+      }
+    };
+    if (typeof window !== "undefined") {
+      window.addEventListener("online", kickReconnect);
+      window.addEventListener("focus", kickReconnect);
+      document.addEventListener("visibilitychange", kickReconnect);
+    }
 
     socket.on("connect", () => {
       console.log("[Client Socket] Connected to server, ID:", socket.id);
@@ -549,7 +589,7 @@ export function useSocket(fallbackUser?: SocketFallbackUser | null) {
         .getState()
         .conversations.some((c) => c.members.some((m) => m.userId === changedUserId));
       if (!sharesChat || convListFetchInFlight) return;
-      convListFetchInFlight = fetch("/api/conversations")
+      convListFetchInFlight = fetchWithTimeout("/api/conversations", {}, 15000)
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => {
           if (d?.conversations) {

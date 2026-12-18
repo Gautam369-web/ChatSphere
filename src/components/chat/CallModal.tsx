@@ -64,10 +64,12 @@ async function resolveIceConfiguration(): Promise<RTCConfiguration> {
     return getSyncIceConfiguration();
   }
   try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 4500);
     const res = await fetch("/api/turn", {
       cache: "no-store",
-      signal: AbortSignal.timeout(1500),
-    });
+      signal: controller.signal,
+    }).finally(() => clearTimeout(timer));
     if (res.ok) {
       const data = await res.json();
       if (Array.isArray(data?.iceServers) && data.iceServers.length > 0) {
@@ -397,6 +399,14 @@ export function CallModal({
       return;
     }
 
+    const restartTimer = setTimeout(() => {
+      const pc = pcRef.current;
+      if (!pc || pc.iceConnectionState === "connected" || pc.iceConnectionState === "completed") return;
+      if (isCallerRef.current) {
+        triggerIceRestart();
+      }
+    }, 5000);
+
     const relayTimer = setTimeout(() => {
       const pc = pcRef.current;
       if (pc && (pc.iceConnectionState === "connected" || pc.iceConnectionState === "completed")) return;
@@ -404,15 +414,7 @@ export function CallModal({
       setErrorMessage(null);
       const current = useChatStore.getState().activeCall || activeCallRef.current;
       if (current) sendCallMediaRelay(current.caller.id, "relay_start");
-    }, 6000);
-
-    const restartTimer = setTimeout(() => {
-      const pc = pcRef.current;
-      if (!pc || pc.iceConnectionState === "connected" || pc.iceConnectionState === "completed") return;
-      if (isCallerRef.current) {
-        triggerIceRestart();
-      }
-    }, 7500);
+    }, 8000);
 
     return () => {
       clearTimeout(relayTimer);

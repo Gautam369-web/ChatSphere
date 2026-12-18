@@ -229,8 +229,9 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
       },
       reconnectionAttempts: Infinity,
       reconnectionDelay: 1000,
-      reconnectionDelayMax: 5000,
-      timeout: 20000,
+      reconnectionDelayMax: 8000,
+      randomizationFactor: 0.4,
+      timeout: 30000,
       transports: ["websocket", "polling"],
       tryAllTransports: true,
     });
@@ -385,9 +386,18 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
         sock.emit("instant_messages_read", { roomId: roomCode });
       }
     };
+    const kickInstantReconnect = () => {
+      if (typeof navigator !== "undefined" && !navigator.onLine) return;
+      if (typeof document !== "undefined" && document.hidden) return;
+      if (!sock.connected && !sock.active) {
+        sock.connect();
+      }
+      handleVisibilityOrFocus();
+    };
     if (typeof window !== "undefined") {
-      window.addEventListener("focus", handleVisibilityOrFocus);
-      document.addEventListener("visibilitychange", handleVisibilityOrFocus);
+      window.addEventListener("focus", kickInstantReconnect);
+      window.addEventListener("online", kickInstantReconnect);
+      document.addEventListener("visibilitychange", kickInstantReconnect);
     }
 
     sock.on("instant_user_typing", ({ userId, name, isTyping }) => {
@@ -442,8 +452,9 @@ export function InstantChatClient({ initialRoomId = "", autoCreate = false }: In
 
     return () => {
       if (typeof window !== "undefined") {
-        window.removeEventListener("focus", handleVisibilityOrFocus);
-        document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
+        window.removeEventListener("focus", kickInstantReconnect);
+        window.removeEventListener("online", kickInstantReconnect);
+        document.removeEventListener("visibilitychange", kickInstantReconnect);
       }
       sock.disconnect();
       socketRef.current = null;

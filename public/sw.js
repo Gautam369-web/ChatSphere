@@ -99,28 +99,6 @@ async function clearAuthCaches() {
   } catch {}
 }
 
-async function revalidateChatShell() {
-  try {
-    const chatRes = await fetch("/chat", {
-      credentials: "same-origin",
-      redirect: "follow",
-    });
-    const chatFinalPath = new URL(chatRes.url).pathname;
-    if (chatFinalPath === "/login") {
-      await clearAuthCaches();
-      await notifyAuthRequired();
-      return;
-    }
-    if (chatRes.ok && chatFinalPath === "/chat") {
-      const clean = await toNonRedirectedResponse(chatRes);
-      const html = await clean.clone().text();
-      await cacheNextStaticFromHtml(html);
-      const runtimeCache = await caches.open(RUNTIME_CACHE);
-      await runtimeCache.put("/chat", clean);
-    }
-  } catch {}
-}
-
 async function warmAppShell(extraUrls = []) {
   try {
     const staticCache = await caches.open(STATIC_ASSET_CACHE);
@@ -261,6 +239,11 @@ self.addEventListener("fetch", (event) => {
           const res = await fetch(event.request);
           if (res && res.ok) {
             const finalPath = new URL(res.url || event.request.url).pathname;
+            if (url.pathname === "/chat" && finalPath === "/login") {
+              await clearAuthCaches();
+              await notifyAuthRequired();
+              return res;
+            }
             if (isCacheablePagePath(finalPath)) {
               const clean = await toNonRedirectedResponse(res.clone());
               const html = await clean.clone().text();
@@ -286,7 +269,8 @@ self.addEventListener("fetch", (event) => {
                 ),
               ]);
             } catch {
-              event.waitUntil(revalidateChatShell());
+              // Let the already-running networkFetch finish refreshing cache without issuing a duplicate /chat request
+              event.waitUntil(networkFetch.catch(() => {}));
               return toNonRedirectedResponse(cachedChat);
             }
           }

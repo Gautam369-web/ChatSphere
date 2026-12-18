@@ -32,6 +32,9 @@ import {
   shouldPrefetchConversationMessages,
   syncConversationPreviewFromMessages,
   resolvePresenceExitDelay,
+  resolveNetworkProfile,
+  computeRetryDelayMs,
+  fetchWithTimeout,
 } from "../src/lib/utils.ts";
 import { buildZipBlob, getSendingProgressLabel } from "../src/lib/fileSharing.ts";
 import {
@@ -807,4 +810,72 @@ test("app package version is bumped beyond 1.0.0 and formats cleanly with build 
     formatAppVersionLabel(pkg.version, "dpl_6RtD4e77nVMNSwtisLcZcsLM6SdW"),
     `v${pkg.version} · 6RtD4e`
   );
+});
+
+test("resolveNetworkProfile adapts prefetch, polling, and timeouts for Save-Data, 2G, 3G, and fast links", () => {
+  const constrained = resolveNetworkProfile({ effectiveType: "2g", saveData: false });
+  assert.equal(constrained.isConstrained, true);
+  assert.equal(constrained.isSlow, true);
+  assert.equal(constrained.prefetchLimit, 0);
+  assert.equal(constrained.pollBaseMs, 8000);
+  assert.equal(constrained.requestTimeoutMs, 25000);
+  assert.equal(constrained.uploadStallTimeoutMs, 45000);
+
+  const saveData = resolveNetworkProfile({ effectiveType: "4g", saveData: true });
+  assert.equal(saveData.isConstrained, true);
+  assert.equal(saveData.prefetchLimit, 0);
+
+  const threeG = resolveNetworkProfile({ effectiveType: "3g", downlink: 1.2 });
+  assert.equal(threeG.isConstrained, false);
+  assert.equal(threeG.isSlow, true);
+  assert.equal(threeG.prefetchLimit, 3);
+  assert.equal(threeG.requestTimeoutMs, 20000);
+
+  const fast = resolveNetworkProfile({ effectiveType: "4g", downlink: 10 });
+  assert.equal(fast.isConstrained, false);
+  assert.equal(fast.isSlow, false);
+  assert.equal(fast.prefetchLimit, 12);
+  assert.equal(fast.pollBaseMs, 3500);
+  assert.equal(fast.requestTimeoutMs, 15000);
+
+  const unknown = resolveNetworkProfile(null);
+  assert.equal(unknown.prefetchLimit, 12);
+});
+
+test("computeRetryDelayMs applies capped exponential backoff safely", () => {
+  assert.equal(computeRetryDelayMs(0, 2000, 30000), 2000);
+  assert.equal(computeRetryDelayMs(1, 2000, 30000), 4000);
+  assert.equal(computeRetryDelayMs(2, 2000, 30000), 8000);
+  assert.equal(computeRetryDelayMs(3, 2000, 30000), 16000);
+  assert.equal(computeRetryDelayMs(4, 2000, 30000), 30000);
+  assert.equal(computeRetryDelayMs(99, 2000, 30000), 30000);
+  assert.equal(computeRetryDelayMs(-3, 2000, 30000), 2000);
+});
+
+test("fetchWithTimeout aborts stalled fetches cleanly and honors external signals", async () => {
+  const origFetch = globalThis.fetch;
+  try {
+    let seenSignal = null;
+    globalThis.fetch = async (_input, init) => {
+      seenSignal = init?.signal ?? null;
+      return new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => {
+          reject(new DOMException("Aborted", "AbortError"));
+        });
+      });
+    };
+
+    const external = new AbortController();
+    const pending = fetchWithTimeout("https://example.test/slow", { signal: external.signal }, 5000);
+    external.abort();
+    await assert.rejects(pending, { name: "AbortError" });
+    assert.ok(seenSignal?.aborted);
+
+    await assert.rejects(
+      fetchWithTimeout("https://example.test/hang", {}, 1000),
+      { name: "AbortError" }
+    );
+  } finally {
+    globalThis.fetch = origFetch;
+  }
 });

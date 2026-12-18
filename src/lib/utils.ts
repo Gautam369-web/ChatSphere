@@ -982,3 +982,103 @@ export function syncConversationPreviewFromMessages<
 
   return changed ? updated : null;
 }
+
+export interface NetworkInfoLike {
+  saveData?: boolean;
+  effectiveType?: string;
+  downlink?: number;
+}
+
+export interface NetworkProfile {
+  isConstrained: boolean;
+  isSlow: boolean;
+  prefetchLimit: number;
+  pollBaseMs: number;
+  requestTimeoutMs: number;
+  uploadStallTimeoutMs: number;
+}
+
+/** Adapts prefetching, polling cadence, and timeouts for Save-Data and 2G/3G cellular links. */
+export function resolveNetworkProfile(connection?: NetworkInfoLike | null): NetworkProfile {
+  const conn =
+    connection !== undefined
+      ? connection
+      : typeof navigator !== "undefined"
+      ? ((navigator as Navigator & { connection?: NetworkInfoLike }).connection ?? null)
+      : null;
+
+  const effectiveType =
+    typeof conn?.effectiveType === "string" ? conn.effectiveType.toLowerCase() : "";
+  const downlink =
+    typeof conn?.downlink === "number" && Number.isFinite(conn.downlink)
+      ? conn.downlink
+      : null;
+  const isConstrained =
+    Boolean(conn?.saveData) || effectiveType === "slow-2g" || effectiveType === "2g";
+  const isSlow =
+    isConstrained ||
+    effectiveType === "3g" ||
+    (downlink !== null && downlink > 0 && downlink < 1.5);
+
+  if (isConstrained) {
+    return {
+      isConstrained: true,
+      isSlow: true,
+      prefetchLimit: 0,
+      pollBaseMs: 8000,
+      requestTimeoutMs: 25000,
+      uploadStallTimeoutMs: 45000,
+    };
+  }
+  if (isSlow) {
+    return {
+      isConstrained: false,
+      isSlow: true,
+      prefetchLimit: 3,
+      pollBaseMs: 5500,
+      requestTimeoutMs: 20000,
+      uploadStallTimeoutMs: 35000,
+    };
+  }
+  return {
+    isConstrained: false,
+    isSlow: false,
+    prefetchLimit: 12,
+    pollBaseMs: 3500,
+    requestTimeoutMs: 15000,
+    uploadStallTimeoutMs: 25000,
+  };
+}
+
+/** Computes capped exponential retry delay in milliseconds. */
+export function computeRetryDelayMs(attempt: number, baseMs = 2000, maxMs = 30000): number {
+  const safeAttempt = Math.max(0, Math.floor(attempt));
+  return Math.min(maxMs, Math.round(baseMs * 2 ** Math.min(safeAttempt, 10)));
+}
+
+/** Fetch wrapper with AbortController timeout (compatible with older Android WebViews). */
+export async function fetchWithTimeout(
+  input: RequestInfo | URL,
+  init: RequestInit = {},
+  timeoutMs = 15000
+): Promise<Response> {
+  const controller = new AbortController();
+  const externalSignal = init.signal;
+  const onExternalAbort = () => controller.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      controller.abort();
+    } else {
+      externalSignal.addEventListener("abort", onExternalAbort, { once: true });
+    }
+  }
+  const timer = setTimeout(() => controller.abort(), Math.max(1000, timeoutMs));
+  try {
+    return await fetch(input, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+    if (externalSignal) {
+      externalSignal.removeEventListener("abort", onExternalAbort);
+    }
+  }
+}

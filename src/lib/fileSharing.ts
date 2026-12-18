@@ -609,35 +609,73 @@ export function getSendingProgressLabel(
   return "Sending file";
 }
 
-/** Sends JSON via XMLHttpRequest when byte upload progress tracking is requested, falling back to fetch. */
+/** Sends JSON via XMLHttpRequest with progress-based stall detection, falling back to timed fetch. */
 export async function postJsonWithProgress(
   url: string,
   body: unknown,
-  options?: { trackProgress?: boolean; onProgress?: (percent: number) => void }
+  options?: {
+    trackProgress?: boolean;
+    onProgress?: (percent: number) => void;
+    timeoutMs?: number;
+    stallTimeoutMs?: number;
+  }
 ): Promise<{ ok: boolean; status: number; data: any }> {
   const serialized = JSON.stringify(body);
   if (!options?.trackProgress || typeof XMLHttpRequest === "undefined") {
-    const signal =
-      typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
-        ? AbortSignal.timeout(15000)
-        : undefined;
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: serialized,
-      ...(signal ? { signal } : {}),
-    });
-    const data = await res.json().catch(() => null);
-    return { ok: res.ok, status: res.status, data };
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), Math.max(1000, options?.timeoutMs ?? 15000));
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: serialized,
+        signal: controller.signal,
+      });
+      const data = await res.json().catch(() => null);
+      return { ok: res.ok, status: res.status, data };
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open("POST", url, true);
     xhr.setRequestHeader("Content-Type", "application/json");
+    const stallMs = Math.max(5000, options?.stallTimeoutMs ?? 30000);
+    const payloadMb = Math.max(1, serialized.length / (1024 * 1024));
+    xhr.timeout = Math.min(240000, Math.max(60000, Math.ceil(payloadMb * 45000)));
     let lastPct = 0;
+    let lastLoaded = 0;
+    let settled = false;
+    let stallTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const clearStall = () => {
+      if (stallTimer !== null) {
+        clearTimeout(stallTimer);
+        stallTimer = null;
+      }
+    };
+    const resetStall = () => {
+      clearStall();
+      stallTimer = setTimeout(() => {
+        if (!settled) {
+          xhr.abort();
+        }
+      }, stallMs);
+    };
+    const fail = (err: Error) => {
+      if (settled) return;
+      settled = true;
+      clearStall();
+      reject(err);
+    };
 
     xhr.upload.onprogress = (ev) => {
+      if (ev.loaded > lastLoaded) {
+        lastLoaded = ev.loaded;
+        resetStall();
+      }
       if (!ev.lengthComputable || ev.total <= 0) return;
       const pct = Math.min(95, Math.max(1, Math.round((ev.loaded / ev.total) * 95)));
       if (pct - lastPct >= 2 || pct === 95) {
@@ -646,20 +684,26 @@ export async function postJsonWithProgress(
       }
     };
     xhr.upload.onload = () => {
+      resetStall();
       if (lastPct < 98) {
         lastPct = 98;
         options.onProgress?.(98);
       }
     };
     xhr.onload = () => {
+      if (settled) return;
+      settled = true;
+      clearStall();
       let data = null;
       try {
         data = xhr.responseText ? JSON.parse(xhr.responseText) : null;
       } catch {}
       resolve({ ok: xhr.status >= 200 && xhr.status < 300, status: xhr.status, data });
     };
-    xhr.onerror = () => reject(new Error("Network error"));
-    xhr.onabort = () => reject(new Error("Request aborted"));
+    xhr.onerror = () => fail(new Error("Network error"));
+    xhr.onabort = () => fail(new Error("Request aborted"));
+    xhr.ontimeout = () => fail(new Error("Upload timed out"));
+    resetStall();
     xhr.send(serialized);
   });
 }

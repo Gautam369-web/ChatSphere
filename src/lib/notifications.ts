@@ -4,6 +4,7 @@ import {
   buildGroupedNotificationContent,
   claimNotificationSlot,
   createKeyedDebouncer,
+  fetchWithTimeout,
 } from "@/lib/utils";
 
 const PUSH_ENDPOINT_STORAGE_KEY = "chatsphere_push_endpoint";
@@ -182,25 +183,105 @@ export async function hasActivePushSubscription(): Promise<boolean> {
 }
 
 const pendingDeliveredIds = new Map<string, Set<string>>();
+const pendingReadSyncIds = new Set<string>();
 let deliveredFlushTimer: ReturnType<typeof setTimeout> | null = null;
+let ackOnlineListenerBound = false;
+
+function requeueDeliveredIds(entries: Array<[string, string[]]>) {
+  let total = 0;
+  for (const s of pendingDeliveredIds.values()) total += s.size;
+  for (const [convId, ids] of entries) {
+    if (total >= 500) break;
+    let set = pendingDeliveredIds.get(convId);
+    if (!set) {
+      set = new Set<string>();
+      pendingDeliveredIds.set(convId, set);
+    }
+    for (const id of ids) {
+      if (total >= 500) break;
+      if (!set.has(id)) {
+        set.add(id);
+        total += 1;
+      }
+    }
+  }
+}
+
+function flushPendingReadSyncs() {
+  if (typeof window === "undefined" || pendingReadSyncIds.size === 0) return;
+  if (typeof navigator !== "undefined" && !navigator.onLine) return;
+  const ids = Array.from(pendingReadSyncIds);
+  pendingReadSyncIds.clear();
+  for (const convId of ids) {
+    void sendReadSync(convId);
+  }
+}
+
+function ensureAckOnlineListener() {
+  if (ackOnlineListenerBound || typeof window === "undefined") return;
+  ackOnlineListenerBound = true;
+  window.addEventListener("online", () => {
+    flushDeliveredAcks();
+    flushPendingReadSyncs();
+  });
+}
 
 function flushDeliveredAcks() {
   deliveredFlushTimer = null;
   if (typeof window === "undefined" || pendingDeliveredIds.size === 0) return;
+  if (typeof navigator !== "undefined" && !navigator.onLine) return;
+  const groupedEntries: Array<[string, string[]]> = [];
   const allIds: string[] = [];
-  for (const idSet of pendingDeliveredIds.values()) {
-    for (const id of idSet) allIds.push(id);
+  for (const [convId, idSet] of pendingDeliveredIds.entries()) {
+    const ids = Array.from(idSet);
+    if (ids.length > 0) {
+      groupedEntries.push([convId, ids]);
+      for (const id of ids) allIds.push(id);
+    }
   }
   pendingDeliveredIds.clear();
   if (allIds.length === 0) return;
   for (let i = 0; i < allIds.length; i += 100) {
     const batch = allIds.slice(i, i + 100);
-    fetch("/api/messages/delivered", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ messageIds: batch }),
-    }).catch(() => {});
+    const batchSet = new Set(batch);
+    const batchEntries: Array<[string, string[]]> = groupedEntries
+      .map(([convId, ids]) => [convId, ids.filter((id) => batchSet.has(id))] as [string, string[]])
+      .filter(([, ids]) => ids.length > 0);
+    fetchWithTimeout(
+      "/api/messages/delivered",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messageIds: batch }),
+      },
+      12000
+    )
+      .then((res) => {
+        if (!res.ok && (res.status >= 500 || res.status === 429)) {
+          requeueDeliveredIds(batchEntries);
+        }
+      })
+      .catch(() => {
+        requeueDeliveredIds(batchEntries);
+      });
   }
+}
+
+function sendReadSync(conversationId: string) {
+  if (!conversationId) return;
+  if (typeof navigator !== "undefined" && !navigator.onLine) {
+    if (pendingReadSyncIds.size < 200) pendingReadSyncIds.add(conversationId);
+    return;
+  }
+  return fetchWithTimeout(`/api/conversations/${conversationId}/read`, { method: "POST" }, 12000)
+    .then((res) => {
+      if (!res.ok && (res.status >= 500 || res.status === 429) && pendingReadSyncIds.size < 200) {
+        pendingReadSyncIds.add(conversationId);
+      }
+    })
+    .catch(() => {
+      if (pendingReadSyncIds.size < 200) pendingReadSyncIds.add(conversationId);
+    });
 }
 
 /** Coalesces delivery ACKs into one batch POST unless cancelled quickly by reading the chat. */
@@ -210,6 +291,7 @@ export function scheduleDeliveredAck(
   delayMs = 500
 ) {
   if (typeof window === "undefined" || !conversationId || !messageId) return;
+  ensureAckOnlineListener();
   let set = pendingDeliveredIds.get(conversationId);
   if (!set) {
     set = new Set<string>();
@@ -232,12 +314,13 @@ export function cancelDeliveredAck(conversationId: string) {
 
 const readSyncDebouncer = createKeyedDebouncer((conversationId) => {
   cancelDeliveredAck(conversationId);
-  fetch(`/api/conversations/${conversationId}/read`, { method: "POST" }).catch(() => {});
+  void sendReadSync(conversationId);
 }, 600);
 
 /** Debounces /read POSTs per conversation so message bursts and focus switches trigger one server write. */
 export function markConversationReadOnServer(conversationId: string, delayMs = 600) {
   if (typeof window === "undefined" || !conversationId) return;
+  ensureAckOnlineListener();
   cancelDeliveredAck(conversationId);
   readSyncDebouncer.trigger(conversationId, delayMs);
 }

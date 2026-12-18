@@ -26,6 +26,9 @@ import {
   createMessageId,
   compactMessagesForCache,
   shouldPrefetchConversationMessages,
+  resolveNetworkProfile,
+  computeRetryDelayMs,
+  fetchWithTimeout,
 } from "@/lib/utils";
 import { sounds } from "@/lib/sound";
 import { shouldEmitReadReceipt } from "@/lib/privacy";
@@ -195,6 +198,10 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
   const outboxRef = React.useRef<OfflineOutboxEntry[]>([]);
   const lastSavedMsgSigRef = React.useRef<Record<string, string>>({});
   const prefetchInFlightRef = React.useRef(false);
+  const loadConversationsInFlightRef = React.useRef<Promise<boolean> | null>(null);
+  const msgSyncInFlightRef = React.useRef<Set<string>>(new Set());
+  const outboxRetryAttemptRef = React.useRef(0);
+  const inFlightSendsRef = React.useRef<Map<string, OfflineOutboxEntry>>(new Map());
   const wasOfflineRef = React.useRef(false);
 
   // Open deep-linked conversation (?c=...) or incoming call notification when launched from OS/SW tray
@@ -780,91 +787,108 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
     emitDeliveredBatch(acks);
   }, [socket, isSocketConnected, emitDeliveredBatch]);
 
-  const loadConversations = useCallback(async () => {
-    try {
-      const res = await fetch("/api/conversations");
-      if (res.status === 401) {
-        void fastLogout(currentUser?.id);
-        return;
-      }
-      if (res.ok) {
-        const data = await res.json();
-        if (data.myPrivacy) {
-          setPrivacySettings(data.myPrivacy);
-          sounds.setEnabled(data.myPrivacy.soundEnabled !== false);
-          if (typeof window !== "undefined") {
-            try {
-              localStorage.setItem(
-                "chatsphere_notifications_enabled",
-                String(data.myPrivacy.notificationsEnabled !== false)
-              );
-            } catch {}
-          }
-        }
-        if (Array.isArray(data.blockedUserIds)) {
-          setBlockedUserIds(data.blockedUserIds);
-        }
-        const convs = data.conversations || [];
-        setConversations(convs);
-        if (Array.isArray(data.deliveredAcks) && data.deliveredAcks.length > 0) {
-          if ((getSocket() || socket)?.connected) {
-            emitDeliveredBatch(data.deliveredAcks);
-          } else {
-            pendingDeliveredAcksRef.current.push(...data.deliveredAcks);
-          }
-        }
-        // Select first conversation if none selected on desktop
-        const currentActive = useChatStore.getState().activeConversationId;
-        if (convs.length > 0 && !currentActive && typeof window !== "undefined" && window.innerWidth > 768) {
-          setActiveConversationId(convs[0].id);
-        }
-
-        // Background delta prefetch for top 12 chats ONLY when cached history is missing or behind server
-        if (
-          currentUser?.id &&
-          !prefetchInFlightRef.current &&
-          (typeof navigator === "undefined" || navigator.onLine)
-        ) {
-          prefetchInFlightRef.current = true;
-          (async () => {
-            try {
-              const targets = convs.slice(0, 12);
-              const cachedMessagesMap = useChatStore.getState().messages;
-              for (const conv of targets) {
-                if (typeof navigator !== "undefined" && !navigator.onLine) break;
-                if (lastMessageFetchRef.current[conv.id]) continue;
-                const needsFetch = shouldPrefetchConversationMessages({
-                  cachedMessages: cachedMessagesMap[conv.id],
-                  latestServerMessageId: conv.messages?.[0]?.id,
-                  unreadCount: conv.unreadCount,
-                });
-                if (!needsFetch) {
-                  lastMessageFetchRef.current[conv.id] = Date.now();
-                  continue;
-                }
-                try {
-                  const mRes = await fetch(`/api/conversations/${conv.id}/messages?limit=35`);
-                  if (mRes.ok) {
-                    const mData = await mRes.json();
-                    if (Array.isArray(mData?.messages)) {
-                      lastMessageFetchRef.current[conv.id] = Date.now();
-                      syncMessages(conv.id, mData.messages, mData.nextCursor ?? null);
-                    }
-                  }
-                } catch {}
-                await new Promise((r) => setTimeout(r, 180));
-              }
-            } finally {
-              prefetchInFlightRef.current = false;
-            }
-          })();
-        }
-      }
-    } catch (err) {
-      console.error("Failed to load conversations:", err);
-    } finally {
-      setIsInitialConversationsLoading(false);
+  const loadConversations = useCallback(async (): Promise<boolean> => {
+    if (loadConversationsInFlightRef.current) {
+      return loadConversationsInFlightRef.current;
     }
+    const task = (async (): Promise<boolean> => {
+      const net = resolveNetworkProfile();
+      try {
+        const res = await fetchWithTimeout("/api/conversations", {}, net.requestTimeoutMs);
+        if (res.status === 401) {
+          void fastLogout(currentUser?.id);
+          return false;
+        }
+        if (res.ok) {
+          const data = await res.json();
+          if (data.myPrivacy) {
+            setPrivacySettings(data.myPrivacy);
+            sounds.setEnabled(data.myPrivacy.soundEnabled !== false);
+            if (typeof window !== "undefined") {
+              try {
+                localStorage.setItem(
+                  "chatsphere_notifications_enabled",
+                  String(data.myPrivacy.notificationsEnabled !== false)
+                );
+              } catch {}
+            }
+          }
+          if (Array.isArray(data.blockedUserIds)) {
+            setBlockedUserIds(data.blockedUserIds);
+          }
+          const convs = data.conversations || [];
+          setConversations(convs);
+          if (Array.isArray(data.deliveredAcks) && data.deliveredAcks.length > 0) {
+            if ((getSocket() || socket)?.connected) {
+              emitDeliveredBatch(data.deliveredAcks);
+            } else {
+              pendingDeliveredAcksRef.current.push(...data.deliveredAcks);
+            }
+          }
+          // Select first conversation if none selected on desktop
+          const currentActive = useChatStore.getState().activeConversationId;
+          if (convs.length > 0 && !currentActive && typeof window !== "undefined" && window.innerWidth > 768) {
+            setActiveConversationId(convs[0].id);
+          }
+
+          // Adaptive background delta prefetch: skips on Save-Data/2G, trims on 3G, full on Wi-Fi/4G
+          if (
+            net.prefetchLimit > 0 &&
+            currentUser?.id &&
+            !prefetchInFlightRef.current &&
+            (typeof navigator === "undefined" || navigator.onLine)
+          ) {
+            prefetchInFlightRef.current = true;
+            (async () => {
+              try {
+                const targets = convs.slice(0, net.prefetchLimit);
+                const cachedMessagesMap = useChatStore.getState().messages;
+                for (const conv of targets) {
+                  if (typeof navigator !== "undefined" && !navigator.onLine) break;
+                  if (lastMessageFetchRef.current[conv.id]) continue;
+                  const needsFetch = shouldPrefetchConversationMessages({
+                    cachedMessages: cachedMessagesMap[conv.id],
+                    latestServerMessageId: conv.messages?.[0]?.id,
+                    unreadCount: conv.unreadCount,
+                  });
+                  if (!needsFetch) {
+                    lastMessageFetchRef.current[conv.id] = Date.now();
+                    continue;
+                  }
+                  try {
+                    const mRes = await fetchWithTimeout(
+                      `/api/conversations/${conv.id}/messages?limit=35`,
+                      {},
+                      net.requestTimeoutMs
+                    );
+                    if (mRes.ok) {
+                      const mData = await mRes.json();
+                      if (Array.isArray(mData?.messages)) {
+                        lastMessageFetchRef.current[conv.id] = Date.now();
+                        syncMessages(conv.id, mData.messages, mData.nextCursor ?? null);
+                      }
+                    }
+                  } catch {}
+                  await new Promise((r) => setTimeout(r, net.isSlow ? 450 : 180));
+                }
+              } finally {
+                prefetchInFlightRef.current = false;
+              }
+            })();
+          }
+          return true;
+        }
+        return false;
+      } catch (err) {
+        console.error("Failed to load conversations:", err);
+        return false;
+      } finally {
+        setIsInitialConversationsLoading(false);
+        loadConversationsInFlightRef.current = null;
+      }
+    })();
+    loadConversationsInFlightRef.current = task;
+    return task;
   }, [currentUser?.id, setConversations, setActiveConversationId, socket, emitDeliveredBatch, syncMessages, setPrivacySettings, setBlockedUserIds]);
 
   useEffect(() => {
@@ -935,10 +959,16 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
   );
 
   const syncConversationMessages = useCallback(
-    async (convId: string) => {
-      if (!convId) return;
+    async (convId: string): Promise<boolean> => {
+      if (!convId || msgSyncInFlightRef.current.has(convId)) return false;
+      msgSyncInFlightRef.current.add(convId);
+      const net = resolveNetworkProfile();
       try {
-        const res = await fetch(`/api/conversations/${convId}/messages?limit=40`);
+        const res = await fetchWithTimeout(
+          `/api/conversations/${convId}/messages?limit=40`,
+          {},
+          net.requestTimeoutMs
+        );
         if (res.ok) {
           const data = await res.json();
           if (data?.messages) {
@@ -946,8 +976,14 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
             syncMessages(convId, data.messages, data.nextCursor ?? null);
             syncReadStateIfNeeded(convId);
           }
+          return true;
         }
-      } catch {}
+        return false;
+      } catch {
+        return false;
+      } finally {
+        msgSyncInFlightRef.current.delete(convId);
+      }
     },
     [syncMessages, syncReadStateIfNeeded]
   );
@@ -978,22 +1014,25 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
     };
   }, [socket, isSocketConnected, flushPendingDeliveredAcks, loadConversations, syncConversationMessages]);
 
-  // Immediate push-triggered sync + lightweight fallback polling ONLY while Socket is disconnected
+  // Immediate push-triggered sync + sequential adaptive fallback polling ONLY while Socket is disconnected
   useEffect(() => {
     if (!currentUser?.id || typeof window === "undefined") return;
+    let cancelled = false;
+    let fallbackTimer: number | null = null;
+    let pollAttempt = 0;
 
-    const runFallbackSync = () => {
-      if (typeof navigator !== "undefined" && !navigator.onLine) return;
-      if (document.visibilityState !== "visible") return;
-      void loadConversations();
+    const runFallbackSync = async (): Promise<boolean> => {
+      if (typeof navigator !== "undefined" && !navigator.onLine) return false;
+      if (document.visibilityState !== "visible") return false;
       const activeId = useChatStore.getState().activeConversationId;
-      if (activeId) {
-        void syncConversationMessages(activeId);
-      }
+      const convOk = await loadConversations();
+      const msgOk = activeId ? await syncConversationMessages(activeId) : true;
+      return convOk && msgOk;
     };
 
     const handlePushSync = (e: Event) => {
       const convId = (e as CustomEvent<{ conversationId?: string | null }>).detail?.conversationId;
+      pollAttempt = 0;
       void loadConversations();
       const activeId = useChatStore.getState().activeConversationId;
       if (activeId && (!convId || convId === activeId)) {
@@ -1009,22 +1048,43 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
       };
     }
 
+    const scheduleNextPoll = () => {
+      if (cancelled) return;
+      const net = resolveNetworkProfile();
+      const baseMs = activeConversationId
+        ? Math.max(2500, net.pollBaseMs - 500)
+        : net.pollBaseMs;
+      const delay = computeRetryDelayMs(pollAttempt, baseMs, 30000);
+      fallbackTimer = window.setTimeout(async () => {
+        const ok = await runFallbackSync();
+        pollAttempt = ok ? 0 : Math.min(pollAttempt + 1, 5);
+        scheduleNextPoll();
+      }, delay);
+    };
+
     const handleWake = () => {
       if (document.visibilityState === "visible") {
-        runFallbackSync();
+        pollAttempt = 0;
+        if (fallbackTimer !== null) window.clearTimeout(fallbackTimer);
+        void runFallbackSync().then((ok) => {
+          pollAttempt = ok ? 0 : 1;
+          scheduleNextPoll();
+        });
       }
     };
 
     window.addEventListener("focus", handleWake);
+    window.addEventListener("online", handleWake);
     document.addEventListener("visibilitychange", handleWake);
-    const pollMs = activeConversationId ? 1500 : 3500;
-    const fallbackTimer = window.setInterval(runFallbackSync, pollMs);
+    scheduleNextPoll();
 
     return () => {
+      cancelled = true;
       window.removeEventListener("chatsphere:push_message_sync", handlePushSync);
       window.removeEventListener("focus", handleWake);
+      window.removeEventListener("online", handleWake);
       document.removeEventListener("visibilitychange", handleWake);
-      window.clearInterval(fallbackTimer);
+      if (fallbackTimer !== null) window.clearTimeout(fallbackTimer);
     };
   }, [currentUser?.id, isSocketConnected, activeConversationId, loadConversations, syncConversationMessages]);
 
@@ -1064,7 +1124,12 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
       if (!hasCachedMsgs) {
         setIsLoadingActiveMessages(true);
       }
-      fetch(`/api/conversations/${activeConversationId}/messages?limit=40`)
+      const net = resolveNetworkProfile();
+      fetchWithTimeout(
+        `/api/conversations/${activeConversationId}/messages?limit=40`,
+        {},
+        net.requestTimeoutMs
+      )
         .then((res) => (res.ok ? res.json() : null))
         .then((data) => {
           if (isMounted && data) {
@@ -1152,12 +1217,15 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
         return "retryable";
       }
       const hasMediaUpload = Boolean(payload.mediaUrl);
+      const net = resolveNetworkProfile();
       try {
         const res = await postJsonWithProgress(
           `/api/conversations/${targetConvId}/messages`,
           { id: clientId, ...payload },
           {
             trackProgress: hasMediaUpload,
+            timeoutMs: net.requestTimeoutMs,
+            stallTimeoutMs: net.uploadStallTimeoutMs,
             onProgress: (pct) => {
               updateMessage(targetConvId, clientId, { uploadProgress: pct });
             },
@@ -1218,8 +1286,15 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
     if (queue.length === 0) return;
 
     outboxFlushInFlightRef.current = true;
+    let hadRetryableFailure = false;
+    const blockedConvIds = new Set<string>();
     try {
       for (const entry of queue) {
+        if (blockedConvIds.has(entry.conversationId)) continue;
+        if (typeof navigator !== "undefined" && !navigator.onLine) {
+          hadRetryableFailure = true;
+          break;
+        }
         const outcome = await postMessagePayload(
           entry.conversationId,
           entry.clientId,
@@ -1228,8 +1303,14 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
           true
         );
         if (outcome === "retryable") {
-          break;
+          hadRetryableFailure = true;
+          blockedConvIds.add(entry.conversationId);
         }
+      }
+      if (hadRetryableFailure) {
+        outboxRetryAttemptRef.current = Math.min(outboxRetryAttemptRef.current + 1, 5);
+      } else if (outboxRef.current.length === 0) {
+        outboxRetryAttemptRef.current = 0;
       }
     } finally {
       outboxFlushInFlightRef.current = false;
@@ -1330,21 +1411,55 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
     };
   }, [addMessage, currentUser, flushOutbox, loadConversations, readOutbox, socket]);
 
-  // Auto-flush queued outbox sends while online so transient cellular timeouts never leave spinners stuck
+  // Persist any in-flight slow sends before tab hide/close so no message is lost mid-request
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const handlePageHide = () => {
+      if (inFlightSendsRef.current.size === 0) return;
+      let merged = readOutbox();
+      for (const entry of inFlightSendsRef.current.values()) {
+        merged = enqueueOutboxEntry(merged, entry, 200);
+      }
+      writeOutbox(merged);
+    };
+    window.addEventListener("pagehide", handlePageHide);
+    return () => window.removeEventListener("pagehide", handlePageHide);
+  }, [readOutbox, writeOutbox]);
+
+  // Auto-flush queued outbox sends with capped exponential backoff so slow cellular never hammers the server
   useEffect(() => {
     if (outboxCount === 0 || !isBrowserOnline || typeof window === "undefined") return;
-    const retry = () => {
+    let cancelled = false;
+    let timer: number | null = null;
+
+    const scheduleRetry = () => {
+      if (cancelled || outboxRef.current.length === 0) return;
+      const delay = computeRetryDelayMs(outboxRetryAttemptRef.current, 2000, 30000);
+      timer = window.setTimeout(async () => {
+        if (cancelled) return;
+        if (navigator.onLine && outboxRef.current.length > 0) {
+          await flushOutbox();
+        }
+        scheduleRetry();
+      }, delay);
+    };
+
+    const retryNow = () => {
+      outboxRetryAttemptRef.current = 0;
+      if (timer !== null) window.clearTimeout(timer);
       if (navigator.onLine && outboxRef.current.length > 0) {
-        void flushOutbox();
+        void flushOutbox().then(scheduleRetry);
       }
     };
-    window.addEventListener("focus", retry);
-    document.addEventListener("visibilitychange", retry);
-    const timer = window.setInterval(retry, 4000);
+
+    window.addEventListener("focus", retryNow);
+    document.addEventListener("visibilitychange", retryNow);
+    scheduleRetry();
     return () => {
-      window.removeEventListener("focus", retry);
-      document.removeEventListener("visibilitychange", retry);
-      window.clearInterval(timer);
+      cancelled = true;
+      window.removeEventListener("focus", retryNow);
+      document.removeEventListener("visibilitychange", retryNow);
+      if (timer !== null) window.clearTimeout(timer);
     };
   }, [outboxCount, isBrowserOnline, flushOutbox]);
 
@@ -1423,38 +1538,39 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
         isForwarded: Boolean(payload.isForwarded),
       };
 
+      const outboxEntry: OfflineOutboxEntry = {
+        clientId: instantId,
+        conversationId: targetConvId,
+        payload: bodyPayload,
+        createdAt: nowIso,
+      };
       const enqueueForRetry = () => {
-        writeOutbox(
-          enqueueOutboxEntry(readOutbox(), {
-            clientId: instantId,
-            conversationId: targetConvId,
-            payload: bodyPayload,
-            createdAt: nowIso,
-          })
-        );
+        outboxRetryAttemptRef.current = 0;
+        writeOutbox(enqueueOutboxEntry(readOutbox(), outboxEntry));
       };
 
-      const runPersist = async (attempt = 0) => {
+      const runPersist = async () => {
         if (typeof navigator !== "undefined" && !navigator.onLine) {
           enqueueForRetry();
           return;
         }
-        const outcome = await postMessagePayload(
-          targetConvId,
-          instantId,
-          bodyPayload,
-          payload.replyTo,
-          !socketConnectedNow
-        );
-        if (outcome === "retryable") {
-          if (attempt === 0) {
-            setTimeout(() => void runPersist(1), 800);
-          } else {
+        inFlightSendsRef.current.set(instantId, outboxEntry);
+        try {
+          const outcome = await postMessagePayload(
+            targetConvId,
+            instantId,
+            bodyPayload,
+            payload.replyTo,
+            !socketConnectedNow
+          );
+          if (outcome === "retryable") {
             enqueueForRetry();
           }
+        } finally {
+          inFlightSendsRef.current.delete(instantId);
         }
       };
-      void runPersist(0);
+      void runPersist();
     },
     [currentUser, addMessage, emitSendMessage, isSocketConnected, postMessagePayload, readOutbox, socket, writeOutbox]
   );
