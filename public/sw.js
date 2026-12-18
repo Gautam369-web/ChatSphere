@@ -135,6 +135,20 @@ async function warmAppShell(extraUrls = []) {
       await clearAuthCaches();
     }
 
+    const loginRes = await fetch("/login", {
+      credentials: "same-origin",
+      redirect: "follow",
+    }).catch(() => null);
+    if (loginRes && loginRes.ok) {
+      const loginFinalPath = new URL(loginRes.url || "/login", self.location.origin).pathname;
+      if (loginFinalPath === "/login") {
+        const cleanLogin = await toNonRedirectedResponse(loginRes);
+        const loginHtml = await cleanLogin.clone().text();
+        await cacheNextStaticFromHtml(loginHtml);
+        await runtimeCache.put("/login", cleanLogin);
+      }
+    }
+
     const sessionRes = await fetch("/api/auth/session", { credentials: "same-origin" });
     if (sessionRes.ok) {
       try {
@@ -235,6 +249,22 @@ self.addEventListener("fetch", (event) => {
       (async () => {
         const runtimeCache = await caches.open(RUNTIME_CACHE);
 
+        const isExplicitOffline =
+          typeof self.navigator !== "undefined" && self.navigator.onLine === false;
+        if (isExplicitOffline && (url.pathname === "/" || url.pathname === "/chat" || url.pathname === "/login")) {
+          const [cachedChat, cachedLogin] = await Promise.all([
+            runtimeCache.match("/chat"),
+            runtimeCache.match("/login"),
+          ]);
+          const offlinePage =
+            url.pathname === "/login"
+              ? cachedLogin || cachedChat
+              : cachedChat || cachedLogin;
+          if (offlinePage) {
+            return toNonRedirectedResponse(offlinePage);
+          }
+        }
+
         const networkFetch = (async () => {
           const res = await fetch(event.request);
           if (res && res.ok) {
@@ -256,11 +286,8 @@ self.addEventListener("fetch", (event) => {
         })();
 
         if (url.pathname === "/chat") {
-          const [cachedChat, cachedSession] = await Promise.all([
-            runtimeCache.match("/chat"),
-            runtimeCache.match("/api/auth/session"),
-          ]);
-          if (cachedChat && cachedSession) {
+          const cachedChat = await runtimeCache.match("/chat");
+          if (cachedChat) {
             try {
               return await Promise.race([
                 networkFetch,
@@ -304,7 +331,7 @@ self.addEventListener("fetch", (event) => {
             return toNonRedirectedResponse(directHit);
           }
           return new Response(
-            "<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'></head><body style='background:#0E0916;color:#FAFAFB;font-family:system-ui,-apple-system,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100dvh;margin:0;padding:24px;text-align:center'><div style='max-width:340px;padding:28px 22px;border-radius:28px;background:rgba(145,2,224,0.12);border:1px solid rgba(192,194,208,0.18)'><h2 style='margin:0 0 8px;font-size:20px'>You are offline</h2><p style='margin:0 0 18px;font-size:13px;line-height:1.5;color:#C0C2D0'>Open ChatSphere once while connected and sign in so offline mode can sync your workspace.</p><button onclick='location.reload()' style='border:0;border-radius:999px;padding:10px 22px;font-size:14px;font-weight:600;background:#9102E0;color:#FAFAFB;cursor:pointer'>Retry</button></div></body></html>",
+            "<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'></head><body style='background:#0E0916;color:#FAFAFB;font-family:system-ui,-apple-system,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100dvh;margin:0;padding:24px;text-align:center'><div style='max-width:340px;padding:28px 22px;border-radius:28px;background:rgba(145,2,224,0.12);border:1px solid rgba(192,194,208,0.18)'><h2 style='margin:0 0 8px;font-size:20px'>ChatSphere Offline</h2><p style='margin:0 0 18px;font-size:13px;line-height:1.5;color:#C0C2D0'>Open ChatSphere once while online to cache Login and Chats for full offline access.</p><button onclick=\"location.replace('/login')\" style='border:0;border-radius:999px;padding:10px 22px;font-size:14px;font-weight:600;background:#9102E0;color:#FAFAFB;cursor:pointer'>Open Login</button></div><script>window.addEventListener('online',function(){location.replace('/chat')})</script></body></html>",
             { status: 200, headers: { "Content-Type": "text/html; charset=utf-8" } }
           );
         }

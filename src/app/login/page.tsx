@@ -25,7 +25,7 @@ import {
   AdaptiveGlassThemeButton,
 } from "@/components/ui/AdaptiveGlass";
 import { clearPasscodeSessionLock } from "@/lib/logout";
-import { clearOfflineServiceWorkerCache } from "@/lib/notifications";
+import { clearOfflineServiceWorkerCache, warmOfflineAppShell } from "@/lib/notifications";
 
 export default function LoginPage() {
   const [visible, setVisible] = useState(false);
@@ -48,6 +48,9 @@ export default function LoginPage() {
   useEffect(() => {
     clearPasscodeSessionLock();
     setReady(true);
+    if (typeof navigator !== "undefined" && navigator.onLine) {
+      void warmOfflineAppShell();
+    }
     try {
       const remembered = localStorage.getItem("chatsphere_remember_email");
       if (remembered) {
@@ -88,6 +91,10 @@ export default function LoginPage() {
     e.preventDefault();
     if (!email || !password) {
       setErrorMessage("Please enter both email and password");
+      return;
+    }
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      setErrorMessage("You're offline. Reconnect to sign in, or reopen Chats if already logged in.");
       return;
     }
 

@@ -77,6 +77,7 @@ public class MainActivity extends BridgeActivity {
     private BroadcastReceiver apkDownloadReceiver = null;
     private BroadcastReceiver apkInstallResultReceiver = null;
     private volatile boolean isAppInForeground = true;
+    private boolean triedOfflineLoginFallback = false;
     private boolean jsInterfacesAttached = false;
     private long pendingApkDownloadId = -1L;
     private File pendingApkFile = null;
@@ -161,6 +162,9 @@ public class MainActivity extends BridgeActivity {
                     @Override
                     public void onPageFinished(WebView view, String url) {
                         super.onPageFinished(view, url);
+                        if (url != null && !url.startsWith("file://")) {
+                            triedOfflineLoginFallback = false;
+                        }
                         CookieManager.getInstance().flush();
                         flushPendingConversationOpen(view);
                     }
@@ -182,6 +186,13 @@ public class MainActivity extends BridgeActivity {
                                 code == WebViewClient.ERROR_IO;
                             String failingUrl = request.getUrl() != null ? request.getUrl().toString() : "";
                             if (isRealNetworkFailure && !failingUrl.startsWith("file://")) {
+                                // Prefer cached /login page directly over a dead offline screen if /chat isn't cached yet
+                                if (!triedOfflineLoginFallback && !failingUrl.contains("/login")) {
+                                    triedOfflineLoginFallback = true;
+                                    view.getSettings().setCacheMode(WebSettings.LOAD_CACHE_ELSE_NETWORK);
+                                    view.loadUrl(getBaseOrigin() + "/login");
+                                    return;
+                                }
                                 view.loadUrl(OFFLINE_ASSET_URL + "?retry=" + Uri.encode(failingUrl));
                             }
                         }
@@ -189,15 +200,9 @@ public class MainActivity extends BridgeActivity {
                 }
             );
 
-            // Re-run initial load with updated cacheMode or Google deep-link callback if needed
+            // Handle Google deep-link callback if pending; let Capacitor's initial load use LOAD_CACHE_ELSE_NETWORK when offline.
             if (pendingAuthCode != null) {
                 flushPendingAuthCode(webView);
-            } else if (!isNetworkAvailable()) {
-                String appUrl = getBridge().getAppUrl();
-                if (appUrl != null && !appUrl.isEmpty()) {
-                    webView.stopLoading();
-                    webView.loadUrl(appUrl);
-                }
             }
         }
 
@@ -519,6 +524,13 @@ public class MainActivity extends BridgeActivity {
                     .setCacheMode(
                         online ? WebSettings.LOAD_DEFAULT : WebSettings.LOAD_CACHE_ELSE_NETWORK
                     );
+                if (online) {
+                    triedOfflineLoginFallback = false;
+                    String currentUrl = webView.getUrl();
+                    if (currentUrl != null && currentUrl.startsWith("file://")) {
+                        webView.loadUrl(getBaseOrigin() + "/chat");
+                    }
+                }
             }
         });
     }

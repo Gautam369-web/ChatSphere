@@ -58,11 +58,11 @@
   </head>
   <body>
     <main class="card">
-      <h1>Waiting for connection</h1>
+      <h1>ChatSphere Offline</h1>
       <p>
-        Open ChatSphere once while connected and sign in so your chats can sync for offline access. Check Wi-Fi or mobile data and tap Retry.
+        Open ChatSphere once while connected to sync Login and your chats for offline access. It will open automatically once back online.
       </p>
-      <button type="button" id="retryBtn">Retry Connection</button>
+      <button type="button" id="retryBtn">Open Login</button>
     </main>
     <script>
       (function () {
@@ -71,9 +71,12 @@
         var safeTarget =
           /^https:\/\/dosox\.vercel\.app(\/|$)/i.test(retry)
             ? retry
-            : "https://dosox.vercel.app/chat";
+            : "https://dosox.vercel.app/login";
         document.getElementById("retryBtn").addEventListener("click", function () {
           window.location.replace(safeTarget);
+        });
+        window.addEventListener("online", function () {
+          window.location.replace("https://dosox.vercel.app/chat");
         });
       })();
     </script>
