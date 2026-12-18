@@ -19,7 +19,7 @@ const VERSION_CHECK_INTERVAL_MS = 30 * 60 * 1000;
 const MIN_RECHECK_GAP_MS = 2 * 60 * 1000;
 
 const CLIENT_BUILD_ID = process.env.NEXT_PUBLIC_APP_BUILD_ID || "";
-const CLIENT_VERSION = process.env.NEXT_PUBLIC_APP_VERSION || "1.0.0";
+const CLIENT_VERSION = process.env.NEXT_PUBLIC_APP_VERSION || "1.0.11";
 
 interface AndroidAppBridge {
   getVersionCode?: () => number;

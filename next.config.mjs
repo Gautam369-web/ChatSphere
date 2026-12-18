@@ -7,9 +7,9 @@ import {
 function readAppPackageVersion() {
   try {
     const pkg = JSON.parse(readFileSync("./package.json", "utf8"));
-    return typeof pkg?.version === "string" && pkg.version ? pkg.version : "1.0.0";
+    return typeof pkg?.version === "string" && pkg.version ? pkg.version : "1.0.11";
   } catch {
-    return "1.0.0";
+    return "1.0.11";
   }
 }
 

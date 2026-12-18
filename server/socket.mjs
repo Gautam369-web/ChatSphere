@@ -1,9 +1,21 @@
 import { createHash, randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import jwt from "jsonwebtoken";
 import { PrismaClient } from "@prisma/client";
 import { createServer } from "http";
 import { Server } from "socket.io";
 import dotenv from "dotenv";
+
+function readServerPackageVersion() {
+  try {
+    const raw = readFileSync(new URL("../package.json", import.meta.url), "utf8");
+    const parsed = JSON.parse(raw);
+    return typeof parsed?.version === "string" && parsed.version ? parsed.version : "1.0.11";
+  } catch {
+    return "1.0.11";
+  }
+}
+const SERVER_VERSION = readServerPackageVersion();
 
 // A hosting platform may supply PORT. In the shared .env, PORT belongs to Next.js.
 const hostPort = process.env.PORT;
@@ -215,7 +227,7 @@ const httpServer = createServer(async (req, res) => {
     JSON.stringify({
       status: "ok",
       name: "ChatSphere Socket Server",
-      version: "1.0.0",
+      version: SERVER_VERSION,
       uptime: Math.floor(process.uptime()),
       timestamp: new Date().toISOString(),
     })

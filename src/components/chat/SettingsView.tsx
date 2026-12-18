@@ -45,6 +45,7 @@ import {
   AdaptiveGlassTabs,
 } from "@/components/ui/AdaptiveGlass";
 import { useAdaptiveGlass } from "@/lib/useDesktopGlass";
+import { formatAppVersionLabel } from "@/lib/utils";
 import {
   User,
   Bell,
@@ -745,13 +746,21 @@ export function SettingsView({ fallbackUser, privateChats }: { fallbackUser?: Us
       style={{ paddingBottom: "calc(8.5rem + env(safe-area-inset-bottom))" }}
     >
       {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-[#FAFAFB] tracking-tight">
-          Settings
-        </h1>
-        <p className="text-sm text-slate-500 dark:text-[#C0C2D0] mt-0.5">
-          Choose a section to manage your preferences.
-        </p>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-[#FAFAFB] tracking-tight">
+            Settings
+          </h1>
+          <p className="text-sm text-slate-500 dark:text-[#C0C2D0] mt-0.5">
+            Choose a section to manage your preferences.
+          </p>
+        </div>
+        <span className="text-[11px] font-mono px-2.5 py-1 rounded-full bg-black/[0.05] dark:bg-white/[0.08] text-slate-600 dark:text-[#C0C2D0] shrink-0">
+          {formatAppVersionLabel(
+            process.env.NEXT_PUBLIC_APP_VERSION,
+            process.env.NEXT_PUBLIC_APP_BUILD_ID
+          )}
+        </span>
       </div>
 
       <div className="max-w-full overflow-x-auto no-scrollbar pb-0.5">
@@ -1313,7 +1322,12 @@ export function SettingsView({ fallbackUser, privateChats }: { fallbackUser?: Us
                 <div>
                   <span className="text-[10px] text-slate-400 block">Client</span>
                   <span className="font-mono font-medium text-slate-800 dark:text-slate-100">
-                    {diagSnapshot?.apkVersion || (isAndroidApk ? "Android APK" : "Web Browser")}
+                    {diagSnapshot?.apkVersion && diagSnapshot.apkVersion !== "Web Browser"
+                      ? diagSnapshot.apkVersion
+                      : `Web · ${formatAppVersionLabel(
+                          process.env.NEXT_PUBLIC_APP_VERSION,
+                          process.env.NEXT_PUBLIC_APP_BUILD_ID
+                        )}`}
                   </span>
                 </div>
                 <div>

@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   mergeChronologicalMessages,
   syncTextareaHeight,
@@ -796,4 +797,14 @@ test("COHESION is disabled globally so adjacent header and dock controls never m
   assert.equal(COHESION.on, false);
   assert.equal(cohesionSoftness(32), 0);
   assert.equal(cohesionSoftness(48), 0);
+});
+
+test("app package version is bumped beyond 1.0.0 and formats cleanly with build tags", () => {
+  const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+  assert.notEqual(pkg.version, "1.0.0");
+  assert.match(pkg.version, /^\d+\.\d+\.\d+$/);
+  assert.equal(
+    formatAppVersionLabel(pkg.version, "dpl_6RtD4e77nVMNSwtisLcZcsLM6SdW"),
+    `v${pkg.version} · 6RtD4e`
+  );
 });

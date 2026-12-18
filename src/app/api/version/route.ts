@@ -20,6 +20,22 @@ let cachedAndroidRelease: {
   value: AndroidReleasePayload | null;
 } | null = null;
 
+let cachedPackageVersion: string | null = null;
+function resolvePackageVersion(): string {
+  if (cachedPackageVersion) return cachedPackageVersion;
+  try {
+    const raw = readFileSync(path.join(process.cwd(), "package.json"), "utf8");
+    const pkg = JSON.parse(raw);
+    if (typeof pkg?.version === "string" && pkg.version) {
+      cachedPackageVersion = pkg.version;
+      return pkg.version;
+    }
+  } catch {
+    // Ignore read error in restricted bundles
+  }
+  return "1.0.11";
+}
+
 function resolveRuntimeBuildId(): string {
   const vercelBuildId =
     process.env.VERCEL_DEPLOYMENT_ID ||
@@ -98,7 +114,7 @@ async function resolveLatestAndroidRelease(): Promise<AndroidReleasePayload | nu
 }
 
 export async function GET() {
-  const version = process.env.NEXT_PUBLIC_APP_VERSION || "1.0.0";
+  const version = process.env.NEXT_PUBLIC_APP_VERSION || resolvePackageVersion();
   const buildId =
     process.env.NODE_ENV === "development" ? "dev" : resolveRuntimeBuildId();
   const android = await resolveLatestAndroidRelease();
