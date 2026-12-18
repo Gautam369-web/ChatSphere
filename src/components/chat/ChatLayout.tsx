@@ -308,10 +308,14 @@ export function ChatLayout({ initialUser }: { initialUser?: UserSummary }) {
     const handleIncomingCallAction = (e: Event) => {
       hydrateIncomingCall((e as CustomEvent).detail);
     };
-    const handleNativeCallEnded = () => {
-      if (useChatStore.getState().activeCall) {
-        window.dispatchEvent(new CustomEvent("chatsphere:call_ended"));
-      }
+    const handleNativeCallEnded = (e: Event) => {
+      const detail = (e as CustomEvent).detail || {};
+      const current = useChatStore.getState().activeCall;
+      if (!current) return;
+      // Legacy APKs forward FCM "answered_elsewhere" without a reason; never let it kill an active or outgoing call.
+      if (current.status !== "incoming") return;
+      if (detail.callId && current.callId && detail.callId !== current.callId) return;
+      window.dispatchEvent(new CustomEvent("chatsphere:call_ended", { detail }));
     };
     updatePrompt();
     window.addEventListener("chatsphere:push_status", updatePrompt);

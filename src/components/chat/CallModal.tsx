@@ -1086,7 +1086,7 @@ export function CallModal({
   // RECIPIENT: Accept Incoming Call (uses pre-received Offer if ready -> connects immediately)
   const handleAcceptIncomingCall = async (audioOnly = false) => {
     const current = useChatStore.getState().activeCall || activeCallRef.current;
-    if (!current) return;
+    if (!current || current.status !== "incoming") return;
     callSounds.stop();
 
     signalChainRef.current = signalChainRef.current.then(async () => {
@@ -1186,7 +1186,7 @@ export function CallModal({
         const stream = await acquireLocalMedia(wantVideo);
         const answer = await answerRemoteOffer(peerId, offer, stream, wantVideo);
         if (answer) {
-          acceptCall(peerId, answer);
+          // Already emitted call_accept when transitioning to connected; send SDP answer without re-broadcasting call_ended.
           sendCallSignal(peerId, { type: "answer", answer });
         }
       } catch (err) {
@@ -1296,10 +1296,15 @@ export function CallModal({
       });
     };
 
-    const handleCallEnded = () => {
+    const handleCallEnded = (e: Event) => {
+      const detail = (e as CustomEvent).detail || {};
       const current = activeCallRef.current || useChatStore.getState().activeCall;
+      if (!current) return;
+      if (detail.callId && current.callId && detail.callId !== current.callId) return;
+      if (detail.from && current.caller?.id && detail.from !== current.caller.id) return;
+      if (detail.reason === "answered_elsewhere" && current.status === "connected") return;
       logCallerCallOutcome(
-        current?.status === "connected" || callDurationRef.current > 0 ? "ended" : "missed",
+        current.status === "connected" || callDurationRef.current > 0 ? "ended" : "missed",
         current
       );
       callSounds.playEndTone();

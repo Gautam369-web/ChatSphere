@@ -391,4 +391,48 @@ test("Socket.IO call wake push: offline call triggers push, buffers offer/signal
   });
   const unavailPayload = await unavailable;
   assert.equal(unavailPayload.recipientId, "user-charlie");
+
+  // 6. Accept tags sibling call_ended as answered_elsewhere with callId, never echoing back to accepting socket
+  const bobOther = io(CALL_SERVER_URL, {
+    auth: {
+      token: jwt.sign({ username: "Bob", rooms: ["conv-123"] }, secret, {
+        subject: "user-bob",
+        audience: "chat-socket",
+        expiresIn: "60s",
+      }),
+    },
+    transports: ["websocket", "polling"],
+    reconnection: false,
+    timeout: 5000,
+  });
+  clients.push(bobOther);
+  await new Promise((resolve) => bobOther.once("connect", resolve));
+
+  let acceptingSocketGotEnded = false;
+  bobClient.on("call_ended", () => {
+    acceptingSocketGotEnded = true;
+  });
+  const siblingEnded = new Promise((resolve) => bobOther.once("call_ended", resolve));
+
+  alice.emit("call_initiate", {
+    callId: "call_wake_3",
+    recipientId: "user-bob",
+    callType: "video",
+    conversationId: "conv-123",
+    caller: { id: "user-alice", name: "Alice", username: "alice", image: null },
+  });
+  await new Promise((r) => setTimeout(r, 80));
+
+  bobClient.emit("call_accept", { to: "user-alice" });
+  const sibPayload = await siblingEnded;
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal(acceptingSocketGotEnded, false);
+  assert.equal(sibPayload.callId, "call_wake_3");
+  assert.equal(sibPayload.reason, "answered_elsewhere");
+
+  // Real hangup sends reason: "ended" to peer
+  const peerEnded = new Promise((resolve) => bobClient.once("call_ended", resolve));
+  alice.emit("call_end", { to: "user-bob", conversationId: "conv-123" });
+  const endPayload = await peerEnded;
+  assert.equal(endPayload.reason, "ended");
 });

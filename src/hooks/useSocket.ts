@@ -632,9 +632,11 @@ export function useSocket(fallbackUser?: SocketFallbackUser | null) {
       }
     });
 
-    socket.on("call_ended", () => {
+    socket.on("call_ended", (payload: any) => {
       if (typeof window !== "undefined") {
-        window.dispatchEvent(new CustomEvent("chatsphere:call_ended"));
+        window.dispatchEvent(
+          new CustomEvent("chatsphere:call_ended", { detail: payload || {} })
+        );
       }
     });
 

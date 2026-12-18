@@ -88,6 +88,8 @@ public class ChatSphereMessagingService extends FirebaseMessagingService {
             if (appInForeground) {
                 Intent endedIntent = new Intent(ChatSphereNotificationHelper.ACTION_FCM_CALL_ENDED);
                 endedIntent.setPackage(getPackageName());
+                if (callId != null) endedIntent.putExtra(ChatSphereNotificationHelper.EXTRA_CALL_ID, callId);
+                if (reason != null) endedIntent.putExtra("reason", reason);
                 sendBroadcast(endedIntent);
             } else if (wasRinging && "missed".equals(reason)) {
                 ChatSphereNotificationHelper.showMissedCallNotification(

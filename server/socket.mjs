@@ -708,6 +708,8 @@ io.on("connection", (socket) => {
     socket.to(`user:${userId}`).emit("call_ended", {
       from: to,
       conversationId: popped[0]?.conversationId || "",
+      callId: popped[0]?.callId || "",
+      reason: "answered_elsewhere",
     });
     for (const entry of popped) {
       void dispatchCallPushNotification({
@@ -744,6 +746,8 @@ io.on("connection", (socket) => {
     socket.to(`user:${userId}`).emit("call_ended", {
       from: to,
       conversationId: popped[0]?.conversationId || "",
+      callId: popped[0]?.callId || "",
+      reason: "declined",
     });
     for (const entry of popped) {
       void dispatchCallPushNotification({
@@ -768,6 +772,8 @@ io.on("connection", (socket) => {
     io.to(`user:${to}`).emit("call_ended", {
       from: userId,
       conversationId,
+      callId: poppedForRecipient[0]?.callId || "",
+      reason: "ended",
     });
     for (const entry of poppedForRecipient) {
       void dispatchCallPushNotification({

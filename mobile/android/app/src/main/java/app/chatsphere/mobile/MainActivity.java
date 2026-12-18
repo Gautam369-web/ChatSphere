@@ -634,9 +634,23 @@ public class MainActivity extends BridgeActivity {
             public void onReceive(Context context, Intent intent) {
                 WebView activeView = getBridge() != null ? getBridge().getWebView() : null;
                 if (activeView == null) return;
+                String callId = intent.getStringExtra(ChatSphereNotificationHelper.EXTRA_CALL_ID);
+                String reason = intent.getStringExtra("reason");
+                String detailJson =
+                    "{\"callId\":" +
+                    JSONObject.quote(callId != null ? callId : "") +
+                    ",\"reason\":" +
+                    JSONObject.quote(reason != null ? reason : "") +
+                    "}";
+                String clearPending = "answered_elsewhere".equals(reason)
+                    ? ""
+                    : "window.__chatspherePendingCall=undefined;";
                 activeView.post(() ->
                     activeView.evaluateJavascript(
-                        "window.__chatspherePendingCall=undefined;window.dispatchEvent(new CustomEvent('chatsphere:native_call_ended'));",
+                        clearPending +
+                            "window.dispatchEvent(new CustomEvent('chatsphere:native_call_ended',{detail:" +
+                            detailJson +
+                            "}));",
                         null
                     )
                 );
