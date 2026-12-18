@@ -1,10 +1,10 @@
 # Multi-stage production Dockerfile for ChatSphere
 
 FROM node:22-alpine AS base
+RUN apk add --no-cache libc6-compat openssl
 
 # Install dependencies only when needed
 FROM base AS deps
-RUN apk add --no-cache libc6-compat
 WORKDIR /app
 
 COPY .npmrc* package.json package-lock.json ./
